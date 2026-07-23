@@ -14,7 +14,7 @@
     "lint": "pnpm -r --if-present lint",
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",
-    "test:integration": "pnpm --filter @omnicommerce/api test:integration",
+    "test:integration": "sh -c 'if [ -f .env ]; then set -a; . ./.env; set +a; fi; pnpm -r --if-present test:integration'",
     "secrets:scan": "bash scripts/check-secrets.sh",
     "db:generate": "pnpm --filter @omnicommerce/database db:generate",
     "db:migrate": "sh -c 'if [ -f .env ]; then set -a; . ./.env; set +a; fi; pnpm --filter @omnicommerce/database db:migrate'",

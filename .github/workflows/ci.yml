@@ -48,9 +48,9 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      - run: pnpm db:migrate
       - run: pnpm test:integration
       - run: pnpm build
-      - run: pnpm db:migrate
       - run: pnpm db:migrate:check
       - run: pnpm secrets:scan
       - run: docker compose --env-file .env.example -f infra/compose/docker-compose.yml config --quiet

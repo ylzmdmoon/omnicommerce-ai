@@ -48,7 +48,12 @@ Confidentiality = PUBLIC | INTERNAL | CONFIDENTIAL | RESTRICTED
 - `password_hash`或外部身份ID；
 - `status`；
 - `last_login_at`；
-- MFA状态。
+- MFA状态；
+- 乐观锁`row_version`。
+
+外部身份保存在`external_identity`，同一Provider的Subject全局唯一。
+Refresh Token会话保存在`auth_session`，仅保存Token Hash、Family、过期、撤销和
+最近使用时间，不保存原始Token。
 
 ### 3.2 `organization`
 
@@ -59,11 +64,14 @@ Confidentiality = PUBLIC | INTERNAL | CONFIDENTIAL | RESTRICTED
 
 ### 3.3 `organization_member`
 
-复合唯一：`organization_id + user_id`。
+复合唯一：`organization_id + user_id`。成员包含邀请、有效、暂停状态和
+`row_version`。同一User允许加入多个Organization。
 
 ### 3.4 `role`, `permission`, `role_permission`, `member_role`
 
-权限使用稳定字符串，不以UI名称作为代码判断依据。
+权限使用稳定`resource:action`字符串，不以UI名称作为代码判断依据。Role属于
+Organization；`member_role`同时携带`organization_id`，并通过到Member和Role
+的复合外键阻止跨组织绑定。
 
 ## 4. 项目与企业
 

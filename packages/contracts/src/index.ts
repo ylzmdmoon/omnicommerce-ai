@@ -9,6 +9,12 @@ export interface ResponseMeta {
   correlationId: string;
 }
 
+export interface TenantContext {
+  organizationId: string;
+  actorId: string | null;
+  correlationId: string;
+}
+
 export interface SystemInfoResponse {
   data: {
     version: string;

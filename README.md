@@ -1,8 +1,9 @@
 # OmniCommerce AI
 
-CW-001 establishes the reproducible engineering foundation for the Ozon food
-pilot. It intentionally contains no SKU workflows, food-compliance decisions,
-AI content generation, or real Ozon integration.
+CW-001 and CW-002 establish the reproducible engineering and database
+foundation for the Ozon food pilot. They intentionally contain no login flow,
+SKU workflows, food-compliance decisions, AI content generation, or real Ozon
+integration.
 
 ## Prerequisites
 
@@ -72,10 +73,10 @@ pnpm db:generate
 pnpm lint
 pnpm typecheck
 pnpm test
+pnpm db:migrate
 pnpm test:integration
 pnpm build
 pnpm secrets:scan
-pnpm db:migrate
 pnpm db:migrate:check
 ```
 
@@ -92,10 +93,14 @@ uv run pytest
 The combined Node quality gate is `pnpm ci:check`. Database migration commands
 load the repository `.env` when present; otherwise they use the process
 environment supplied by CI. A reachable PostgreSQL instance is required. CI
-executes the same commands from `.github/workflows/ci.yml`.
+executes the same commands from `.github/workflows/ci.yml`. Database integration
+tests use synthetic `.invalid` identities, clean up their own records, and must
+run only after migrations have been applied.
 
-The recorded CW-001 evidence is in
-[`docs/acceptance/CW-001-acceptance.md`](docs/acceptance/CW-001-acceptance.md).
+Recorded evidence:
+
+- [`docs/acceptance/CW-001-acceptance.md`](docs/acceptance/CW-001-acceptance.md)
+- [`docs/acceptance/CW-002-acceptance.md`](docs/acceptance/CW-002-acceptance.md)
 
 ## Configuration and security
 
@@ -122,7 +127,7 @@ docs/adr/          Detailed architecture decisions
 
 ## Migration recovery
 
-The initial migration is applied with `prisma migrate deploy`. Once used by a
-shared environment it must not be edited. Correct defects with a new forward
+Migrations are applied with `prisma migrate deploy`. Once used by a shared
+environment they must not be edited. Correct defects with a new forward
 migration. On a disposable local environment only, `pnpm compose:reset` removes
 the Compose volumes before a clean rebuild.

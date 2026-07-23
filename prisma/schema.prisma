@@ -18,47 +18,154 @@ enum OrganizationStatus {
   CLOSED
 }
 
+enum MembershipStatus {
+  INVITED
+  ACTIVE
+  SUSPENDED
+}
+
 model UserAccount {
-  id              String               @id @default(uuid()) @db.Uuid
-  emailNormalized String               @unique @map("email_normalized")
-  displayName     String               @map("display_name")
-  passwordHash    String?              @map("password_hash")
-  status          AccountStatus        @default(ACTIVE)
-  createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
-  memberships     OrganizationMember[]
-  createdAudit    AuditEvent[]         @relation("AuditActor")
+  id                 String               @id @default(uuid()) @db.Uuid
+  emailNormalized    String               @unique @map("email_normalized")
+  displayName        String               @map("display_name")
+  passwordHash       String?              @map("password_hash")
+  status             AccountStatus        @default(ACTIVE)
+  mfaEnabled         Boolean              @default(false) @map("mfa_enabled")
+  lastLoginAt        DateTime?            @map("last_login_at") @db.Timestamptz(6)
+  createdAt          DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+  rowVersion         Int                  @default(1) @map("row_version")
+  memberships        OrganizationMember[]
+  externalIdentities ExternalIdentity[]
+  authSessions       AuthSession[]
+  createdAudit       AuditEvent[]         @relation("AuditActor")
 
   @@map("user_account")
 }
 
+model ExternalIdentity {
+  id        String      @id @default(uuid()) @db.Uuid
+  userId    String      @map("user_id") @db.Uuid
+  provider  String
+  subject   String
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user      UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, subject])
+  @@unique([userId, provider])
+  @@index([userId])
+  @@map("external_identity")
+}
+
+model AuthSession {
+  id               String      @id @default(uuid()) @db.Uuid
+  userId           String      @map("user_id") @db.Uuid
+  refreshTokenHash String      @unique @map("refresh_token_hash")
+  familyId         String      @map("family_id") @db.Uuid
+  expiresAt        DateTime    @map("expires_at") @db.Timestamptz(6)
+  revokedAt        DateTime?   @map("revoked_at") @db.Timestamptz(6)
+  lastUsedAt       DateTime?   @map("last_used_at") @db.Timestamptz(6)
+  createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user             UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt, expiresAt])
+  @@index([familyId])
+  @@map("auth_session")
+}
+
 model Organization {
-  id              String               @id @default(uuid()) @db.Uuid
-  name            String
-  defaultCurrency String               @default("CNY") @map("default_currency")
-  timezone        String               @default("Asia/Shanghai")
-  status          OrganizationStatus   @default(ACTIVE)
-  createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
-  rowVersion      Int                  @default(1) @map("row_version")
-  members         OrganizationMember[]
-  auditEvents     AuditEvent[]
-  outboxEvents    OutboxEvent[]
+  id                String               @id @default(uuid()) @db.Uuid
+  name              String
+  legalName         String?              @map("legal_name")
+  defaultCurrency   String               @default("CNY") @map("default_currency")
+  defaultLocale     String               @default("zh-CN") @map("default_locale")
+  timezone          String               @default("Asia/Shanghai")
+  dataRetentionDays Int?                 @map("data_retention_days")
+  status            OrganizationStatus   @default(ACTIVE)
+  createdAt         DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+  rowVersion        Int                  @default(1) @map("row_version")
+  members           OrganizationMember[]
+  roles             Role[]
+  auditEvents       AuditEvent[]
+  outboxEvents      OutboxEvent[]
 
   @@map("organization")
 }
 
 model OrganizationMember {
-  id             String       @id @default(uuid()) @db.Uuid
-  organizationId String       @map("organization_id") @db.Uuid
-  userId         String       @map("user_id") @db.Uuid
-  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  user           UserAccount  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id             String           @id @default(uuid()) @db.Uuid
+  organizationId String           @map("organization_id") @db.Uuid
+  userId         String           @map("user_id") @db.Uuid
+  status         MembershipStatus @default(ACTIVE)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  rowVersion     Int              @default(1) @map("row_version")
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           UserAccount      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  memberRoles    MemberRole[]
 
   @@unique([organizationId, userId])
+  @@unique([organizationId, id])
+  @@index([organizationId, status])
   @@index([userId])
   @@map("organization_member")
+}
+
+model Role {
+  id              String           @id @default(uuid()) @db.Uuid
+  organizationId  String           @map("organization_id") @db.Uuid
+  key             String
+  name            String
+  description     String?
+  isSystemManaged Boolean          @default(false) @map("is_system_managed")
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  rowVersion      Int              @default(1) @map("row_version")
+  organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  permissions     RolePermission[]
+  memberRoles     MemberRole[]
+
+  @@unique([organizationId, key])
+  @@unique([organizationId, id])
+  @@index([organizationId])
+  @@map("role")
+}
+
+model Permission {
+  key         String           @id
+  description String?
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  roles       RolePermission[]
+
+  @@map("permission")
+}
+
+model RolePermission {
+  roleId        String     @map("role_id") @db.Uuid
+  permissionKey String     @map("permission_key")
+  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  role          Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission    Permission @relation(fields: [permissionKey], references: [key], onDelete: Restrict)
+
+  @@id([roleId, permissionKey])
+  @@index([permissionKey])
+  @@map("role_permission")
+}
+
+model MemberRole {
+  organizationId String             @map("organization_id") @db.Uuid
+  memberId       String             @map("member_id") @db.Uuid
+  roleId         String             @map("role_id") @db.Uuid
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  member         OrganizationMember @relation(fields: [organizationId, memberId], references: [organizationId, id], onDelete: Cascade)
+  role           Role               @relation(fields: [organizationId, roleId], references: [organizationId, id], onDelete: Cascade)
+
+  @@id([organizationId, memberId, roleId])
+  @@index([organizationId, roleId])
+  @@map("member_role")
 }
 
 model AuditEvent {

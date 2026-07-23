@@ -81,3 +81,13 @@
 **理由：** 建立可复现、可测试、可审计的CW-001工程基础，同时保持模块化单体和异步Worker边界。
 
 **后果：** 全部服务提供健康检查；环境配置启动前校验；日志使用JSON、脱敏和Correlation ID。详细记录见`docs/adr/ADR-011-repository-foundation.md`。
+
+## ADR-012 身份与租户数据库基础
+
+**状态：** Accepted
+
+**决定：** 单PostgreSQL共享Schema；User可加入多个Organization；Role属于Organization；Permission使用稳定`resource:action`Key；P0以应用层过滤和复合外键隔离租户。
+
+**理由：** 在不提前实现CW-003认证的前提下，为后续所有业务资源建立可验证的跨租户边界。
+
+**后果：** Refresh Token只存Hash；Repository显式接收`TenantContext`；第二家企业接入前另行启用RLS。详细记录见`docs/adr/ADR-012-identity-tenancy-database-foundation.md`。

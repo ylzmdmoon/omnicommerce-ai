@@ -52,8 +52,10 @@ Confidentiality = PUBLIC | INTERNAL | CONFIDENTIAL | RESTRICTED
 - 乐观锁`row_version`。
 
 外部身份保存在`external_identity`，同一Provider的Subject全局唯一。
-Refresh Token会话保存在`auth_session`，仅保存Token Hash、Family、过期、撤销和
-最近使用时间，不保存原始Token。
+Refresh Token会话保存在`auth_session`，仅保存Token Hash、Family、过期、撤销、
+最近使用时间和轮换后继关系，不保存原始Token。每个会话绑定
+`organization_id + membership_id + user_id`，数据库复合外键确保会话选择的
+Organization、Membership和User一致；`replaced_by_session_id`记录Refresh轮换链。
 
 ### 3.2 `organization`
 
@@ -71,7 +73,8 @@ Refresh Token会话保存在`auth_session`，仅保存Token Hash、Family、过�
 
 权限使用稳定`resource:action`字符串，不以UI名称作为代码判断依据。Role属于
 Organization；`member_role`同时携带`organization_id`，并通过到Member和Role
-的复合外键阻止跨组织绑定。
+的复合外键阻止跨组织绑定。CW-003预置`product:view`、`organization:view`和
+`audit:view`三个基础Permission Key；预置Permission不等于自动向成员授权。
 
 ## 4. 项目与企业
 

@@ -37,7 +37,6 @@ model UserAccount {
   rowVersion         Int                  @default(1) @map("row_version")
   memberships        OrganizationMember[]
   externalIdentities ExternalIdentity[]
-  authSessions       AuthSession[]
   createdAudit       AuditEvent[]         @relation("AuditActor")
 
   @@map("user_account")
@@ -59,17 +58,23 @@ model ExternalIdentity {
 }
 
 model AuthSession {
-  id               String      @id @default(uuid()) @db.Uuid
-  userId           String      @map("user_id") @db.Uuid
-  refreshTokenHash String      @unique @map("refresh_token_hash")
-  familyId         String      @map("family_id") @db.Uuid
-  expiresAt        DateTime    @map("expires_at") @db.Timestamptz(6)
-  revokedAt        DateTime?   @map("revoked_at") @db.Timestamptz(6)
-  lastUsedAt       DateTime?   @map("last_used_at") @db.Timestamptz(6)
-  createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt        DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
-  user             UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id                  String             @id @default(uuid()) @db.Uuid
+  organizationId      String             @map("organization_id") @db.Uuid
+  membershipId        String             @map("membership_id") @db.Uuid
+  userId              String             @map("user_id") @db.Uuid
+  refreshTokenHash    String             @unique @map("refresh_token_hash")
+  familyId            String             @map("family_id") @db.Uuid
+  replacedBySessionId String?            @unique @map("replaced_by_session_id") @db.Uuid
+  expiresAt           DateTime           @map("expires_at") @db.Timestamptz(6)
+  revokedAt           DateTime?          @map("revoked_at") @db.Timestamptz(6)
+  lastUsedAt          DateTime?          @map("last_used_at") @db.Timestamptz(6)
+  createdAt           DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  membership          OrganizationMember @relation(fields: [organizationId, membershipId, userId], references: [organizationId, id, userId], onDelete: Cascade)
+  replacedBy          AuthSession?       @relation("AuthSessionRotation", fields: [replacedBySessionId], references: [id], onDelete: SetNull)
+  replaces            AuthSession?       @relation("AuthSessionRotation")
 
+  @@index([organizationId, userId, revokedAt, expiresAt])
   @@index([userId, revokedAt, expiresAt])
   @@index([familyId])
   @@map("auth_session")
@@ -106,9 +111,11 @@ model OrganizationMember {
   organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   user           UserAccount      @relation(fields: [userId], references: [id], onDelete: Cascade)
   memberRoles    MemberRole[]
+  authSessions   AuthSession[]
 
   @@unique([organizationId, userId])
   @@unique([organizationId, id])
+  @@unique([organizationId, id, userId])
   @@index([organizationId, status])
   @@index([userId])
   @@map("organization_member")

@@ -91,3 +91,19 @@
 **理由：** 在不提前实现CW-003认证的前提下，为后续所有业务资源建立可验证的跨租户边界。
 
 **后果：** Refresh Token只存Hash；Repository显式接收`TenantContext`；第二家企业接入前另行启用RLS。详细记录见`docs/adr/ADR-012-identity-tenancy-database-foundation.md`。
+
+## ADR-013 认证与会话安全
+
+**状态：** Accepted
+
+**决定：** 使用Argon2id密码Hash、最长15分钟HS256 JWT Access Token、数据库只
+保存Hash的Opaque Refresh Token、单次轮换及Token Family重用撤销；Refresh Token
+使用HttpOnly、路径受限、Secure可配置和Strict/Lax SameSite Cookie。NestJS全局
+认证Guard默认保护路由，并以稳定`resource:action`Key执行权限检查。
+
+**理由：** 在不引入OAuth、SSO或额外身份服务的前提下建立可撤销、可审计且明确
+绑定Organization Membership的企业认证基线。
+
+**后果：** 登录必须选择Organization；Redis承担登录失败限流但不保存明文身份；
+正式跨站部署前必须决定Web/API站点拓扑并评估CSRF，当前不支持SameSite=None。
+详细记录见`docs/adr/ADR-013-authentication-and-session-security.md`。

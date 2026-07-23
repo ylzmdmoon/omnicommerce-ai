@@ -19,6 +19,9 @@ describe("system endpoints", () => {
     process.env.REDIS_URL = "redis://localhost:6379";
     process.env.MINIO_ENDPOINT = "http://localhost:9000";
     process.env.MINIO_BUCKET = "test";
+    process.env.AUTH_JWT_SECRET =
+      "test-placeholder-secret-with-32-characters";
+    process.env.AUTH_REFRESH_COOKIE_SECURE = "false";
 
     const module = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(DependencyHealthService)

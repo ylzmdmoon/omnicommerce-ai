@@ -18,7 +18,45 @@ const apiSchema = baseSchema.extend({
   API_HOST: z.string().min(1).default("0.0.0.0"),
   API_PORT: z.coerce.number().int().positive().max(65535).default(3001),
   MINIO_ENDPOINT: z.url(),
-  MINIO_BUCKET: z.string().min(1)
+  MINIO_BUCKET: z.string().min(1),
+  AUTH_JWT_SECRET: z.string().min(32),
+  AUTH_JWT_ISSUER: z.string().min(1).default("omnicommerce-api"),
+  AUTH_JWT_AUDIENCE: z.string().min(1).default("omnicommerce-web"),
+  AUTH_ACCESS_TOKEN_TTL_SECONDS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(900)
+    .default(600),
+  AUTH_REFRESH_TOKEN_TTL_SECONDS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(31_536_000)
+    .default(2_592_000),
+  AUTH_LOGIN_MAX_FAILURES: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(20)
+    .default(5),
+  AUTH_LOGIN_WINDOW_SECONDS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(3_600)
+    .default(900),
+  AUTH_REFRESH_COOKIE_NAME: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]+$/u)
+    .default("omnicommerce_refresh"),
+  AUTH_REFRESH_COOKIE_SECURE: z
+    .enum(["true", "false"])
+    .transform((value) => value === "true")
+    .default(true),
+  AUTH_REFRESH_COOKIE_SAME_SITE: z
+    .enum(["strict", "lax"])
+    .default("strict")
 });
 
 const workerSchema = baseSchema.extend({

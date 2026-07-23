@@ -37,12 +37,23 @@ describe("observability", () => {
     );
 
     runWithCorrelation("5f341b98-760d-4c6d-8219-b0f66a293c5c", () => {
-      logger.info({ password: "do-not-log" }, "test");
+      logger.info(
+        {
+          password: "do-not-log",
+          accessToken: "do-not-log-access",
+          refreshToken: "do-not-log-refresh",
+          headers: { cookie: "do-not-log-cookie" }
+        },
+        "test"
+      );
     });
     await new Promise<void>((resolve) => sink.end(resolve));
 
     expect(output).toContain("[REDACTED]");
     expect(output).not.toContain("do-not-log");
+    expect(output).not.toContain("do-not-log-access");
+    expect(output).not.toContain("do-not-log-refresh");
+    expect(output).not.toContain("do-not-log-cookie");
     expect(output).toContain("correlationId");
   });
 });

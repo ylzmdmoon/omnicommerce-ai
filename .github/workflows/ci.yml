@@ -27,12 +27,23 @@ jobs:
           --health-interval 5s
           --health-timeout 3s
           --health-retries 20
+      redis:
+        image: redis:7.4.5-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
     env:
       NODE_ENV: test
       DATABASE_URL: postgresql://omnicommerce:ci-only-password@localhost:5432/omnicommerce?schema=public
       REDIS_URL: redis://localhost:6379
       MINIO_ENDPOINT: http://localhost:9000
       MINIO_BUCKET: omnicommerce
+      AUTH_JWT_SECRET: ci-placeholder-not-a-production-secret-32-chars
+      AUTH_REFRESH_COOKIE_SECURE: "false"
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

@@ -31,6 +31,8 @@
 - 正式环境是否允许云模型；
 - Secret管理方式；
 - 备份目标。
+- Web与API正式域名是否保持同站点；若必须跨站并使用`SameSite=None`，需先确定
+  CSRF防护、Origin校验和Cookie域策略。
 
 ## 4. UI与品牌
 
@@ -58,3 +60,12 @@
 - 一个User可以加入多个Organization；
 - P0使用单PostgreSQL共享Schema、显式`organization_id`、应用层过滤和复合约束；
 - PostgreSQL RLS在第二家真实企业接入前实施。
+
+## 7. OPEN_DECISION
+
+### 正式Web/API站点拓扑与CSRF策略
+
+CW-003默认使用Host-only、路径受限的Refresh Cookie，并只允许`SameSite=strict`
+或`lax`。本地同站点部署不受影响。若正式环境要求Web与API跨站，必须在上线前
+通过新ADR确定可信Origin、CSRF Token/双重提交策略、Cookie Domain和HTTPS终止
+位置，之后才能考虑启用`SameSite=None`。该决策不阻塞本地认证基础验收。

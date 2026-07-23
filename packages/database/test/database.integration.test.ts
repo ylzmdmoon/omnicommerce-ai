@@ -139,11 +139,22 @@ describe("database tenant foundation", () => {
   });
 
   it("stores only a refresh-token hash in the session foundation", async () => {
-    const user = await createUser();
+    const [user, organization] = await Promise.all([
+      createUser(),
+      createOrganization()
+    ]);
+    const membership = await prisma.organizationMember.create({
+      data: {
+        organizationId: organization.id,
+        userId: user.id
+      }
+    });
     const refreshTokenHash = randomUUID().replaceAll("-", "").repeat(2);
 
     const session = await prisma.authSession.create({
       data: {
+        organizationId: organization.id,
+        membershipId: membership.id,
         userId: user.id,
         refreshTokenHash,
         familyId: randomUUID(),

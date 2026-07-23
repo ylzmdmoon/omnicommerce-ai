@@ -19,14 +19,34 @@
 
 ### 2.1 登录
 
-MVP支持邮箱/密码和刷新令牌；后续支持OIDC。
+MVP支持邮箱/密码和刷新令牌。登录请求必须显式选择`organizationId`，避免一个
+User拥有多个Membership时由服务端猜测当前租户。本阶段不提供注册、找回密码、
+OIDC、SSO或MFA流程。
 
-- Access Token短时有效；
-- Refresh Token使用HttpOnly、Secure、SameSite Cookie；
-- 高风险操作要求重新认证或MFA；
-- 组织上下文通过URL和Token成员关系共同验证。
+- Access Token为最长15分钟的JWT，并校验Issuer、Audience和活跃Session；
+- Refresh Token为高熵Opaque Token，只在数据库保存SHA-256 Hash，使用
+  HttpOnly、可配置Secure、Strict/Lax SameSite、限于`/api/v1/auth`路径的Cookie；
+- Refresh成功时旋转Token；重用已撤销Token会撤销整个Token Family；
+- 登录失败按Organization、规范化邮箱和来源IP的Hash指纹在Redis限流；
+- Guard注入当前User、Organization、Membership、Permission和`TenantContext`；
+- 授权只检查稳定`resource:action`Permission Key；
+- 高风险操作的重新认证或MFA属于后续安全阶段。
 
-### 2.2 请求头
+### 2.2 已实现认证端点
+
+```text
+POST /auth/login
+POST /auth/refresh
+POST /auth/logout
+GET  /auth/me
+GET  /auth/organization    requires organization:view
+```
+
+登录、Refresh、Logout及其失败结果写入`audit_event`。未知Organization或无法
+解析到Session的请求没有合法Organization外键，因此只返回通用错误，不伪造租户
+审计记录。
+
+### 2.3 请求头
 
 ```http
 Authorization: Bearer <token>

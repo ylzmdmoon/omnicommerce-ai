@@ -19,6 +19,6 @@ FROM node:22.23.1-alpine AS runtime
 WORKDIR /workspace
 ENV NODE_ENV=production
 RUN corepack enable
-COPY --from=build /workspace /workspace
+COPY --chown=node:node --from=build /workspace /workspace
 USER node
 CMD ["node", "apps/api/dist/main.js"]

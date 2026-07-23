@@ -1,9 +1,9 @@
 # OmniCommerce AI
 
-CW-001 and CW-002 establish the reproducible engineering and database
-foundation for the Ozon food pilot. They intentionally contain no login flow,
-SKU workflows, food-compliance decisions, AI content generation, or real Ozon
-integration.
+CW-001 through CW-003 establish the reproducible engineering, multi-tenant
+database, and authentication foundation for the Ozon food pilot. The repository
+still intentionally contains no SKU workflows, food-compliance decisions, AI
+content generation, or real Ozon integration.
 
 ## Prerequisites
 
@@ -41,6 +41,11 @@ Endpoints:
 - API liveness: <http://localhost:3001/health/live>
 - API readiness: <http://localhost:3001/health/ready>
 - System info: <http://localhost:3001/api/v1/system/info>
+- Auth login: `POST http://localhost:3001/api/v1/auth/login`
+- Auth refresh: `POST http://localhost:3001/api/v1/auth/refresh`
+- Auth logout: `POST http://localhost:3001/api/v1/auth/logout`
+- Current user: `GET http://localhost:3001/api/v1/auth/me`
+- Current organization: `GET http://localhost:3001/api/v1/auth/organization`
 - Node worker readiness: <http://localhost:3002/health/ready>
 - AI worker readiness: <http://localhost:8000/health/ready>
 - MinIO console: <http://localhost:9001>
@@ -101,6 +106,7 @@ Recorded evidence:
 
 - [`docs/acceptance/CW-001-acceptance.md`](docs/acceptance/CW-001-acceptance.md)
 - [`docs/acceptance/CW-002-acceptance.md`](docs/acceptance/CW-002-acceptance.md)
+- [`docs/acceptance/CW-003-acceptance.md`](docs/acceptance/CW-003-acceptance.md)
 
 ## Configuration and security
 
@@ -112,6 +118,17 @@ UUID is generated. Queue tasks use the same field.
 Logs are JSON and redact common password, token, authorization, API-key, and
 secret fields. Do not log attachments, certificate contents, full formulas, or
 unmasked sensitive cost information.
+
+Authentication uses Argon2id password hashes, short-lived JWT access tokens,
+rotating opaque refresh tokens whose database representation is SHA-256 only,
+and organization-scoped permission checks. Refresh tokens are delivered only by
+an HttpOnly, path-limited cookie. `AUTH_REFRESH_COOKIE_SECURE` is `false` only
+in the local example; production must use HTTPS and leave it enabled.
+
+There is deliberately no public registration or seed user in CW-003. Synthetic
+users are provisioned only by integration-test fixtures. A login request must
+include the intended `organizationId`; this makes multi-organization tenant
+selection explicit.
 
 ## Repository layout
 

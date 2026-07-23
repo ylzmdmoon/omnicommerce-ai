@@ -10,7 +10,7 @@ ENV UV_LINK_MODE=copy
 COPY --from=uv /uv /uvx /bin/
 COPY apps/worker-ai/pyproject.toml apps/worker-ai/uv.lock ./
 RUN uv sync --frozen --no-dev
-COPY apps/worker-ai/src src
+COPY --chown=nobody:nogroup apps/worker-ai/src src
 ENV PATH="/app/.venv/bin:$PATH"
 USER nobody
 EXPOSE 8000

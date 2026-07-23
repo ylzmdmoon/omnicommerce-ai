@@ -4,6 +4,12 @@
 
 ### Added
 
+- CW-003 Argon2id password service, short-lived JWT access tokens, rotating and
+  revocable hashed refresh sessions, protected cookies, and login throttling.
+- Default-protected NestJS authentication and permission guards, current user
+  and organization context endpoints, authentication audit events, and ADR-013.
+- Organization-bound auth-session migration and baseline `product:view`,
+  `organization:view`, and `audit:view` permission keys.
 - CW-002 identity, organization, organization-scoped RBAC, auth-session, and
   tenant-boundary database foundation.
 - Composite tenant foreign keys, database integration tests, and ADR-012.

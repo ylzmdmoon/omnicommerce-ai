@@ -8,8 +8,10 @@ import {
 import type { HealthResponse } from "@omnicommerce/contracts";
 import type { Response } from "express";
 
+import { Public } from "./auth/auth.decorators.js";
 import { DependencyHealthService } from "./dependency-health.service.js";
 
+@Public()
 @Controller("health")
 export class HealthController {
   constructor(

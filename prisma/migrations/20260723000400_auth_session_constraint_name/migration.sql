@@ -1,0 +1,3 @@
+ALTER TABLE "auth_session"
+RENAME CONSTRAINT "auth_session_organization_membership_user_fkey"
+TO "auth_session_organization_id_membership_id_user_id_fkey";

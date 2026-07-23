@@ -36,6 +36,91 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HealthResponse'
+  /api/v1/auth/login:
+    post:
+      security: []
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Authenticated; refresh token is set as a protected cookie
+          headers:
+            Set-Cookie:
+              schema: {type: string}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokenResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          description: Login failure threshold reached for the protection window
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/auth/refresh:
+    post:
+      security:
+        - refreshCookie: []
+      operationId: refreshAccessToken
+      description: Uses and rotates the protected refresh-token cookie.
+      responses:
+        '200':
+          description: Refresh token rotated and a new access token issued
+          headers:
+            Set-Cookie:
+              schema: {type: string}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokenResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/v1/auth/logout:
+    post:
+      security: []
+      operationId: logout
+      responses:
+        '204':
+          description: Refresh session revoked and cookie cleared
+          headers:
+            Set-Cookie:
+              schema: {type: string}
+  /api/v1/auth/me:
+    get:
+      operationId: getCurrentUser
+      responses:
+        '200':
+          description: Current authenticated user and active organization context
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurrentUserResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/v1/auth/organization:
+    get:
+      operationId: getCurrentOrganization
+      description: Requires the organization:view permission.
+      responses:
+        '200':
+          description: Current organization selected by the authenticated session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurrentOrganizationResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/v1/system/info:
     get:
       security: []
@@ -59,12 +144,119 @@ paths:
                   meta:
                     $ref: '#/components/schemas/ResponseMeta'
 components:
+  responses:
+    BadRequest:
+      description: Invalid request
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: Authentication failed
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: Required permission is missing
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: omnicommerce_refresh
   schemas:
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password, organizationId]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 320
+        password:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          writeOnly: true
+        organizationId:
+          type: string
+          format: uuid
+    AuthenticatedUser:
+      type: object
+      required: [id, email, displayName]
+      properties:
+        id: {type: string, format: uuid}
+        email: {type: string, format: email}
+        displayName: {type: string}
+    AuthenticatedOrganization:
+      type: object
+      required: [id, name, membershipId]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        membershipId: {type: string, format: uuid}
+    AuthTokenResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required:
+            [accessToken, tokenType, expiresInSeconds, user, organization]
+          properties:
+            accessToken:
+              type: string
+              readOnly: true
+            tokenType:
+              type: string
+              const: Bearer
+            expiresInSeconds:
+              type: integer
+              minimum: 1
+              maximum: 900
+            user:
+              $ref: '#/components/schemas/AuthenticatedUser'
+            organization:
+              $ref: '#/components/schemas/AuthenticatedOrganization'
+        meta:
+          $ref: '#/components/schemas/ResponseMeta'
+    CurrentUserResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [user, organization, permissions]
+          properties:
+            user:
+              $ref: '#/components/schemas/AuthenticatedUser'
+            organization:
+              $ref: '#/components/schemas/AuthenticatedOrganization'
+            permissions:
+              type: array
+              uniqueItems: true
+              items:
+                type: string
+                pattern: '^[a-z][a-z0-9._-]*:[a-z][a-z0-9._-]*$'
+        meta:
+          $ref: '#/components/schemas/ResponseMeta'
+    CurrentOrganizationResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          $ref: '#/components/schemas/AuthenticatedOrganization'
+        meta:
+          $ref: '#/components/schemas/ResponseMeta'
     ResponseMeta:
       type: object
       required: [correlationId]

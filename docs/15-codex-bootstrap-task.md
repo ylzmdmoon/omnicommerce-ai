@@ -1,6 +1,7 @@
 # 15 — Codex Work首个任务：CW-001 Repository Bootstrap
 
-**状态：** Ready to Execute  
+**状态：** Completed（2026-07-23）
+
 **目标：** 只建立可重复运行的工程基础，不实现食品业务功能
 
 ## 1. 开工前阅读
@@ -115,3 +116,11 @@ chore(ci): add quality gates
 
 先检查当前目录是否已有仓库；如为空则按文档创建。给出简短计划后直接实施。完成后运行全部验收命令，并按“完成报告模板”输出结果。不要提交真实密钥，不要降低测试要求，不要擅自改变架构。
 ```
+
+## 9. 完成记录
+
+- 实现分支：`codex/cw-001-bootstrap`
+- 验收记录：`docs/acceptance/CW-001-acceptance.md`
+- ADR：`docs/adr/ADR-011-repository-foundation.md`
+- 结果：Node/Python质量门禁、空库迁移、Compose健康检查、Secret扫描和`down -v`后重建均通过。
+- 范围确认：未实现SKU、食品合规、AI内容生成或真实Ozon连接。

@@ -71,3 +71,13 @@
 **决定：** 本地4080节点负责低中风险批量任务，云端模型按策略回退。  
 **理由：** 成本、隐私和质量平衡。  
 **后果：** 业务不得依赖单一模型或开发机在线。
+
+## ADR-011 仓库工程基础
+
+**状态：** Accepted
+
+**决定：** Node 22 + pnpm Monorepo 承载Web、API和Node Worker；Python AI Worker保持独立uv锁文件；本地基线使用PostgreSQL、Redis和MinIO Compose。
+
+**理由：** 建立可复现、可测试、可审计的CW-001工程基础，同时保持模块化单体和异步Worker边界。
+
+**后果：** 全部服务提供健康检查；环境配置启动前校验；日志使用JSON、脱敏和Correlation ID。详细记录见`docs/adr/ADR-011-repository-foundation.md`。

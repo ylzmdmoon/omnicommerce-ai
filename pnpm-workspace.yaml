@@ -1,0 +1,12 @@
+packages:
+  - "apps/api"
+  - "apps/web"
+  - "apps/worker-node"
+  - "packages/*"
+  - "adapters/*"
+
+onlyBuiltDependencies:
+  - "@prisma/client"
+  - "@prisma/engines"
+  - "prisma"
+  - "sharp"

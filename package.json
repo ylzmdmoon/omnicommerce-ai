@@ -1,0 +1,38 @@
+{
+  "name": "omnicommerce-ai",
+  "version": "0.1.0",
+  "private": true,
+  "description": "OmniCommerce AI engineering foundation",
+  "license": "UNLICENSED",
+  "packageManager": "pnpm@10.13.1",
+  "engines": {
+    "node": ">=22.0.0 <23",
+    "pnpm": ">=10.0.0 <11"
+  },
+  "scripts": {
+    "build": "pnpm -r --if-present build",
+    "lint": "pnpm -r --if-present lint",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "pnpm -r --if-present test",
+    "test:integration": "pnpm --filter @omnicommerce/api test:integration",
+    "secrets:scan": "bash scripts/check-secrets.sh",
+    "db:generate": "pnpm --filter @omnicommerce/database db:generate",
+    "db:migrate": "sh -c 'if [ -f .env ]; then set -a; . ./.env; set +a; fi; pnpm --filter @omnicommerce/database db:migrate'",
+    "db:migrate:check": "sh -c 'if [ -f .env ]; then set -a; . ./.env; set +a; fi; pnpm --filter @omnicommerce/database db:migrate:check'",
+    "compose:up": "docker compose --env-file .env -f infra/compose/docker-compose.yml up -d --build --wait",
+    "compose:down": "docker compose --env-file .env -f infra/compose/docker-compose.yml down",
+    "compose:reset": "docker compose --env-file .env -f infra/compose/docker-compose.yml down -v",
+    "ci:check": "pnpm lint && pnpm typecheck && pnpm test && pnpm test:integration && pnpm build && pnpm secrets:scan"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.31.0",
+    "@prisma/client": "6.12.0",
+    "@types/node": "22.16.5",
+    "eslint": "9.31.0",
+    "globals": "16.3.0",
+    "prisma": "6.12.0",
+    "typescript": "5.8.3",
+    "typescript-eslint": "8.38.0",
+    "vitest": "3.2.4"
+  }
+}

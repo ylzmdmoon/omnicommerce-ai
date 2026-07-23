@@ -1,0 +1,35 @@
+{
+  "name": "@omnicommerce/worker-node",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "start": "node dist/main.js",
+    "lint": "eslint src --max-warnings=0",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "@nestjs/common": "11.1.28",
+    "@nestjs/core": "11.1.28",
+    "@nestjs/platform-express": "11.1.28",
+    "@omnicommerce/config": "workspace:*",
+    "@omnicommerce/contracts": "workspace:*",
+    "@omnicommerce/database": "workspace:*",
+    "@omnicommerce/observability": "workspace:*",
+    "bullmq": "5.56.7",
+    "ioredis": "5.6.1",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2"
+  },
+  "devDependencies": {
+    "@types/express": "5.0.3",
+    "@types/node": "22.16.5",
+    "eslint": "9.31.0",
+    "tsx": "4.20.3",
+    "typescript": "5.8.3",
+    "vitest": "3.2.4"
+  }
+}

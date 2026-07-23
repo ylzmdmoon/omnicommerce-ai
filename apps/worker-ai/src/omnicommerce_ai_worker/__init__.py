@@ -1,0 +1,1 @@
+"""OmniCommerce AI worker foundation."""

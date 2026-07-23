@@ -1,0 +1,128 @@
+# OmniCommerce AI
+
+CW-001 establishes the reproducible engineering foundation for the Ozon food
+pilot. It intentionally contains no SKU workflows, food-compliance decisions,
+AI content generation, or real Ozon integration.
+
+## Prerequisites
+
+- Node.js 22.23.1 (`.nvmrc`)
+- Corepack and pnpm 10.13.1
+- Python 3.10–3.13 and uv 0.8.x
+- Docker Engine with Docker Compose on Linux (the current Ubuntu baseline)
+- `rg` (ripgrep) for the local secret scan
+
+No real credential is needed. Values in `.env.example` are local-only
+placeholders and must never be reused outside a developer machine.
+
+## First start
+
+From the repository root:
+
+```bash
+cp .env.example .env
+corepack pnpm install --frozen-lockfile
+(cd apps/worker-ai && uv sync --frozen)
+pnpm compose:up
+```
+
+`compose:up` builds the four applications, starts PostgreSQL, Redis, and MinIO,
+applies the Prisma migration, creates the local object-storage bucket, and waits
+for all long-running services to become healthy.
+
+Image build steps use the host network because the target Ubuntu machine's
+default container DNS cannot resolve package registries. Runtime containers
+still use the isolated Compose network.
+
+Endpoints:
+
+- Web: <http://localhost:3000>
+- API liveness: <http://localhost:3001/health/live>
+- API readiness: <http://localhost:3001/health/ready>
+- System info: <http://localhost:3001/api/v1/system/info>
+- Node worker readiness: <http://localhost:3002/health/ready>
+- AI worker readiness: <http://localhost:8000/health/ready>
+- MinIO console: <http://localhost:9001>
+
+If a standard host port is already occupied, set `POSTGRES_PORT`,
+`MINIO_API_PORT`, or `MINIO_CONSOLE_PORT` in `.env` and update the host-facing
+`DATABASE_URL`/`MINIO_ENDPOINT` to match. Container-to-container addresses are
+kept internal and are unaffected.
+
+Stop services without deleting data:
+
+```bash
+pnpm compose:down
+```
+
+Rebuild from empty infrastructure volumes:
+
+```bash
+pnpm compose:reset
+pnpm compose:up
+```
+
+## Development and acceptance commands
+
+Node:
+
+```bash
+corepack pnpm install --frozen-lockfile
+pnpm db:generate
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm test:integration
+pnpm build
+pnpm secrets:scan
+pnpm db:migrate
+pnpm db:migrate:check
+```
+
+Python:
+
+```bash
+cd apps/worker-ai
+uv sync --frozen
+uv run ruff check .
+uv run mypy .
+uv run pytest
+```
+
+The combined Node quality gate is `pnpm ci:check`. Database migration commands
+load the repository `.env` when present; otherwise they use the process
+environment supplied by CI. A reachable PostgreSQL instance is required. CI
+executes the same commands from `.github/workflows/ci.yml`.
+
+The recorded CW-001 evidence is in
+[`docs/acceptance/CW-001-acceptance.md`](docs/acceptance/CW-001-acceptance.md).
+
+## Configuration and security
+
+Node services validate required environment values before listening. The Python
+worker validates its settings on import. Every HTTP request receives an
+`x-correlation-id`; a valid caller-provided UUID is propagated, otherwise a new
+UUID is generated. Queue tasks use the same field.
+
+Logs are JSON and redact common password, token, authorization, API-key, and
+secret fields. Do not log attachments, certificate contents, full formulas, or
+unmasked sensitive cost information.
+
+## Repository layout
+
+```text
+apps/              Web, API, Node worker, and Python AI worker
+packages/          Contracts, config, database, observability, and test fixtures
+adapters/ozon/     Reserved Ozon anti-corruption boundary (no implementation)
+prisma/            Schema and append-only migrations
+infra/compose/     Local container topology
+prompts/           Reserved versioned prompt boundary (no prompts in CW-001)
+docs/adr/          Detailed architecture decisions
+```
+
+## Migration recovery
+
+The initial migration is applied with `prisma migrate deploy`. Once used by a
+shared environment it must not be edited. Correct defects with a new forward
+migration. On a disposable local environment only, `pnpm compose:reset` removes
+the Compose volumes before a clean rebuild.

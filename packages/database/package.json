@@ -1,0 +1,27 @@
+{
+  "name": "@omnicommerce/database",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint src --max-warnings=0",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "build": "tsc -p tsconfig.json",
+    "db:generate": "prisma generate --schema ../../prisma/schema.prisma",
+    "db:migrate": "prisma migrate deploy --schema ../../prisma/schema.prisma",
+    "db:migrate:check": "prisma validate --schema ../../prisma/schema.prisma && prisma migrate status --schema ../../prisma/schema.prisma"
+  },
+  "dependencies": {
+    "@prisma/client": "6.12.0"
+  },
+  "devDependencies": {
+    "eslint": "9.31.0",
+    "prisma": "6.12.0",
+    "typescript": "5.8.3",
+    "vitest": "3.2.4"
+  }
+}

@@ -1,0 +1,396 @@
+# 05 — 数据库Schema设计
+
+**版本：** v0.2.0  
+**数据库：** PostgreSQL  
+**ORM基线：** Prisma；必要约束和RLS使用SQL迁移  
+**原则：** 关系约束优先、历史不可覆盖、租户隔离、可审计
+
+## 1. 通用字段
+
+绝大多数业务表包含：
+
+```text
+id UUID primary key
+organization_id UUID not null
+created_at timestamptz not null
+created_by UUID null
+updated_at timestamptz not null
+updated_by UUID null
+row_version integer not null default 1
+```
+
+软删除仅用于可恢复的管理对象；证据、审批、审计、发布和财务快照不得物理覆盖历史。
+
+## 2. 关键枚举
+
+```text
+ProjectStatus = PREPARING | DATA_COLLECTION | COMPLIANCE_REVIEW |
+                CANDIDATE_SELECTION | CONTENT_PRODUCTION | TESTING |
+                REVIEWING | CLOSED | SUSPENDED
+
+RegulatoryPath = F1 | F2 | F3 | F4 | F5 | F6
+ComplianceDecision = PASS | PASS_WITH_CONDITIONS | HOLD | BLOCK
+ClaimRisk = GREEN | AMBER | RED
+ApprovalDecision = APPROVE | REJECT | RETURN
+ListingStatus = DRAFT | GENERATED | READY_FOR_REVIEW | APPROVED |
+                EXPORTED | PUBLISHED | SUPERSEDED | WITHDRAWN
+JobStatus = QUEUED | RUNNING | SUCCEEDED | FAILED | DEAD_LETTER | CANCELLED
+EvidenceLevel = E0 | E1 | E2 | E3 | E4 | E5
+Confidentiality = PUBLIC | INTERNAL | CONFIDENTIAL | RESTRICTED
+```
+
+## 3. 身份与组织
+
+### 3.1 `user_account`
+
+- `email_normalized`唯一；
+- `display_name`；
+- `password_hash`或外部身份ID；
+- `status`；
+- `last_login_at`；
+- MFA状态。
+
+### 3.2 `organization`
+
+- 法定/显示名称；
+- 默认货币、时区、语言；
+- 状态；
+- 数据保留策略。
+
+### 3.3 `organization_member`
+
+复合唯一：`organization_id + user_id`。
+
+### 3.4 `role`, `permission`, `role_permission`, `member_role`
+
+权限使用稳定字符串，不以UI名称作为代码判断依据。
+
+## 4. 项目与企业
+
+### 4.1 `factory`
+
+- `legal_name`；
+- 统一社会信用代码密文和脱敏显示；
+- 品牌；
+- 生产地址；
+- 出口/结算主体；
+- 企业认证概览。
+
+### 4.2 `market_entry_project`
+
+- `factory_id`；
+- `name`；
+- `target_country`；
+- `target_platform`；
+- `market_adapter_version_id`；
+- 基础货币；
+- 预算；
+- 状态和阶段日期。
+
+## 5. 商品主数据
+
+### 5.1 `product`
+
+用于产品族/系列，多个SKU共享品牌和高层定位。
+
+### 5.2 `sku`
+
+关键约束：
+
+- 复合唯一`organization_id + factory_id + internal_sku`；
+- 净含量数值必须大于0；
+- 状态与监管路径分离；
+- 不直接存储“当前批准商品包”之外的派生文本。
+
+### 5.3 `formula_version`
+
+- `sku_id`；
+- 单调版本号；
+- 生效日期；
+- 来源文件；
+- 批准人；
+- `content_hash`；
+- 已被发布引用后不可修改。
+
+### 5.4 `ingredient`
+
+- 标准中文/英文/俄语名；
+- CAS/INS/E编号等可选标识；
+- 成分类型；
+- 过敏原和活性成分标记。
+
+### 5.5 `formula_ingredient`
+
+- 顺序；
+- 含量和单位（允许因商业保密为空，但必须说明原因）；
+- 是否在标签中显示；
+- 来源和确认状态。
+
+### 5.6 `nutrition_profile`与`nutrition_item`
+
+- 每100g/100ml/每份基准；
+- 数值、单位、检测依据；
+- 可用于声明标记。
+
+### 5.7 `packaging_version`
+
+消费者包装和运输箱规格、材料、温区、标签语言、箱规、图片引用。
+
+### 5.8 `shelf_life_profile`
+
+- 总保质期；
+- 企业出库最低剩余期；
+- 平台入仓最低剩余期；
+- 到客最低剩余期；
+- 温度区间；
+- 开封规则；
+- 规则和证据引用。
+
+## 6. 事实、声明和证据
+
+### 6.1 `evidence_document`
+
+- 对象存储Key；
+- 文件哈希、MIME、大小；
+- 类型、编号、机构、有效期；
+- 覆盖SKU/配方/批次；
+- 验证状态；
+- 机密级别。
+
+### 6.2 `product_fact`
+
+- 标准事实；
+- 值和单位；
+- 条件；
+- 允许市场和渠道；
+- 风险等级；
+- 审批状态。
+
+### 6.3 `fact_evidence_link`
+
+多对多关系，并保存证据覆盖范围和人工说明。
+
+### 6.4 `marketing_claim`
+
+将对外宣传声明作为独立对象：
+
+- 原文和语言；
+- Claim类型；
+- GREEN/AMBER/RED；
+- 适用SKU；
+- `source_fact_ids`；
+- `source_evidence_ids`；
+- 审批状态；
+- 允许市场/渠道/有效期。
+
+## 7. 规则与合规
+
+### 7.1 `market_adapter`
+
+例如`OZON_RU`，代表逻辑适配器。
+
+### 7.2 `market_adapter_version`
+
+- 语义版本；
+- 生效时间；
+- 来源清单；
+- 状态：DRAFT/APPROVED/RETIRED；
+- 发布后不可修改。
+
+### 7.3 `compliance_rule`
+
+- 规则代码；
+- 适配包版本；
+- 适用监管路径、类目和履约模式；
+- 规则表达式；
+- 结果PASS/HOLD/BLOCK；
+- 缺失字段/文件；
+- 来源、人工复核等级。
+
+规则表达式建议存为受限JSON DSL，不允许执行任意脚本。
+
+### 7.4 `compliance_assessment`
+
+- 输入快照；
+- AI分类建议；
+- 命中规则；
+- 最终决定；
+- 条件和缺失项；
+- 人工审核人；
+- 复审日期。
+
+### 7.5 `reassessment_trigger`
+
+记录配方变更、证书过期、规则更新、平台异常等触发原因。
+
+## 8. 市场、评分和经济模型
+
+### 8.1 `market_snapshot`
+
+数据来源、采集时间、真实性类型（官方/卖家真实/第三方估算/人工）、置信度和原始快照。
+
+### 8.2 `competitor_listing`
+
+- 平台商品ID和URL；
+- 价格、评分、评论数；
+- 规格、卖点、差评主题；
+- 每次采集写新快照。
+
+### 8.3 `scorecard_definition`
+
+- 版本；
+- 维度、权重、标准化方法、缺失数据处理；
+- 阈值和等级。
+
+### 8.4 `scorecard_result`
+
+- 输入快照哈希；
+- 各维度原始值、标准分和解释；
+- 总分、置信度、风险标签；
+- 定义版本。
+
+### 8.5 `rate_card_version`
+
+平台费率、物流、仓储、退货和其他成本参数的版本化集合。
+
+### 8.6 `cost_scenario`
+
+- CONSERVATIVE/BASE/OPTIMISTIC；
+- 汇率和缓冲；
+- 售价；
+- 各成本项；
+- 贡献利润、毛利率、盈亏平衡销量；
+- 费率版本和输入快照。
+
+金额使用`numeric(18,6)`，同时保存币种；禁止使用浮点类型计算财务结果。
+
+## 9. 内容、Prompt和模型
+
+### 9.1 `prompt_definition`
+
+稳定Prompt Key，例如`ozon_listing_title_ru`。
+
+### 9.2 `prompt_version`
+
+- 版本；
+- system/user模板；
+- 输入/输出Schema；
+- 允许任务风险级别；
+- 测试集结果；
+- 状态。
+
+### 9.3 `model_configuration`
+
+供应商、模型标识、端点、参数、数据策略、成本和启用状态。密钥不存此表，只存Secret引用。
+
+### 9.4 `ai_run`
+
+- 任务类型；
+- Prompt和模型版本；
+- 输入快照哈希；
+- 输出；
+- Token/费用/延迟；
+- Schema验证和风险检测结果；
+- 错误信息；
+- 不保存不必要的敏感原始上下文。
+
+### 9.5 `listing_package`和`listing_variant`
+
+商品包引用SKU、配方、包装、事实、证据、适配包和Prompt的确切版本。
+
+## 10. 审核与发布
+
+### 10.1 `review_task`
+
+- Review类型；
+- 分配人；
+- 截止时间；
+- 状态；
+- 对象版本。
+
+### 10.2 `approval_record`
+
+- 决策；
+- 理由；
+- 审核角色和用户；
+- 对象版本；
+- 电子签名元数据；
+- 不可修改。
+
+### 10.3 `publish_request`
+
+- 目标连接器；
+- 请求对象版本；
+- 人工批准记录；
+- 幂等键；
+- 状态和回滚策略。
+
+### 10.4 `external_listing`
+
+保存Ozon商品ID、SKU、URL、首次/最近同步时间、状态和映射版本。
+
+### 10.5 `external_operation_log`
+
+脱敏后的请求摘要、响应、HTTP状态、错误分类、重试和关联ID。
+
+## 11. 实验与分析
+
+### 11.1 `experiment`
+
+假设、SKU、商品包、价格、预算、库存、指标、停止条件和时间窗。
+
+### 11.2 `metric_observation`
+
+唯一约束建议：
+
+```text
+organization_id + experiment_id + metric_date + source + metric_name + dimension_hash
+```
+
+支持曝光、点击、加购、订单、广告、签收、退货、退款、报损和贡献利润。
+
+### 11.3 `decision_report`
+
+引用完整输入快照和结论：扩大、继续、调整、补证、暂停或退出。
+
+## 12. 平台基础表
+
+- `import_batch`, `import_row_error`；
+- `job_record`, `dead_letter_job`；
+- `outbox_event`；
+- `audit_event`；
+- `secret_reference`；
+- `file_scan_result`；
+- `notification`。
+
+## 13. 关键约束
+
+1. 发布记录必须引用已批准的商品包版本；
+2. 商品包引用的配方和证据版本不可删除；
+3. `BLOCK/HOLD`的最新合规评估禁止创建可执行发布请求；
+4. RED声明禁止进入批准状态；
+5. 证书过期触发相关SKU复审；
+6. 跨组织外键必须由复合约束阻止；
+7. 外部平台ID在同一连接器账户内唯一；
+8. 金额和单位必须显式；
+9. 所有AI输出先保存为草稿，不直接覆盖人工批准数据。
+
+## 14. 索引建议
+
+- 所有表`organization_id`首列索引；
+- `sku(organization_id, internal_sku)`唯一；
+- `evidence_document(expires_at, verification_status)`；
+- `compliance_assessment(sku_id, created_at desc)`；
+- `review_task(assignee_id, status, due_at)`；
+- `job_record(status, queue_name, available_at)`；
+- `metric_observation(experiment_id, metric_date)`；
+- `audit_event(organization_id, occurred_at desc)`；
+- 向量索引仅在真实数据量和查询模式确认后创建。
+
+## 15. 数据迁移规则
+
+- 迁移文件提交到Git；
+- 禁止在正式库手工改表；
+- 破坏性变更采用expand/migrate/contract；
+- 迁移必须有回滚或前滚修复说明；
+- Seed只创建测试/基础配置，不包含真实企业数据和密钥。

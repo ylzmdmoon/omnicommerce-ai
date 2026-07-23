@@ -1,0 +1,102 @@
+openapi: 3.1.0
+info:
+  title: OmniCommerce AI Internal API
+  version: 0.2.0
+  description: Contract baseline for the Ozon food pilot. Business endpoints are expanded sprint by sprint.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+paths:
+  /health/live:
+    get:
+      security: []
+      operationId: healthLive
+      responses:
+        '200':
+          description: Process is alive
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+  /health/ready:
+    get:
+      security: []
+      operationId: healthReady
+      responses:
+        '200':
+          description: Required dependencies are ready
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '503':
+          description: A required dependency is unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /system/info:
+    get:
+      operationId: getSystemInfo
+      responses:
+        '200':
+          description: Build and API information
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: object
+                    required: [version, environment]
+                    properties:
+                      version: {type: string}
+                      environment: {type: string}
+                      commit: {type: [string, 'null']}
+                  meta:
+                    $ref: '#/components/schemas/ResponseMeta'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ResponseMeta:
+      type: object
+      required: [correlationId]
+      properties:
+        correlationId:
+          type: string
+          format: uuid
+    HealthResponse:
+      type: object
+      required: [status, checks]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded, unavailable]
+        checks:
+          type: object
+          additionalProperties:
+            type: string
+    Problem:
+      type: object
+      required: [type, title, status, code, correlationId]
+      properties:
+        type: {type: string, format: uri-reference}
+        title: {type: string}
+        status: {type: integer}
+        code: {type: string}
+        detail: {type: [string, 'null']}
+        correlationId: {type: string, format: uuid}
+        violations:
+          type: array
+          items:
+            type: object
+            required: [reason]
+            properties:
+              field: {type: [string, 'null']}
+              reason: {type: string}

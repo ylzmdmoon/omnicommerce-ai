@@ -107,3 +107,21 @@
 **后果：** 登录必须选择Organization；Redis承担登录失败限流但不保存明文身份；
 正式跨站部署前必须决定Web/API站点拓扑并评估CSRF，当前不支持SameSite=None。
 详细记录见`docs/adr/ADR-013-authentication-and-session-security.md`。
+
+## ADR-014 Product Intelligence Model v0.1
+
+**状态：** Accepted / LOCKED
+
+**决定：** Product Model、Product Variant、Trade Item、Product Fact、Evidence、
+Market Claim、Offer、Channel Listing和AI Output Candidate使用独立语义；产品智能
+基础继续采用模块化单体和PostgreSQL事实源，并以Application Tenant Context、
+PostgreSQL RLS及Tenant复合约束保护租户数据。CW-004定义为A—F六个顺序实施的
+独立工作包，不作为单一巨型任务。
+
+**理由：** 产品身份、知识治理、资产、市场、商业和AI候选层必须可验证、可审计且
+不能互相覆盖；工作包拆分降低迁移、租户隔离和范围膨胀风险。
+
+**后果：** CW-004A先实现Kernel和RLS，B—D建立核心写模型，E只建立外围骨架，
+F建立可重建Read Model和纯合成验收。真实AI、平台API、完整BOM/质量/商业引擎及
+真实企业数据继续延期。详细记录见
+`docs/adr/ADR-014-product-intelligence-model-v0.1.md`。

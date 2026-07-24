@@ -4,6 +4,10 @@
 
 ### Added
 
+- Product Intelligence Model v0.1 locked decision set, physical data contract,
+  ADR-014, and cross-referenced documentation index.
+- CW-004 Product Intelligence Foundation Milestone boundary plus independent
+  CW-004A through CW-004F implementation and acceptance contracts.
 - CW-003 Argon2id password service, short-lived JWT access tokens, rotating and
   revocable hashed refresh sessions, protected cookies, and login throttling.
 - Default-protected NestJS authentication and permission guards, current user

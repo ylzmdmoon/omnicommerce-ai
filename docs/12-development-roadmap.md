@@ -122,10 +122,17 @@
 1. `CW-001 Repository Bootstrap`
 2. `CW-002 Database Foundation`
 3. `CW-003 Auth and Tenant Context`
-4. `CW-004 Project and SKU Import Skeleton`
-5. `CW-005 Audit and Outbox Foundation`
+4. `CW-004 Product Intelligence Foundation Milestone`
+   - `CW-004A Kernel、RLS、Outbox、Inbox、Idempotency、Background Job`
+   - `CW-004B Party、Catalog、Schema Registry`
+   - `CW-004C Asset、Document、Import Candidate`
+   - `CW-004D Product Fact、Evidence、Governance`
+   - `CW-004E Market、Commercial、Intelligence、Experiment、AI治理骨架`
+   - `CW-004F Product Intelligence View、Readiness、合成端到端验收`
 
-首个Codex窗口只执行CW-001，验收后再并行打开其他工作树，避免架构未稳定时多分支漂移。
+CW-004不是单一巨型任务。A—F必须按顺序使用独立分支、Migration、Acceptance、
+测试报告和聚焦Commit实施。详细合同见
+`docs/product-intelligence/12-cw-004-master-implementation-boundary.md`。
 
 ## 4. 风险与依赖
 
@@ -151,7 +158,8 @@
 
 ## 6. 何时接入真实企业数据
 
-- M2结束：用脱敏后的字段样本验证导入；
+- CW-004只使用仓库生成的合成数据验证导入，不接入真实企业资料；
+- M2结束并经独立安全审批后：可在非Git受控环境使用脱敏字段样本验证导入；
 - M3结束：导入5个代表SKU；
 - M5结束：扩展至30-50 SKU做评分Dry Run；
 - M7结束：筛选5-8 SKU进入真实市场实验。

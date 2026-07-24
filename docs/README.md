@@ -1,8 +1,8 @@
-# OmniCommerce AI — Ozon食品试点可开工文档包
+# OmniCommerce AI — 工程与产品智能文档索引
 
-**版本：** v0.2.0  
-**日期：** 2026-07-23  
-**状态：** Codex Work CW-001 Ready  
+**版本：** Product Intelligence Model v0.1
+**日期：** 2026-07-24
+**状态：** PI-DOC-001 Ready for Review
 **试点行业：** 小食品加工 / 大健康产业链
 
 ## 1. 文档清单
@@ -37,11 +37,24 @@
 - `OmniCommerce_AI_Ozon_Food_Pilot_v0.2.0.md`
 - `OmniCommerce_AI_Ozon_Food_Pilot_v0.2.0.docx`
 
+### Product Intelligence Model v0.1
+
+- [Product Intelligence 文档集索引](product-intelligence/README.md)
+- [CW-004 总实施边界](product-intelligence/12-cw-004-master-implementation-boundary.md)
+- [CW-004A Kernel、RLS 与事件合同](codex/CW-004A-kernel-events-task.md)
+- [CW-004B Party、Catalog 与 Schema 合同](codex/CW-004B-party-catalog-schema-task.md)
+- [CW-004C 资产、文档与导入合同](codex/CW-004C-assets-import-task.md)
+- [CW-004D Product Fact、Evidence 与治理合同](codex/CW-004D-facts-evidence-governance-task.md)
+- [CW-004E 外围领域骨架合同](codex/CW-004E-peripheral-skeletons-task.md)
+- [CW-004F Read Model 与合成验收合同](codex/CW-004F-read-model-acceptance-task.md)
+- [PI-DOC-001 文档验收](acceptance/CW-004-documentation-acceptance.md)
+- [ADR-014 Product Intelligence Model v0.1](adr/ADR-014-product-intelligence-model-v0.1.md)
+
 ## 2. 开工状态
 
-当前文档已足够开启Codex Work的首个任务`CW-001 Repository Bootstrap`。
-
-CW-001不依赖真实企业数据，可与主窗口的试点资料收集并行。完成CW-001验收后，再拆分数据库、认证和导入任务。
+CW-001 至 CW-003 已完成并形成独立验收记录。下一里程碑为
+`Product Intelligence Foundation Milestone`，必须按 CW-004A 至 CW-004F
+顺序独立实施和验收；PI-DOC-001 只固化文档合同，不表示这些能力已实现。
 
 ## 3. 重要边界
 

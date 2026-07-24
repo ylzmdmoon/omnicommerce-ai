@@ -1,0 +1,202 @@
+# 11 — Physical Data Model
+
+Status: LOCKED
+Version: Product Intelligence Model v0.1
+Decision Date: 2026-07-24
+Implementation Milestone: CW-004
+
+## 1. 文档目的
+
+本文件是Product Intelligence Model v0.1的物理合同清单。它为后续Prisma Model、
+手写SQL、RLS Manifest、Migration审查和工作包归属提供统一表级基线，不表示这些
+表已经存在。
+
+## 2. 适用范围
+
+适用于CW-004A—F计划创建的Platform、Party、Catalog、Schema、Asset、Ingestion、
+Knowledge、Governance、Market、Commercial、Intelligence、Experiment、AI和
+Projection表。
+
+## 3. 已锁定决策
+
+### LOCKED DECISION
+
+- 使用单PostgreSQL数据库、单业务Schema；物理表以模块前缀隔离。
+- Prisma Model通过`@@map`映射物理表名。
+- 金额使用`NUMERIC(20,6)`；一般数量使用`NUMERIC(24,8)`。
+- 置信度使用0—1 Decimal并有Check。
+- 核心对象默认`ON DELETE RESTRICT`。
+- JSONB只用于不可变快照、受控AST和明确的扩展点。
+- Prisma Migration必须手写RLS、Partial Index和Check Constraint。
+- 除明确标记`GLOBAL`的平台参考数据外，租户业务表`organization_id NOT NULL`。
+
+## 4. 核心对象及边界
+
+下表中的`Tenant/RLS=TENANT/FORCE`表示非空`organization_id`、ENABLE+FORCE RLS、
+同时具备USING/WITH CHECK，并由复合外键绑定同一Tenant。`GLOBAL+TENANT`只允许
+平台管理的GLOBAL行`organization_id IS NULL`；普通租户仅可读GLOBAL并管理本租户行。
+每行“关键字段、唯一和复合FK”单元格同时记录唯一与外键策略：未列额外`UQ`表示
+除主键外没有独立唯一约束，未列`FK`表示没有出站复合外键；多态Subject则必须由
+显式复合FK清单或受控Manifest验证，不能形成跨Tenant引用。
+
+### 4.1 Platform
+
+| 物理表 | 模块 / Root | Tenant/RLS | 关键字段、唯一和复合FK | Revision / 删除 | 工作包 / 延后 |
+|---|---|---|---|---|---|
+| `platform_entity_revision` | Kernel / 否 | TENANT/FORCE | `entity_type,entity_id,entity_version,payload_hash`; UQ(org,type,id,version) | append-only；RESTRICT | A；完整Diff存档延后 |
+| `platform_idempotency_record` | Kernel / 是 | TENANT/FORCE | `scope,key,request_hash,response_ref,status,expires_at`; UQ(org,scope,key) | `row_version`; 到期清理 | A；跨区域复制延后 |
+| `platform_outbox_event` | Kernel / 是 | TENANT/FORCE | CloudEvents信封、`aggregate_id/version`; UQ(org,event_id) | append-only；保留期清理 | A；外部Broker延后 |
+| `platform_inbox_message` | Kernel / 是 | TENANT/FORCE | `consumer,event_id,business_key,processed_at`; UQ(org,consumer,event_id) | append-only；保留期清理 | A；跨服务Inbox延后 |
+| `platform_background_job` | Job / 是 | TENANT/FORCE | `type,status,payload_ref,lease_owner,lease_until,attempts`; UQ(org,idempotency_key) | `row_version`; archive | A；通用Workflow延后 |
+| `platform_job_attempt` | Job / 否 | TENANT/FORCE | `job_id,attempt_no,outcome,error_code`; UQ(org,job_id,attempt_no); FK(org,job) | append-only；随保留策略清理 | A；分布式Trace存档延后 |
+| `platform_external_identifier` | Kernel / 是 | TENANT/FORCE | `namespace,value,subject_type,subject_id`; UQ(org,namespace,value); subject由应用验证+复合FK清单 | `row_version`; retire | B；外部注册校验延后 |
+
+### 4.2 Party与Catalog
+
+| 物理表 | 模块 / Root | Tenant/RLS | 关键字段、唯一和复合FK | Revision / 删除 | 工作包 / 延后 |
+|---|---|---|---|---|---|
+| `party_party` | Party / 是 | TENANT/FORCE | `code,party_type,display_name,status`; UQ(org,code) | `row_version`; archive/RESTRICT | B；KYC/MDM延后 |
+| `party_facility` | Party / 是 | TENANT/FORCE | `party_id,code,type,status`; UQ(org,code); FK(org,party) | `row_version`; archive/RESTRICT | B；FacilityUnit延后 |
+| `party_brand` | Party / 是 | TENANT/FORCE | `code,name,status,owner_party_id`; UQ(org,code); FK(org,party) | `row_version`; retire/RESTRICT | B；Trademark延后 |
+| `catalog_product_family` | Catalog / 是 | TENANT/FORCE | `code,name,status`; UQ(org,code) | `row_version`; retire/RESTRICT | B；复杂层级延后 |
+| `catalog_product_design` | Catalog / 是 | TENANT/FORCE | `family_id,code,status`; UQ(org,code); FK(org,family) | aggregate version；RESTRICT | B；BOM延后 |
+| `catalog_product_design_revision` | Catalog / 是 | TENANT/FORCE | `design_id,revision_no,status,content_hash`; UQ(org,design,revision); FK(org,design) | immutable when RELEASED；RESTRICT | B；完整配方延后 |
+| `catalog_product_model` | Catalog / 是 | TENANT/FORCE | `family_id,brand_id,code,status`; UQ(org,code); 两个FK均含org | `row_version`; retire/RESTRICT | B；品牌授权流程延后 |
+| `catalog_product_variant` | Catalog / 是 | TENANT/FORCE | `model_id,variant_signature,status`; UQ(org,model,signature); FK(org,model) | aggregate version；retire | B；自动组合延后 |
+| `catalog_variant_axis_value` | Catalog / 否 | TENANT/FORCE | `variant_id,attribute_definition_id,value_signature`; UQ(org,variant,attribute); 两个复合FK | 随Variant版本控制；RESTRICT | B；复杂结构值延后 |
+| `catalog_trade_item` | Catalog / 是 | TENANT/FORCE | `variant_id,code,trade_level,status`; UQ(org,code); FK(org,variant) | `row_version`; discontinue/RESTRICT | B；SKU/GTIN注册延后 |
+
+### 4.3 Schema
+
+| 物理表 | 模块 / Root | Tenant/RLS | 关键字段、唯一和复合FK | Revision / 删除 | 工作包 / 延后 |
+|---|---|---|---|---|---|
+| `schema_attribute_definition` | Schema / 是 | GLOBAL+TENANT/FORCE | `scope,organization_id,key,value_type,json_schema,data_class`; UQ(scope,org,key) | `row_version`; retire/RESTRICT | B；完整行业库延后 |
+| `schema_schema_pack` | Schema / 是 | GLOBAL+TENANT/FORCE | `scope,organization_id,key,name,status`; UQ(scope,org,key) | aggregate version；retire | B；外部自动同步延后 |
+| `schema_schema_pack_version` | Schema / 否 | GLOBAL+TENANT/FORCE | `pack_id,version,status,content_hash`; UQ(scope,org,pack,version); 复合FK | immutable when RELEASED；RESTRICT | B；Diff UI延后 |
+| `schema_attribute_requirement` | Schema / 否 | GLOBAL+TENANT/FORCE | `pack_version_id,attribute_id,level,condition_ast`; UQ(scope,org,packVersion,attribute,context); 复合FK | 随Pack Version不可变；RESTRICT | B；通用规则设计器延后 |
+
+### 4.4 Assets与Import
+
+| 物理表 | 模块 / Root | Tenant/RLS | 关键字段、唯一和复合FK | Revision / 删除 | 工作包 / 延后 |
+|---|---|---|---|---|---|
+| `asset_storage_object` | Asset / 是 | TENANT/FORCE | `bucket,object_key,sha256,size,mime,state`; UQ(org,bucket,key), UQ(org,sha256,size)按策略 | state version；保留后物理清理 | C；真实Scan引擎延后 |
+| `asset_digital_asset` | Asset / 是 | TENANT/FORCE | `code,asset_type,status`; UQ(org,code) | aggregate version；archive | C；Rights完整流程延后 |
+| `asset_asset_version` | Asset / 否 | TENANT/FORCE | `asset_id,version_no,storage_object_id,sha256`; UQ(org,asset,version); 两个复合FK | immutable；RESTRICT | C；媒体处理延后 |
+| `asset_asset_subject_link` | Asset / 否 | TENANT/FORCE | `asset_version_id,subject_type,subject_id,role`; UQ(org,assetVersion,subject,role) | append-only/validity；RESTRICT | C；多态FK Manifest |
+| `asset_document` | Document / 是 | TENANT/FORCE | `code,document_type,status`; UQ(org,code) | aggregate version；archive | C；文档生命周期延后 |
+| `asset_document_version` | Document / 否 | TENANT/FORCE | `document_id,version_no,status,content_hash`; UQ(org,document,version); FK(org,document) | immutable；RESTRICT | C；电子签名延后 |
+| `asset_document_representation` | Document / 否 | TENANT/FORCE | `document_version_id,storage_object_id,representation_type`; UQ(org,docVersion,type); 两个复合FK | immutable；RESTRICT | C；OCR表示延后 |
+| `asset_source_anchor` | Document / 是 | TENANT/FORCE | `document_version_id,anchor_type,page,sheet,row,column,coordinates`; UQ按anchor signature；FK(org,docVersion) | immutable；RESTRICT | C；复杂PDF坐标延后 |
+| `ingestion_import_batch` | Ingestion / 是 | TENANT/FORCE | `asset_version_id,type,status,idempotency_key`; UQ(org,idempotency_key); FK(org,assetVersion) | aggregate version；archive | C；真实模板库延后 |
+| `ingestion_import_row` | Ingestion / 否 | TENANT/FORCE | `batch_id,sheet_name,row_no,source_hash,status`; UQ(org,batch,sheet,row); FK(org,batch) | append-only correction；RESTRICT | C；超大文件分片延后 |
+| `ingestion_import_candidate` | Ingestion / 是 | TENANT/FORCE | `batch_id,row_id,candidate_type,status,payload_hash`; UQ(org,batch,row,type,hash) | aggregate version；expire | C；AI提取延后 |
+| `ingestion_import_issue` | Ingestion / 否 | TENANT/FORCE | `batch_id,row_id,candidate_id,severity,code,anchor_id`; 复合FK均含org | append-only；随保留策略 | C；自动修复延后 |
+
+### 4.5 Knowledge与Governance
+
+| 物理表 | 模块 / Root | Tenant/RLS | 关键字段、唯一和复合FK | Revision / 删除 | 工作包 / 延后 |
+|---|---|---|---|---|---|
+| `knowledge_fact_record` | Knowledge / 是 | TENANT/FORCE | `subject_type,subject_id,attribute_id,current_revision_id`; UQ(org,subject,attribute); 复合FK | aggregate version；RESTRICT | D；继承引擎延后 |
+| `knowledge_fact_revision` | Knowledge / 否 | TENANT/FORCE | `fact_record_id,revision_no,value_type,typed_value,status`; UQ(org,record,revision); Typed Value Check | immutable after VERIFIED；RESTRICT | D；复杂Measurement延后 |
+| `knowledge_evidence` | Knowledge / 是 | TENANT/FORCE | `code,evidence_type,current_revision_id,status`; UQ(org,code) | aggregate version；RESTRICT | D；可信度评分延后 |
+| `knowledge_evidence_revision` | Knowledge / 否 | TENANT/FORCE | `evidence_id,revision_no,scope,status,valid_until`; UQ(org,evidence,revision) | immutable after VERIFIED；RESTRICT | D；自动抽取延后 |
+| `knowledge_fact_evidence_link` | Knowledge / 否 | TENANT/FORCE | `fact_revision_id,evidence_revision_id,relation`; UQ(org,factRev,evidenceRev,relation); 双复合FK | append-only；RESTRICT | D；权重算法延后 |
+| `knowledge_evidence_document_link` | Knowledge / 否 | TENANT/FORCE | `evidence_revision_id,document_version_id,source_anchor_id`; UQ(org,evidenceRev,docVersion,anchor); 复合FK | append-only；RESTRICT | D；OCR自动Anchor延后 |
+| `governance_stewardship_assignment` | Governance / 是 | TENANT/FORCE | `subject_type,subject_id,member_id,role,validity`; UQ有效区间策略；FK(org,member) | temporal revision；revoke | D；组织设计器延后 |
+| `governance_review_task` | Governance / 是 | TENANT/FORCE | `subject_type,subject_id,status,assignee_id,due_at`; UQ活跃任务Partial Index | aggregate version；archive | D；通用Workflow延后 |
+| `governance_review_decision` | Governance / 否 | TENANT/FORCE | `review_task_id,decision,reason,decided_by,expected_version`; UQ(org,task,decision_no); 复合FK | append-only；RESTRICT | D；电子签名延后 |
+| `governance_data_quality_issue` | Governance / 是 | TENANT/FORCE | `subject_type,subject_id,code,severity,status`; UQ活跃问题策略 | aggregate version；close/archive | D；自动修复延后 |
+
+### 4.6 外围骨架
+
+| 物理表 | 模块 / Root | Tenant/RLS | 关键字段、唯一和复合FK | Revision / 删除 | 工作包 / 延后 |
+|---|---|---|---|---|---|
+| `market_market` | Market / 是 | TENANT/FORCE | `code,country_code,regulatory_region,status`; UQ(org,code) | `row_version`; retire | E；全球参考库延后 |
+| `market_channel` | Market / 是 | TENANT/FORCE | `code,type,status`; UQ(org,code) | `row_version`; retire | E；真实Adapter延后 |
+| `market_channel_marketplace` | Market / 是 | TENANT/FORCE | `channel_id,market_id,code`; UQ(org,channel,market); 双复合FK | `row_version`; retire | E；平台Schema同步延后 |
+| `market_channel_account` | Market / 是 | TENANT/FORCE | `marketplace_id,seller_party_id,credential_ref,status`; UQ(org,marketplace,code); 复合FK | `row_version`; disable | E；真实凭据延后 |
+| `market_offer` | Market / 是 | TENANT/FORCE | `trade_item_id,market_id,seller_party_id,status`; UQ业务键含org；复合FK | aggregate version；retire | E；实时库存延后 |
+| `market_channel_listing` | Market / 是 | TENANT/FORCE | `offer_id,marketplace_id,status,current_version_id`; UQ(org,marketplace,external_ref)仅非空 | aggregate version；withdraw | E；发布同步延后 |
+| `market_listing_version` | Market / 否 | TENANT/FORCE | `listing_id,version_no,status,content_hash`; UQ(org,listing,version) | immutable after APPROVED；RESTRICT | E；真实内容生成延后 |
+| `commercial_cost_record` | Commercial / 是 | TENANT/FORCE | `subject_type,subject_id,component,currency,amount,basis,validity`; 索引含org | immutable snapshot；RESTRICT | E；完整成本引擎延后 |
+| `commercial_scenario` | Commercial / 是 | TENANT/FORCE | `code,market_id,status,input_hash`; UQ(org,code); FK(org,market) | versioned snapshot；archive | E；利润/税费计算延后 |
+| `intelligence_market_observation` | Intelligence / 是 | TENANT/FORCE | `source_ref,market_id,metric,observed_at,value,license`; UQ(org,source,snapshot,metric,time) | immutable；RESTRICT | E；真实采集延后 |
+| `intelligence_opportunity_hypothesis` | Intelligence / 是 | TENANT/FORCE | `market_id,subject_ref,falsification_condition,status`; UQ(org,code) | aggregate version；retire | E；自动评分延后 |
+| `experiment_experiment` | Experiment / 是 | TENANT/FORCE | `hypothesis_id,primary_metric,status,frozen_plan_hash`; UQ(org,code); 复合FK | aggregate version；archive | E；统计执行延后 |
+| `experiment_learning_record` | Experiment / 是 | TENANT/FORCE | `experiment_id,evidence_level,conclusion,source_versions`; UQ(org,experiment,version) | immutable；RESTRICT | E；在线校准延后 |
+| `ai_task_definition` | AI / 是 | TENANT/FORCE | `key,risk,input_schema,output_schema,status`; UQ(org,key) | immutable approved version；retire | E；真实任务库延后 |
+| `ai_context_profile` | AI / 是 | TENANT/FORCE | `key,allowlist,classification_ceiling,status`; UQ(org,key) | versioned；retire | E；RAG执行延后 |
+| `ai_model_deployment` | AI / 是 | TENANT/FORCE | `code,provider_ref,residency,classification,status`; UQ(org,code) | `row_version`; disable | E；真实Provider延后 |
+| `ai_input_snapshot` | AI / 是 | TENANT/FORCE | `task_id,context_profile_id,input_hash,source_versions,classification`; UQ(org,input_hash,task) | immutable；RESTRICT | E；完整正文外置延后 |
+| `ai_run` | AI / 是 | TENANT/FORCE | `task_id,deployment_id,input_snapshot_id,status,parameters_hash`; 复合FK | aggregate version；保留策略 | E；真实推理延后 |
+| `ai_output_candidate` | AI / 是 | TENANT/FORCE | `run_id,candidate_type,payload_hash,status`; UQ(org,run,type,hash) | aggregate version；expire | E；自动晋升禁止 |
+| `projection_readiness` | Projection / 是 | TENANT/FORCE | `subject_type,subject_id,dimension,hard_block,score,source_versions,generated_at`; UQ(org,subject,dimension) | replaceable projection；可删除 | F；实时推送延后 |
+| `projection_checkpoint` | Projection / 是 | TENANT/FORCE | `projection_name,partition,last_event_id,last_version`; UQ(org,projection,partition) | replaceable；可重建 | F；大规模分片延后 |
+
+## 5. 关键状态和不变量
+
+- 所有Aggregate Root有`row_version`或`aggregate_version > 0`。
+- Revision表以`(organization_id, root_id, revision_no)`唯一。
+- 发布/验证后的Revision通过Trigger或受限Update Policy阻止修改。
+- Partial Index用于唯一“当前Revision”、活跃Review、非空External Reference等条件。
+- 多态Subject必须由受控Subject Type枚举和Tenant Boundary服务验证；可落地的关系
+  优先使用显式复合FK。
+- 所有时间使用`timestamptz`和UTC；有效区间Check保证结束不早于开始。
+- 删除默认RESTRICT；业务退出使用状态、归档或逻辑删除，物理清理遵循保留策略。
+
+## 6. 与其他模块的依赖关系
+
+Platform Kernel是B—F所有表的Tenant、Revision、Event、Idempotency和Job基础。
+Catalog/Schema先于Asset Candidate晋升；Asset/Import先于Fact/Evidence；
+外围Skeleton先于最终Projection。具体顺序见
+[CW-004总边界](12-cw-004-master-implementation-boundary.md)。
+
+## 7. CW-004实现范围
+
+### CW-004 SCOPE
+
+表格“工作包”列是唯一主要归属。A—F不得重复创建同一表。每包只能在自己的
+Migration中创建该包表及为依赖表增加经过审查的前向约束；不得回改历史Migration。
+
+## 8. 明确延后范围
+
+### DEFERRED
+
+“延后”列中的能力不进入CW-004生产验收。外围骨架只需身份、Tenant、状态、
+Revision、关键关系和Synthetic Stub，不包含真实规则、网络、统计或自动化引擎。
+
+## 9. 禁止事项
+
+### PROHIBITED
+
+- 使用`prisma db push`替代Migration；
+- 把RLS只写在Repository；
+- 使用数据库Owner账号运行应用；
+- 核心金额使用Float；
+- JSONB替代核心关系和可查询类型化字段；
+- 无Tenant的唯一键或跨租户外键；
+- Cascade删除核心历史、Evidence、Audit、Revision或已批准内容。
+
+## 10. 验收或验证要点
+
+- Prisma Schema、Migration SQL和本表清单三方一致；
+- Migration包含RLS、Check、Partial Index和复合FK；
+- CI清单识别所有Tenant表并验证ENABLE/FORCE、USING/WITH CHECK；
+- 数据库角色测试确认应用账号非Owner/非Superuser/非BYPASSRLS；
+- 数值精度、置信度范围、Revision不可变和删除策略有真实PostgreSQL测试；
+- 每个表只归属一个工作包，延期字段没有被误当完整引擎。
+
+### OPEN IMPLEMENTATION DETAIL
+
+Prisma Model的关系字段命名、索引名称、UUID生成位置、JSON Schema方言、各表具体
+审计时间戳组合，以及多态Subject的显式FK拆分顺序由所属工作包决定；不得改变本表
+定义的Tenant、Revision、精度和删除不变量。
+
+## 11. 相关文档链接
+
+- [文档集索引](README.md)
+- [核心实体模型](01-core-entity-model.md)
+- [事实与证据](02-product-fact-and-evidence.md)
+- [资产与安全](09-assets-security-and-tenancy.md)
+- [事件与一致性](10-domain-events-and-consistency.md)
+- [CW-004总边界](12-cw-004-master-implementation-boundary.md)

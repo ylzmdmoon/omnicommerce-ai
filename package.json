@@ -19,10 +19,11 @@
     "db:generate": "pnpm --filter @omnicommerce/database db:generate",
     "db:migrate": "sh -c 'if [ -f .env ]; then set -a; . ./.env; set +a; fi; pnpm --filter @omnicommerce/database db:migrate'",
     "db:migrate:check": "sh -c 'if [ -f .env ]; then set -a; . ./.env; set +a; fi; pnpm --filter @omnicommerce/database db:migrate:check'",
+    "db:rls:check": "sh -c 'if [ -f .env ]; then set -a; . ./.env; set +a; fi; pnpm --filter @omnicommerce/database rls:check'",
     "compose:up": "docker compose --env-file .env -f infra/compose/docker-compose.yml up -d --build --wait",
     "compose:down": "docker compose --env-file .env -f infra/compose/docker-compose.yml down",
     "compose:reset": "docker compose --env-file .env -f infra/compose/docker-compose.yml down -v",
-    "ci:check": "pnpm lint && pnpm typecheck && pnpm test && pnpm test:integration && pnpm build && pnpm secrets:scan"
+    "ci:check": "pnpm lint && pnpm typecheck && pnpm test && pnpm test:integration && pnpm db:rls:check && pnpm build && pnpm secrets:scan"
   },
   "devDependencies": {
     "@eslint/js": "9.31.0",

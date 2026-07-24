@@ -1,19 +1,30 @@
-import { Inject, Injectable, type OnModuleDestroy, type OnModuleInit } from "@nestjs/common";
+import { hostname } from "node:os";
+import { randomUUID } from "node:crypto";
+
+import {
+  Inject,
+  Injectable,
+  type OnModuleDestroy,
+  type OnModuleInit
+} from "@nestjs/common";
 import type { WorkerConfig } from "@omnicommerce/config";
-import { PrismaClient } from "@omnicommerce/database";
+import {
+  claimBackgroundJobs,
+  completeBackgroundJob,
+  dispatchOutboxBatch,
+  failBackgroundJob,
+  heartbeatBackgroundJob,
+  loadClaimedBackgroundJob,
+  PrismaClient,
+  startBackgroundJob
+} from "@omnicommerce/database";
 import {
   createLogger,
-  normalizeCorrelationId,
   runWithCorrelation
 } from "@omnicommerce/observability";
-import { type Job, Worker } from "bullmq";
 import { Redis } from "ioredis";
 
 import { WORKER_CONFIG } from "./config.js";
-
-interface SystemJobData {
-  correlationId?: string;
-}
 
 export interface WorkerChecks extends Record<string, string> {
   process: string;
@@ -27,7 +38,10 @@ export class WorkerService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = createLogger("worker-node");
   private readonly redis: Redis;
   private readonly prisma: PrismaClient;
-  private worker: Worker<SystemJobData> | undefined;
+  private readonly workerId = `${hostname()}:${process.pid}:${randomUUID()}`;
+  private pollTimer: NodeJS.Timeout | undefined;
+  private pollPromise: Promise<void> | undefined;
+  private stopping = false;
   private queueReady = false;
 
   constructor(@Inject(WORKER_CONFIG) private readonly config: WorkerConfig) {
@@ -40,26 +54,25 @@ export class WorkerService implements OnModuleInit, OnModuleDestroy {
   }
 
   async onModuleInit(): Promise<void> {
-    this.worker = new Worker<SystemJobData>(
-      "system",
-      async (job) => this.process(job),
-      {
-        connection: this.redis,
-        concurrency: 2,
-        autorun: true
-      }
-    );
-    this.worker.on("error", (error) => {
-      this.queueReady = false;
-      this.logger.error({ err: error }, "queue worker error");
-    });
-    await this.worker.waitUntilReady();
+    await this.prisma.$queryRaw`SELECT 1`;
     this.queueReady = true;
-    this.logger.info("node worker ready");
+    this.pollTimer = setInterval(() => {
+      this.startPoll();
+    }, this.config.PLATFORM_WORKER_POLL_MS);
+    this.pollTimer.unref();
+    this.startPoll();
+    this.logger.info(
+      { workerId: this.workerId },
+      "durable PostgreSQL worker ready"
+    );
   }
 
   async onModuleDestroy(): Promise<void> {
-    await this.worker?.close();
+    this.stopping = true;
+    if (this.pollTimer !== undefined) {
+      clearInterval(this.pollTimer);
+    }
+    await this.pollPromise;
     await this.prisma.$disconnect();
     this.redis.disconnect();
   }
@@ -77,13 +90,151 @@ export class WorkerService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
-  private process(job: Job<SystemJobData>): Promise<{ acknowledged: true }> {
-    const correlationId = normalizeCorrelationId(job.data.correlationId);
-    return Promise.resolve(
-      runWithCorrelation(correlationId, () => {
-        this.logger.info({ jobId: job.id, jobName: job.name }, "job acknowledged");
-        return { acknowledged: true };
-      })
+  private startPoll(): void {
+    if (this.pollPromise !== undefined || this.stopping) {
+      return;
+    }
+    const current = this.poll();
+    this.pollPromise = current;
+    void current.finally(() => {
+      if (this.pollPromise === current) {
+        this.pollPromise = undefined;
+      }
+    });
+  }
+
+  private async poll(): Promise<void> {
+    try {
+      await Promise.all([this.processJobs(), this.dispatchEvents()]);
+      this.queueReady = true;
+    } catch (error) {
+      this.queueReady = false;
+      this.logger.error({ err: error }, "durable worker poll failed");
+    }
+  }
+
+  private async processJobs(): Promise<void> {
+    const claims = await claimBackgroundJobs(
+      this.prisma,
+      this.workerId,
+      this.config.PLATFORM_JOB_BATCH_SIZE,
+      this.config.PLATFORM_JOB_LEASE_SECONDS
+    );
+    await Promise.all(claims.map(async (claim) => this.processJob(claim)));
+  }
+
+  private async processJob(claim: {
+    jobId: string;
+    organizationId: string;
+  }): Promise<void> {
+    const tenant = {
+      organizationId: claim.organizationId,
+      actorId: null,
+      correlationId: claim.jobId
+    };
+    const job = await loadClaimedBackgroundJob(
+      this.prisma,
+      tenant,
+      claim.jobId,
+      this.workerId
+    );
+
+    await runWithCorrelation(job.correlationId, async () => {
+      let heartbeat: NodeJS.Timeout | undefined;
+      try {
+        await startBackgroundJob(this.prisma, tenant, job, this.workerId);
+        heartbeat = setInterval(() => {
+          void heartbeatBackgroundJob(
+            this.prisma,
+            tenant,
+            job.id,
+            this.workerId,
+            this.config.PLATFORM_JOB_LEASE_SECONDS
+          ).catch((error: unknown) => {
+            this.logger.error(
+              { err: error, jobId: job.id, jobType: job.jobType },
+              "background job heartbeat failed"
+            );
+          });
+        }, this.config.PLATFORM_JOB_HEARTBEAT_SECONDS * 1000);
+        heartbeat.unref();
+
+        await this.executeRegisteredJob(job.jobType);
+        await completeBackgroundJob(
+          this.prisma,
+          tenant,
+          job.id,
+          this.workerId
+        );
+        this.logger.info(
+          { jobId: job.id, jobType: job.jobType },
+          "background job completed"
+        );
+      } catch (error) {
+        const failure = {
+          classification: "PERMANENT" as const,
+          code: "UNREGISTERED_JOB_TYPE",
+          message:
+            error instanceof Error ? error.message : "Unknown worker error"
+        };
+        await failBackgroundJob(
+          this.prisma,
+          tenant,
+          job.id,
+          this.workerId,
+          failure,
+          this.config.PLATFORM_RETRY_BASE_SECONDS,
+          this.config.PLATFORM_RETRY_MAX_SECONDS
+        );
+        this.logger.error(
+          {
+            jobId: job.id,
+            jobType: job.jobType,
+            errorCode: failure.code
+          },
+          "background job moved to dead letter"
+        );
+      } finally {
+        if (heartbeat !== undefined) {
+          clearInterval(heartbeat);
+        }
+      }
+    });
+  }
+
+  private executeRegisteredJob(jobType: string): Promise<void> {
+    if (jobType === "platform.synthetic.noop") {
+      return Promise.resolve();
+    }
+    return Promise.reject(
+      new Error(`No handler is registered for job type ${jobType}`)
+    );
+  }
+
+  private async dispatchEvents(): Promise<void> {
+    await dispatchOutboxBatch(
+      this.prisma,
+      this.workerId,
+      (event) => {
+        this.logger.info(
+          {
+            eventId: event.id,
+            eventType: event.type,
+            subject: event.subject,
+            aggregateVersion: event.aggregateversion,
+            classification: event.classification
+          },
+          "integration event dispatched to internal stub"
+        );
+        return Promise.resolve();
+      },
+      {
+        batchSize: this.config.PLATFORM_OUTBOX_BATCH_SIZE,
+        leaseSeconds: this.config.PLATFORM_JOB_LEASE_SECONDS,
+        maxAttempts: this.config.PLATFORM_JOB_MAX_ATTEMPTS,
+        baseRetrySeconds: this.config.PLATFORM_RETRY_BASE_SECONDS,
+        maximumRetrySeconds: this.config.PLATFORM_RETRY_MAX_SECONDS
+      }
     );
   }
 

@@ -61,7 +61,30 @@ const apiSchema = baseSchema.extend({
 
 const workerSchema = baseSchema.extend({
   WORKER_NODE_HOST: z.string().min(1).default("0.0.0.0"),
-  WORKER_NODE_PORT: z.coerce.number().int().positive().max(65535).default(3002)
+  WORKER_NODE_PORT: z.coerce.number().int().positive().max(65535).default(3002),
+  PLATFORM_JOB_LEASE_SECONDS: z.coerce.number().int().min(5).max(300).default(30),
+  PLATFORM_JOB_HEARTBEAT_SECONDS: z.coerce.number().int().min(1).max(60).default(10),
+  PLATFORM_JOB_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(5),
+  PLATFORM_RETRY_BASE_SECONDS: z.coerce.number().int().min(1).max(60).default(5),
+  PLATFORM_RETRY_MAX_SECONDS: z.coerce.number().int().min(5).max(3600).default(300),
+  PLATFORM_JOB_BATCH_SIZE: z.coerce.number().int().min(1).max(100).default(10),
+  PLATFORM_OUTBOX_BATCH_SIZE: z.coerce.number().int().min(1).max(100).default(50),
+  PLATFORM_WORKER_POLL_MS: z.coerce.number().int().min(100).max(60_000).default(1000)
+}).superRefine((config, context) => {
+  if (config.PLATFORM_JOB_HEARTBEAT_SECONDS >= config.PLATFORM_JOB_LEASE_SECONDS) {
+    context.addIssue({
+      code: "custom",
+      path: ["PLATFORM_JOB_HEARTBEAT_SECONDS"],
+      message: "heartbeat must be shorter than the job lease"
+    });
+  }
+  if (config.PLATFORM_RETRY_BASE_SECONDS > config.PLATFORM_RETRY_MAX_SECONDS) {
+    context.addIssue({
+      code: "custom",
+      path: ["PLATFORM_RETRY_BASE_SECONDS"],
+      message: "retry base must not exceed retry maximum"
+    });
+  }
 });
 
 export type ApiConfig = z.infer<typeof apiSchema>;

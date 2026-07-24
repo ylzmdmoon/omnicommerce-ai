@@ -52,26 +52,37 @@ export class AccessTokenGuard implements CanActivate {
       throw invalidToken();
     }
 
-    const session = await this.prisma.authSession.findUnique({
-      where: { id: claims.sessionId },
-      include: {
-        membership: {
+    const correlationId =
+      getCorrelationId() ??
+      "00000000-0000-4000-8000-000000000000";
+    const session = await this.prisma.withTenant(
+      {
+        organizationId: claims.organizationId,
+        actorId: claims.userId,
+        correlationId
+      },
+      (transaction) =>
+        transaction.authSession.findUnique({
+          where: { id: claims.sessionId },
           include: {
-            organization: true,
-            user: true,
-            memberRoles: {
+            membership: {
               include: {
-                role: {
+                organization: true,
+                user: true,
+                memberRoles: {
                   include: {
-                    permissions: true
+                    role: {
+                      include: {
+                        permissions: true
+                      }
+                    }
                   }
                 }
               }
             }
           }
-        }
-      }
-    });
+        })
+    );
     if (
       session === null ||
       session.revokedAt !== null ||
@@ -112,9 +123,7 @@ export class AccessTokenGuard implements CanActivate {
       tenant: {
         organizationId: session.organizationId,
         actorId: session.userId,
-        correlationId:
-          getCorrelationId() ??
-          "00000000-0000-4000-8000-000000000000"
+        correlationId
       }
     };
     return true;

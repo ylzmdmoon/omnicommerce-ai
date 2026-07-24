@@ -5,7 +5,8 @@ import type { ApiConfig } from "@omnicommerce/config";
 import type {
   AuthTokenResponse,
   AuthenticatedOrganization,
-  AuthenticatedUser
+  AuthenticatedUser,
+  TenantContext
 } from "@omnicommerce/contracts";
 import { Prisma } from "@omnicommerce/database";
 
@@ -67,20 +68,26 @@ export class AuthService {
     metadata: RequestMetadata
   ): Promise<IssuedAuthentication> {
     const emailNormalized = input.email.normalize("NFKC").toLowerCase();
-    const [organization, user] = await Promise.all([
-      this.prisma.organization.findUnique({
-        where: { id: input.organizationId }
-      }),
-      this.prisma.userAccount.findUnique({
-        where: { emailNormalized },
-        include: {
-          memberships: {
-            where: { organizationId: input.organizationId },
-            include: { organization: true }
-          }
-        }
-      })
-    ]);
+    const [organization, user] = await this.withTenant(
+      input.organizationId,
+      null,
+      metadata,
+      (transaction) =>
+        Promise.all([
+          transaction.organization.findUnique({
+            where: { id: input.organizationId }
+          }),
+          transaction.userAccount.findUnique({
+            where: { emailNormalized },
+            include: {
+              memberships: {
+                where: { organizationId: input.organizationId },
+                include: { organization: true }
+              }
+            }
+          })
+        ])
+    );
     const membership = user?.memberships[0];
     if (
       await this.loginThrottle.isBlocked(
@@ -90,18 +97,25 @@ export class AuthService {
       )
     ) {
       if (organization !== null) {
-        await this.audit.record(this.prisma, {
-          organizationId: organization.id,
-          actorId: null,
-          action: AUTH_AUDIT_ACTIONS.loginFailed,
-          resourceId: user?.id ?? null,
-          outcome: "failure",
-          reason: "RATE_LIMITED",
+        await this.withTenant(
+          organization.id,
+          null,
           metadata,
-          details: {
-            emailFingerprint: this.emailFingerprint(emailNormalized)
-          }
-        });
+          (transaction) =>
+            this.audit.record(transaction, {
+              organizationId: organization.id,
+              actorId: null,
+              action: AUTH_AUDIT_ACTIONS.loginFailed,
+              resourceId: user?.id ?? null,
+              outcome: "failure",
+              reason: "RATE_LIMITED",
+              metadata,
+              details: {
+                emailFingerprint:
+                  this.emailFingerprint(emailNormalized)
+              }
+            })
+        );
       }
       throw loginRateLimited();
     }
@@ -128,18 +142,25 @@ export class AuthService {
       organization === null
     ) {
       if (organization !== null) {
-        await this.audit.record(this.prisma, {
-          organizationId: organization.id,
-          actorId: null,
-          action: AUTH_AUDIT_ACTIONS.loginFailed,
-          resourceId: user?.id ?? null,
-          outcome: "failure",
-          reason: failureReason ?? "INVALID_CREDENTIALS",
+        await this.withTenant(
+          organization.id,
+          null,
           metadata,
-          details: {
-            emailFingerprint: this.emailFingerprint(emailNormalized)
-          }
-        });
+          (transaction) =>
+            this.audit.record(transaction, {
+              organizationId: organization.id,
+              actorId: null,
+              action: AUTH_AUDIT_ACTIONS.loginFailed,
+              resourceId: user?.id ?? null,
+              outcome: "failure",
+              reason: failureReason ?? "INVALID_CREDENTIALS",
+              metadata,
+              details: {
+                emailFingerprint:
+                  this.emailFingerprint(emailNormalized)
+              }
+            })
+        );
       }
       await this.loginThrottle.recordFailure(
         input.organizationId,
@@ -159,31 +180,36 @@ export class AuthService {
       emailNormalized,
       metadata
     );
-    await this.prisma.$transaction(async (transaction) => {
-      await transaction.authSession.create({
-        data: {
-          id: sessionId,
+    await this.withTenant(
+      organization.id,
+      user.id,
+      metadata,
+      async (transaction) => {
+        await transaction.authSession.create({
+          data: {
+            id: sessionId,
+            organizationId: organization.id,
+            membershipId: membership.id,
+            userId: user.id,
+            refreshTokenHash: this.tokens.hashRefreshToken(refreshToken),
+            familyId,
+            expiresAt
+          }
+        });
+        await transaction.userAccount.update({
+          where: { id: user.id },
+          data: { lastLoginAt: new Date() }
+        });
+        await this.audit.record(transaction, {
           organizationId: organization.id,
-          membershipId: membership.id,
-          userId: user.id,
-          refreshTokenHash: this.tokens.hashRefreshToken(refreshToken),
-          familyId,
-          expiresAt
-        }
-      });
-      await transaction.userAccount.update({
-        where: { id: user.id },
-        data: { lastLoginAt: new Date() }
-      });
-      await this.audit.record(transaction, {
-        organizationId: organization.id,
-        actorId: user.id,
-        action: AUTH_AUDIT_ACTIONS.loginSucceeded,
-        resourceId: sessionId,
-        outcome: "success",
-        metadata
-      });
-    });
+          actorId: user.id,
+          action: AUTH_AUDIT_ACTIONS.loginSucceeded,
+          resourceId: sessionId,
+          outcome: "success",
+          metadata
+        });
+      }
+    );
 
     return {
       refreshToken,
@@ -215,10 +241,21 @@ export class AuthService {
       throw invalidToken();
     }
 
-    const session = await this.prisma.authSession.findUnique({
-      where: { id: sessionId },
-      include: sessionIdentityInclude
-    });
+    const organizationId =
+      await this.prisma.resolveAuthSessionTenant(sessionId);
+    if (organizationId === null) {
+      throw invalidToken();
+    }
+    const session = await this.withTenant(
+      organizationId,
+      null,
+      metadata,
+      (transaction) =>
+        transaction.authSession.findUnique({
+          where: { id: sessionId },
+          include: sessionIdentityInclude
+        })
+    );
     if (session === null) {
       throw invalidToken();
     }
@@ -274,44 +311,49 @@ export class AuthService {
     const now = new Date();
 
     try {
-      await this.prisma.$transaction(async (transaction) => {
-        await transaction.authSession.create({
-          data: {
-            id: replacementId,
+      await this.withTenant(
+        session.organizationId,
+        session.userId,
+        metadata,
+        async (transaction) => {
+          await transaction.authSession.create({
+            data: {
+              id: replacementId,
+              organizationId: session.organizationId,
+              membershipId: session.membershipId,
+              userId: session.userId,
+              refreshTokenHash:
+                this.tokens.hashRefreshToken(replacementToken),
+              familyId: session.familyId,
+              expiresAt: replacementExpiresAt
+            }
+          });
+          const revoked = await transaction.authSession.updateMany({
+            where: {
+              id: session.id,
+              revokedAt: null,
+              expiresAt: { gt: now }
+            },
+            data: {
+              revokedAt: now,
+              lastUsedAt: now,
+              replacedBySessionId: replacementId
+            }
+          });
+          if (revoked.count !== 1) {
+            throw new RefreshRotationConflict();
+          }
+          await this.audit.record(transaction, {
             organizationId: session.organizationId,
-            membershipId: session.membershipId,
-            userId: session.userId,
-            refreshTokenHash:
-              this.tokens.hashRefreshToken(replacementToken),
-            familyId: session.familyId,
-            expiresAt: replacementExpiresAt
-          }
-        });
-        const revoked = await transaction.authSession.updateMany({
-          where: {
-            id: session.id,
-            revokedAt: null,
-            expiresAt: { gt: now }
-          },
-          data: {
-            revokedAt: now,
-            lastUsedAt: now,
-            replacedBySessionId: replacementId
-          }
-        });
-        if (revoked.count !== 1) {
-          throw new RefreshRotationConflict();
+            actorId: session.userId,
+            action: AUTH_AUDIT_ACTIONS.refreshSucceeded,
+            resourceId: replacementId,
+            outcome: "success",
+            metadata,
+            details: { previousSessionId: session.id }
+          });
         }
-        await this.audit.record(transaction, {
-          organizationId: session.organizationId,
-          actorId: session.userId,
-          action: AUTH_AUDIT_ACTIONS.refreshSucceeded,
-          resourceId: replacementId,
-          outcome: "success",
-          metadata,
-          details: { previousSessionId: session.id }
-        });
-      });
+      );
     } catch (error) {
       if (!(error instanceof RefreshRotationConflict)) {
         throw error;
@@ -357,9 +399,20 @@ export class AuthService {
     if (sessionId === null) {
       return;
     }
-    const session = await this.prisma.authSession.findUnique({
-      where: { id: sessionId }
-    });
+    const organizationId =
+      await this.prisma.resolveAuthSessionTenant(sessionId);
+    if (organizationId === null) {
+      return;
+    }
+    const session = await this.withTenant(
+      organizationId,
+      null,
+      metadata,
+      (transaction) =>
+        transaction.authSession.findUnique({
+          where: { id: sessionId }
+        })
+    );
     if (
       session === null ||
       !this.tokens.refreshTokenMatches(
@@ -370,23 +423,28 @@ export class AuthService {
       return;
     }
 
-    await this.prisma.$transaction(async (transaction) => {
-      await transaction.authSession.updateMany({
-        where: { id: session.id, revokedAt: null },
-        data: {
-          revokedAt: new Date(),
-          lastUsedAt: new Date()
-        }
-      });
-      await this.audit.record(transaction, {
-        organizationId: session.organizationId,
-        actorId: session.userId,
-        action: AUTH_AUDIT_ACTIONS.logout,
-        resourceId: session.id,
-        outcome: "success",
-        metadata
-      });
-    });
+    await this.withTenant(
+      session.organizationId,
+      session.userId,
+      metadata,
+      async (transaction) => {
+        await transaction.authSession.updateMany({
+          where: { id: session.id, revokedAt: null },
+          data: {
+            revokedAt: new Date(),
+            lastUsedAt: new Date()
+          }
+        });
+        await this.audit.record(transaction, {
+          organizationId: session.organizationId,
+          actorId: session.userId,
+          action: AUTH_AUDIT_ACTIONS.logout,
+          resourceId: session.id,
+          outcome: "success",
+          metadata
+        });
+      }
+    );
   }
 
   private async recordRefreshFailure(
@@ -395,31 +453,50 @@ export class AuthService {
     reason: string,
     revokeFamily: boolean
   ): Promise<void> {
-    await this.prisma.$transaction(async (transaction) => {
-      if (revokeFamily) {
-        await transaction.authSession.updateMany({
-          where: {
-            familyId: session.familyId,
-            revokedAt: null
-          },
-          data: { revokedAt: new Date() }
-        });
-      } else if (reason === "TOKEN_EXPIRED") {
-        await transaction.authSession.updateMany({
-          where: { id: session.id, revokedAt: null },
-          data: { revokedAt: new Date() }
+    await this.withTenant(
+      session.organizationId,
+      session.userId,
+      metadata,
+      async (transaction) => {
+        if (revokeFamily) {
+          await transaction.authSession.updateMany({
+            where: {
+              familyId: session.familyId,
+              revokedAt: null
+            },
+            data: { revokedAt: new Date() }
+          });
+        } else if (reason === "TOKEN_EXPIRED") {
+          await transaction.authSession.updateMany({
+            where: { id: session.id, revokedAt: null },
+            data: { revokedAt: new Date() }
+          });
+        }
+        await this.audit.record(transaction, {
+          organizationId: session.organizationId,
+          actorId: null,
+          action: AUTH_AUDIT_ACTIONS.refreshFailed,
+          resourceId: session.id,
+          outcome: "failure",
+          reason,
+          metadata
         });
       }
-      await this.audit.record(transaction, {
-        organizationId: session.organizationId,
-        actorId: null,
-        action: AUTH_AUDIT_ACTIONS.refreshFailed,
-        resourceId: session.id,
-        outcome: "failure",
-        reason,
-        metadata
-      });
-    });
+    );
+  }
+
+  private withTenant<T>(
+    organizationId: string,
+    actorId: string | null,
+    metadata: RequestMetadata,
+    work: (transaction: Prisma.TransactionClient) => Promise<T>
+  ): Promise<T> {
+    const tenant: TenantContext = {
+      organizationId,
+      actorId,
+      correlationId: metadata.correlationId
+    };
+    return this.prisma.withTenant(tenant, work);
   }
 
   private async tokenResponse(

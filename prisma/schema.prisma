@@ -24,6 +24,42 @@ enum MembershipStatus {
   SUSPENDED
 }
 
+enum IdempotencyStatus {
+  PROCESSING
+  COMPLETED
+}
+
+enum PlatformEventStatus {
+  PENDING
+  LEASED
+  RETRY_WAIT
+  PUBLISHED
+  DEAD_LETTER
+}
+
+enum InboxMessageStatus {
+  PROCESSING
+  PROCESSED
+}
+
+enum BackgroundJobStatus {
+  PENDING
+  LEASED
+  RUNNING
+  RETRY_WAIT
+  SUCCEEDED
+  DEAD_LETTER
+  CANCELLED
+}
+
+enum JobAttemptOutcome {
+  RUNNING
+  SUCCEEDED
+  RETRY_SCHEDULED
+  PERMANENT_FAILURE
+  DEAD_LETTER
+}
+
 model UserAccount {
   id                 String               @id @default(uuid()) @db.Uuid
   emailNormalized    String               @unique @map("email_normalized")
@@ -74,6 +110,7 @@ model AuthSession {
   replacedBy          AuthSession?       @relation("AuthSessionRotation", fields: [replacedBySessionId], references: [id], onDelete: SetNull)
   replaces            AuthSession?       @relation("AuthSessionRotation")
 
+  @@unique([organizationId, id])
   @@index([organizationId, userId, revokedAt, expiresAt])
   @@index([userId, revokedAt, expiresAt])
   @@index([familyId])
@@ -81,21 +118,26 @@ model AuthSession {
 }
 
 model Organization {
-  id                String               @id @default(uuid()) @db.Uuid
-  name              String
-  legalName         String?              @map("legal_name")
-  defaultCurrency   String               @default("CNY") @map("default_currency")
-  defaultLocale     String               @default("zh-CN") @map("default_locale")
-  timezone          String               @default("Asia/Shanghai")
-  dataRetentionDays Int?                 @map("data_retention_days")
-  status            OrganizationStatus   @default(ACTIVE)
-  createdAt         DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt         DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
-  rowVersion        Int                  @default(1) @map("row_version")
-  members           OrganizationMember[]
-  roles             Role[]
-  auditEvents       AuditEvent[]
-  outboxEvents      OutboxEvent[]
+  id                 String               @id @default(uuid()) @db.Uuid
+  name               String
+  legalName          String?              @map("legal_name")
+  defaultCurrency    String               @default("CNY") @map("default_currency")
+  defaultLocale      String               @default("zh-CN") @map("default_locale")
+  timezone           String               @default("Asia/Shanghai")
+  dataRetentionDays  Int?                 @map("data_retention_days")
+  status             OrganizationStatus   @default(ACTIVE)
+  createdAt          DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+  rowVersion         Int                  @default(1) @map("row_version")
+  members            OrganizationMember[]
+  roles              Role[]
+  auditEvents        AuditEvent[]
+  outboxEvents       OutboxEvent[]
+  entityRevisions    EntityRevision[]
+  idempotencyRecords IdempotencyRecord[]
+  inboxMessages      InboxMessage[]
+  backgroundJobs     BackgroundJob[]
+  jobAttempts        JobAttempt[]
 
   @@map("organization")
 }
@@ -151,13 +193,14 @@ model Permission {
 }
 
 model RolePermission {
-  roleId        String     @map("role_id") @db.Uuid
-  permissionKey String     @map("permission_key")
-  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
-  role          Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
-  permission    Permission @relation(fields: [permissionKey], references: [key], onDelete: Restrict)
+  organizationId String     @map("organization_id") @db.Uuid
+  roleId         String     @map("role_id") @db.Uuid
+  permissionKey  String     @map("permission_key")
+  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  role           Role       @relation(fields: [organizationId, roleId], references: [organizationId, id], onDelete: Cascade)
+  permission     Permission @relation(fields: [permissionKey], references: [key], onDelete: Restrict)
 
-  @@id([roleId, permissionKey])
+  @@id([organizationId, roleId, permissionKey])
   @@index([permissionKey])
   @@map("role_permission")
 }
@@ -188,23 +231,155 @@ model AuditEvent {
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   actor          UserAccount? @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
 
+  @@unique([organizationId, id])
   @@index([organizationId, occurredAt(sort: Desc)])
   @@index([correlationId])
   @@map("audit_event")
 }
 
 model OutboxEvent {
+  id               String              @id @default(uuid()) @map("event_id") @db.Uuid
+  organizationId   String              @map("organization_id") @db.Uuid
+  specVersion      String              @default("1.0") @map("spec_version")
+  source           String
+  eventType        String              @map("event_type")
+  eventVersion     Int                 @default(1) @map("event_version")
+  subject          String
+  aggregateType    String              @map("aggregate_type")
+  aggregateId      String              @map("aggregate_id") @db.Uuid
+  aggregateVersion Int                 @map("aggregate_version")
+  payload          Json
+  classification   String              @default("INTERNAL")
+  correlationId    String              @map("correlation_id") @db.Uuid
+  causationId      String?             @map("causation_id") @db.Uuid
+  occurredAt       DateTime            @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  availableAt      DateTime            @default(now()) @map("available_at") @db.Timestamptz(6)
+  publishedAt      DateTime?           @map("published_at") @db.Timestamptz(6)
+  leaseOwner       String?             @map("lease_owner")
+  leaseUntil       DateTime?           @map("lease_until") @db.Timestamptz(6)
+  attemptCount     Int                 @default(0) @map("attempt_count")
+  lastError        String?             @map("last_error")
+  status           PlatformEventStatus @default(PENDING)
+  organization     Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, id])
+  @@index([status, availableAt, occurredAt])
+  @@index([leaseUntil])
+  @@map("platform_outbox_event")
+}
+
+model EntityRevision {
   id             String       @id @default(uuid()) @db.Uuid
   organizationId String       @map("organization_id") @db.Uuid
-  topic          String
-  aggregateType  String       @map("aggregate_type")
-  aggregateId    String       @map("aggregate_id") @db.Uuid
-  payload        Json
+  entityType     String       @map("entity_type")
+  entityId       String       @map("entity_id") @db.Uuid
+  entityVersion  Int          @map("entity_version")
+  payloadHash    String       @map("payload_hash")
+  changeSummary  Json?        @map("change_summary")
+  actorId        String?      @map("actor_id") @db.Uuid
+  correlationId  String       @map("correlation_id") @db.Uuid
+  causationId    String?      @map("causation_id") @db.Uuid
   occurredAt     DateTime     @default(now()) @map("occurred_at") @db.Timestamptz(6)
-  publishedAt    DateTime?    @map("published_at") @db.Timestamptz(6)
-  attempts       Int          @default(0)
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
 
-  @@index([publishedAt, occurredAt])
-  @@map("outbox_event")
+  @@unique([organizationId, entityType, entityId, entityVersion])
+  @@unique([organizationId, id])
+  @@index([organizationId, occurredAt(sort: Desc)])
+  @@map("platform_entity_revision")
+}
+
+model IdempotencyRecord {
+  id              String            @id @default(uuid()) @db.Uuid
+  organizationId  String            @map("organization_id") @db.Uuid
+  scope           String
+  key             String
+  requestHash     String            @map("request_hash")
+  status          IdempotencyStatus @default(PROCESSING)
+  responseStatus  Int?              @map("response_status")
+  responsePayload Json?             @map("response_payload")
+  responseRef     String?           @map("response_ref")
+  expiresAt       DateTime          @map("expires_at") @db.Timestamptz(6)
+  rowVersion      Int               @default(1) @map("row_version")
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization    Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, scope, key])
+  @@unique([organizationId, id])
+  @@index([expiresAt])
+  @@map("platform_idempotency_record")
+}
+
+model InboxMessage {
+  id             String             @id @default(uuid()) @db.Uuid
+  organizationId String             @map("organization_id") @db.Uuid
+  consumerName   String             @map("consumer_name")
+  eventId        String             @map("event_id") @db.Uuid
+  businessKey    String?            @map("business_key")
+  status         InboxMessageStatus @default(PROCESSING)
+  payloadHash    String             @map("payload_hash")
+  correlationId  String             @map("correlation_id") @db.Uuid
+  processedAt    DateTime?          @map("processed_at") @db.Timestamptz(6)
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, consumerName, eventId])
+  @@unique([organizationId, id])
+  @@index([organizationId, businessKey])
+  @@map("platform_inbox_message")
+}
+
+model BackgroundJob {
+  id               String              @id @default(uuid()) @db.Uuid
+  organizationId   String              @map("organization_id") @db.Uuid
+  jobType          String              @map("job_type")
+  idempotencyKey   String              @map("idempotency_key")
+  status           BackgroundJobStatus @default(PENDING)
+  priority         Int                 @default(100)
+  payload          Json
+  payloadRef       String?             @map("payload_ref")
+  availableAt      DateTime            @default(now()) @map("available_at") @db.Timestamptz(6)
+  leaseOwner       String?             @map("lease_owner")
+  leaseUntil       DateTime?           @map("lease_until") @db.Timestamptz(6)
+  heartbeatAt      DateTime?           @map("heartbeat_at") @db.Timestamptz(6)
+  attemptCount     Int                 @default(0) @map("attempt_count")
+  maxAttempts      Int                 @default(5) @map("max_attempts")
+  lastErrorClass   String?             @map("last_error_class")
+  lastErrorCode    String?             @map("last_error_code")
+  lastErrorMessage String?             @map("last_error_message")
+  correlationId    String              @map("correlation_id") @db.Uuid
+  causationId      String?             @map("causation_id") @db.Uuid
+  rowVersion       Int                 @default(1) @map("row_version")
+  createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  completedAt      DateTime?           @map("completed_at") @db.Timestamptz(6)
+  organization     Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  attempts         JobAttempt[]
+
+  @@unique([organizationId, idempotencyKey])
+  @@unique([organizationId, id])
+  @@index([status, availableAt, priority])
+  @@index([leaseUntil])
+  @@map("platform_background_job")
+}
+
+model JobAttempt {
+  id             String            @id @default(uuid()) @db.Uuid
+  organizationId String            @map("organization_id") @db.Uuid
+  jobId          String            @map("job_id") @db.Uuid
+  attemptNo      Int               @map("attempt_no")
+  workerId       String            @map("worker_id")
+  outcome        JobAttemptOutcome @default(RUNNING)
+  errorClass     String?           @map("error_class")
+  errorCode      String?           @map("error_code")
+  startedAt      DateTime          @default(now()) @map("started_at") @db.Timestamptz(6)
+  heartbeatAt    DateTime?         @map("heartbeat_at") @db.Timestamptz(6)
+  finishedAt     DateTime?         @map("finished_at") @db.Timestamptz(6)
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  job            BackgroundJob     @relation(fields: [organizationId, jobId], references: [organizationId, id], onDelete: Restrict)
+
+  @@unique([organizationId, jobId, attemptNo])
+  @@unique([organizationId, id])
+  @@index([organizationId, startedAt(sort: Desc)])
+  @@map("platform_job_attempt")
 }

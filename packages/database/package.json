@@ -11,11 +11,12 @@
     "lint": "eslint src test --max-warnings=0",
     "typecheck": "tsc --noEmit",
     "test": "vitest run src",
-    "test:integration": "vitest run test/database.integration.test.ts",
+    "test:integration": "vitest run test/database.integration.test.ts test/platform-kernel.integration.test.ts",
+    "rls:check": "vitest run test/rls-manifest.integration.test.ts",
     "build": "tsc -p tsconfig.build.json",
     "db:generate": "prisma generate --schema ../../prisma/schema.prisma",
-    "db:migrate": "prisma migrate deploy --schema ../../prisma/schema.prisma",
-    "db:migrate:check": "prisma validate --schema ../../prisma/schema.prisma && prisma migrate status --schema ../../prisma/schema.prisma"
+    "db:migrate": "sh -c 'DATABASE_URL=${MIGRATION_DATABASE_URL:-$DATABASE_URL} prisma migrate deploy --schema ../../prisma/schema.prisma'",
+    "db:migrate:check": "prisma validate --schema ../../prisma/schema.prisma && sh -c 'DATABASE_URL=${MIGRATION_DATABASE_URL:-$DATABASE_URL} prisma migrate status --schema ../../prisma/schema.prisma'"
   },
   "dependencies": {
     "@omnicommerce/contracts": "workspace:*",

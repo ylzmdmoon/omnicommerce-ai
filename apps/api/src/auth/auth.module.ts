@@ -36,6 +36,6 @@ import { TokenService } from "./token.service.js";
       useExisting: PermissionGuard
     }
   ],
-  exports: [PasswordService]
+  exports: [AuthPrismaService, PasswordService]
 })
 export class AuthModule {}

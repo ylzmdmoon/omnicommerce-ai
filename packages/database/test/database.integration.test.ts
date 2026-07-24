@@ -5,7 +5,12 @@ import { OrganizationMemberRepository } from "@omnicommerce/database/tenant-cont
 import { PrismaClient } from "@prisma/client";
 import { afterAll, describe, expect, it } from "vitest";
 
-const prisma = new PrismaClient();
+const ownerDatabaseUrl =
+  process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL;
+const prisma =
+  ownerDatabaseUrl === undefined
+    ? new PrismaClient()
+    : new PrismaClient({ datasourceUrl: ownerDatabaseUrl });
 const createdUserIds: string[] = [];
 const createdOrganizationIds: string[] = [];
 const createdPermissionKeys: string[] = [];

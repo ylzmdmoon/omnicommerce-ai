@@ -6,20 +6,23 @@ import type { INestApplication } from "@nestjs/common";
 import type {
   AuthTokenResponse,
   CurrentOrganizationResponse,
-  CurrentUserResponse
+  CurrentUserResponse,
+  OperationStatusResponse
 } from "@omnicommerce/contracts";
+import { PrismaClient } from "@omnicommerce/database";
 import { Test } from "@nestjs/testing";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { AppModule } from "../src/app.module.js";
 import { AUTH_AUDIT_ACTIONS } from "../src/auth/auth-audit.service.js";
-import { AuthPrismaService } from "../src/auth/auth-prisma.service.js";
 import { PasswordService } from "../src/auth/password.service.js";
 import { DependencyHealthService } from "../src/dependency-health.service.js";
 
 const PASSWORD = "synthetic CW-003 password";
 const TEST_CORRELATION_ID = "5f341b98-760d-4c6d-8219-b0f66a293c5c";
+const OWNER_DATABASE_URL =
+  process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL;
 
 function cookieFrom(headers: IncomingHttpHeaders): string {
   const cookies = headers["set-cookie"];
@@ -36,7 +39,7 @@ function cookieFrom(headers: IncomingHttpHeaders): string {
 
 describe("authentication foundation", () => {
   let app: INestApplication;
-  let prisma: AuthPrismaService;
+  let ownerPrisma: PrismaClient;
   let server: Server;
   let userId: string;
   let organizationAId: string;
@@ -69,21 +72,24 @@ describe("authentication foundation", () => {
     app = module.createNestApplication();
     await app.init();
     server = app.getHttpServer() as Server;
-    prisma = app.get(AuthPrismaService);
+    ownerPrisma =
+      OWNER_DATABASE_URL === undefined
+        ? new PrismaClient()
+        : new PrismaClient({ datasourceUrl: OWNER_DATABASE_URL });
     const passwords = app.get(PasswordService);
     const passwordHash = await passwords.hashPassword(PASSWORD);
 
     const [organizationA, organizationB] = await Promise.all([
-      prisma.organization.create({
+      ownerPrisma.organization.create({
         data: { name: `CW-003 organization A ${randomUUID()}` }
       }),
-      prisma.organization.create({
+      ownerPrisma.organization.create({
         data: { name: `CW-003 organization B ${randomUUID()}` }
       })
     ]);
     organizationAId = organizationA.id;
     organizationBId = organizationB.id;
-    const user = await prisma.userAccount.create({
+    const user = await ownerPrisma.userAccount.create({
       data: {
         emailNormalized: `cw003-${randomUUID()}@example.invalid`,
         displayName: "CW-003 synthetic user",
@@ -92,39 +98,40 @@ describe("authentication foundation", () => {
     });
     userId = user.id;
     const [membershipA] = await Promise.all([
-      prisma.organizationMember.create({
+      ownerPrisma.organizationMember.create({
         data: {
           organizationId: organizationAId,
           userId
         }
       }),
-      prisma.organizationMember.create({
+      ownerPrisma.organizationMember.create({
         data: {
           organizationId: organizationBId,
           userId
         }
       })
     ]);
-    const role = await prisma.role.create({
+    const role = await ownerPrisma.role.create({
       data: {
         organizationId: organizationAId,
         key: "viewer",
         name: "Viewer"
       }
     });
-    const permission = await prisma.permission.findUnique({
+    const permission = await ownerPrisma.permission.findUnique({
       where: { key: "organization:view" }
     });
     if (permission === null) {
       throw new Error("CW-003 permission seed is missing");
     }
-    await prisma.rolePermission.create({
+    await ownerPrisma.rolePermission.create({
       data: {
+        organizationId: organizationAId,
         roleId: role.id,
         permissionKey: permission.key
       }
     });
-    await prisma.memberRole.create({
+    await ownerPrisma.memberRole.create({
       data: {
         organizationId: organizationAId,
         memberId: membershipA.id,
@@ -134,20 +141,31 @@ describe("authentication foundation", () => {
   });
 
   afterAll(async () => {
-    await prisma.auditEvent.deleteMany({
+    await ownerPrisma.jobAttempt.deleteMany({
       where: {
         organizationId: { in: [organizationAId, organizationBId] }
       }
     });
-    await prisma.userAccount.delete({ where: { id: userId } });
-    await prisma.organization.deleteMany({
+    await ownerPrisma.backgroundJob.deleteMany({
+      where: {
+        organizationId: { in: [organizationAId, organizationBId] }
+      }
+    });
+    await ownerPrisma.auditEvent.deleteMany({
+      where: {
+        organizationId: { in: [organizationAId, organizationBId] }
+      }
+    });
+    await ownerPrisma.userAccount.delete({ where: { id: userId } });
+    await ownerPrisma.organization.deleteMany({
       where: { id: { in: [organizationAId, organizationBId] } }
     });
+    await ownerPrisma.$disconnect();
     await app.close();
   });
 
   it("rejects an invalid password with a generic response and audit event", async () => {
-    const user = await prisma.userAccount.findUniqueOrThrow({
+    const user = await ownerPrisma.userAccount.findUniqueOrThrow({
       where: { id: userId }
     });
     const response = await request(server)
@@ -170,7 +188,7 @@ describe("authentication foundation", () => {
     });
     expect(JSON.stringify(response.body)).not.toContain(user.emailNormalized);
     await expect(
-      prisma.auditEvent.count({
+      ownerPrisma.auditEvent.count({
         where: {
           organizationId: organizationAId,
           action: AUTH_AUDIT_ACTIONS.loginFailed
@@ -181,7 +199,7 @@ describe("authentication foundation", () => {
   });
 
   it("logs in, injects the user and tenant, and enforces permissions", async () => {
-    const user = await prisma.userAccount.findUniqueOrThrow({
+    const user = await ownerPrisma.userAccount.findUniqueOrThrow({
       where: { id: userId }
     });
     const login = await request(server)
@@ -204,7 +222,7 @@ describe("authentication foundation", () => {
     expect(setCookie).toContain("Path=/api/v1/auth");
     expect(login.headers["cache-control"]).toBe("no-store");
     await expect(
-      prisma.auditEvent.count({
+      ownerPrisma.auditEvent.count({
         where: {
           organizationId: organizationAId,
           actorId: userId,
@@ -232,8 +250,69 @@ describe("authentication foundation", () => {
     expect(organizationBody.data.id).toBe(organizationAId);
   });
 
+  it("returns tenant-scoped eventual operation status with a strong ETag", async () => {
+    const user = await ownerPrisma.userAccount.findUniqueOrThrow({
+      where: { id: userId }
+    });
+    const login = await request(server)
+      .post("/api/v1/auth/login")
+      .send({
+        email: user.emailNormalized,
+        password: PASSWORD,
+        organizationId: organizationAId
+      })
+      .expect(200);
+    const accessToken = (login.body as AuthTokenResponse).data.accessToken;
+    const [operationA, operationB] = await Promise.all([
+      ownerPrisma.backgroundJob.create({
+        data: {
+          organizationId: organizationAId,
+          jobType: "platform.synthetic.noop",
+          idempotencyKey: randomUUID(),
+          payload: { synthetic: true },
+          correlationId: randomUUID()
+        }
+      }),
+      ownerPrisma.backgroundJob.create({
+        data: {
+          organizationId: organizationBId,
+          jobType: "platform.synthetic.noop",
+          idempotencyKey: randomUUID(),
+          payload: { synthetic: true },
+          correlationId: randomUUID()
+        }
+      })
+    ]);
+
+    const response = await request(server)
+      .get(`/api/v1/operations/${operationA.id}`)
+      .set("Authorization", `Bearer ${accessToken}`)
+      .expect(200);
+    const body = response.body as OperationStatusResponse;
+    expect(body.data).toMatchObject({
+      operationId: operationA.id,
+      operationType: "platform.synthetic.noop",
+      status: "PENDING",
+      consistency: "EVENTUAL",
+      errorCode: null
+    });
+    expect(response.headers.etag).toBe('"v1"');
+    expect(response.headers["cache-control"]).toBe("no-store");
+
+    const hidden = await request(server)
+      .get(`/api/v1/operations/${operationB.id}`)
+      .set("Authorization", `Bearer ${accessToken}`)
+      .expect(404);
+    expect(hidden.headers["content-type"]).toContain(
+      "application/problem+json"
+    );
+    expect((hidden.body as { code: string }).code).toBe(
+      "OPERATION_NOT_FOUND"
+    );
+  });
+
   it("rotates refresh tokens and revokes the family after reuse", async () => {
-    const user = await prisma.userAccount.findUniqueOrThrow({
+    const user = await ownerPrisma.userAccount.findUniqueOrThrow({
       where: { id: userId }
     });
     const login = await request(server)
@@ -250,7 +329,7 @@ describe("authentication foundation", () => {
     if (oldSessionId === undefined) {
       throw new Error("Expected refresh session ID");
     }
-    const oldSession = await prisma.authSession.findUniqueOrThrow({
+    const oldSession = await ownerPrisma.authSession.findUniqueOrThrow({
       where: { id: oldSessionId }
     });
     const refreshed = await request(server)
@@ -269,7 +348,7 @@ describe("authentication foundation", () => {
       .set("Cookie", newCookie)
       .expect(401);
 
-    const activeFamilySessions = await prisma.authSession.count({
+    const activeFamilySessions = await ownerPrisma.authSession.count({
       where: {
         familyId: oldSession.familyId,
         revokedAt: null
@@ -277,7 +356,7 @@ describe("authentication foundation", () => {
     });
     expect(activeFamilySessions).toBe(0);
     await expect(
-      prisma.auditEvent.count({
+      ownerPrisma.auditEvent.count({
         where: {
           organizationId: organizationAId,
           action: {
@@ -292,7 +371,7 @@ describe("authentication foundation", () => {
   });
 
   it("revokes a refresh session on logout", async () => {
-    const user = await prisma.userAccount.findUniqueOrThrow({
+    const user = await ownerPrisma.userAccount.findUniqueOrThrow({
       where: { id: userId }
     });
     const login = await request(server)
@@ -314,7 +393,7 @@ describe("authentication foundation", () => {
       .set("Cookie", cookie)
       .expect(401);
     await expect(
-      prisma.auditEvent.count({
+      ownerPrisma.auditEvent.count({
         where: {
           organizationId: organizationAId,
           action: AUTH_AUDIT_ACTIONS.logout
@@ -324,7 +403,7 @@ describe("authentication foundation", () => {
   });
 
   it("rejects and revokes an expired refresh session", async () => {
-    const user = await prisma.userAccount.findUniqueOrThrow({
+    const user = await ownerPrisma.userAccount.findUniqueOrThrow({
       where: { id: userId }
     });
     const login = await request(server)
@@ -341,7 +420,7 @@ describe("authentication foundation", () => {
     if (sessionId === undefined) {
       throw new Error("Expected refresh session ID");
     }
-    await prisma.authSession.update({
+    await ownerPrisma.authSession.update({
       where: { id: sessionId },
       data: {
         createdAt: new Date(Date.now() - 7_200_000),
@@ -353,14 +432,14 @@ describe("authentication foundation", () => {
       .post("/api/v1/auth/refresh")
       .set("Cookie", cookie)
       .expect(401);
-    const expiredSession = await prisma.authSession.findUniqueOrThrow({
+    const expiredSession = await ownerPrisma.authSession.findUniqueOrThrow({
       where: { id: sessionId }
     });
     expect(expiredSession.revokedAt).not.toBeNull();
   });
 
   it("keeps the selected organization context and denies missing permissions", async () => {
-    const user = await prisma.userAccount.findUniqueOrThrow({
+    const user = await ownerPrisma.userAccount.findUniqueOrThrow({
       where: { id: userId }
     });
     const login = await request(server)
@@ -388,7 +467,7 @@ describe("authentication foundation", () => {
   });
 
   it("rate limits repeated login failures without storing plaintext identifiers in Redis", async () => {
-    const user = await prisma.userAccount.findUniqueOrThrow({
+    const user = await ownerPrisma.userAccount.findUniqueOrThrow({
       where: { id: userId }
     });
     const attempt = (): request.Test =>

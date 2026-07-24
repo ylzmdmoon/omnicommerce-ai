@@ -18,6 +18,23 @@ services:
       retries: 20
     restart: unless-stopped
 
+  postgres-role-init:
+    image: postgres:16.9-alpine
+    entrypoint: ["/bin/sh", "/scripts/provision-runtime-role.sh"]
+    environment:
+      PGHOST: postgres
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_APP_USER: ${POSTGRES_APP_USER}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD}
+    volumes:
+      - ../postgres/provision-runtime-role.sh:/scripts/provision-runtime-role.sh:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
   redis:
     image: redis:7.4.5-alpine
     command: ["redis-server", "--appendonly", "yes"]
@@ -77,7 +94,8 @@ services:
       NODE_ENV: production
       APP_VERSION: ${APP_VERSION:-0.1.0}
       GIT_COMMIT: ${GIT_COMMIT:-}
-      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
+      DATABASE_URL: postgresql://${POSTGRES_APP_USER}:${POSTGRES_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
+      MIGRATION_DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
       REDIS_URL: redis://redis:6379
       MINIO_ENDPOINT: http://minio:9000
       MINIO_BUCKET: ${MINIO_BUCKET}
@@ -93,8 +111,8 @@ services:
       AUTH_REFRESH_COOKIE_SECURE: ${AUTH_REFRESH_COOKIE_SECURE:-true}
       AUTH_REFRESH_COOKIE_SAME_SITE: ${AUTH_REFRESH_COOKIE_SAME_SITE:-strict}
     depends_on:
-      postgres:
-        condition: service_healthy
+      postgres-role-init:
+        condition: service_completed_successfully
     restart: "no"
 
   api:
@@ -104,6 +122,7 @@ services:
       network: host
     environment:
       <<: *node-environment
+      MIGRATION_DATABASE_URL: ""
       API_HOST: 0.0.0.0
       API_PORT: 3001
     ports:
@@ -131,6 +150,7 @@ services:
       network: host
     environment:
       <<: *node-environment
+      MIGRATION_DATABASE_URL: ""
       WORKER_NODE_HOST: 0.0.0.0
       WORKER_NODE_PORT: 3002
     ports:

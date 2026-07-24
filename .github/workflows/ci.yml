@@ -38,7 +38,13 @@ jobs:
           --health-retries 20
     env:
       NODE_ENV: test
-      DATABASE_URL: postgresql://omnicommerce:ci-only-password@localhost:5432/omnicommerce?schema=public
+      DATABASE_URL: postgresql://omnicommerce_runtime:ci-runtime-only-password@localhost:5432/omnicommerce?schema=public
+      MIGRATION_DATABASE_URL: postgresql://omnicommerce:ci-only-password@localhost:5432/omnicommerce?schema=public
+      POSTGRES_DB: omnicommerce
+      POSTGRES_USER: omnicommerce
+      POSTGRES_PASSWORD: ci-only-password
+      POSTGRES_APP_USER: omnicommerce_runtime
+      POSTGRES_APP_PASSWORD: ci-runtime-only-password
       REDIS_URL: redis://localhost:6379
       MINIO_ENDPOINT: http://localhost:9000
       MINIO_BUCKET: omnicommerce
@@ -59,7 +65,11 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      - run: sh infra/postgres/provision-runtime-role.sh
+        env:
+          PGHOST: localhost
       - run: pnpm db:migrate
+      - run: pnpm db:rls:check
       - run: pnpm test:integration
       - run: pnpm build
       - run: pnpm db:migrate:check

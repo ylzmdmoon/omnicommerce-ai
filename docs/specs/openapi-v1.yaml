@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: OmniCommerce AI Internal API
-  version: 0.2.0
-  description: Contract baseline for the Ozon food pilot. Business endpoints are expanded sprint by sprint.
+  version: 0.3.0
+  description: Contract baseline for the modular monolith. Business endpoints are expanded sprint by sprint.
 servers:
   - url: /
 security:
@@ -143,7 +143,54 @@ paths:
                       commit: {type: [string, 'null']}
                   meta:
                     $ref: '#/components/schemas/ResponseMeta'
+  /api/v1/operations/{operationId}:
+    get:
+      operationId: getOperationStatus
+      description: Returns tenant-scoped status for an eventually consistent background operation.
+      parameters:
+        - name: operationId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Operation status
+          headers:
+            ETag:
+              description: Strong aggregate-version validator in the `"vN"` format.
+              schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}
+            Cache-Control:
+              schema: {type: string, const: no-store}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationStatusResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/OperationNotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
 components:
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Tenant-and-command-scoped key retained for at least 24 hours.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+        pattern: '^[A-Za-z0-9._:-]+$'
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: Strong aggregate-version validator in the `"vN"` format.
+      schema:
+        type: string
+        pattern: '^"v[1-9][0-9]*"$'
   responses:
     BadRequest:
       description: Invalid request
@@ -159,6 +206,30 @@ components:
             $ref: '#/components/schemas/Problem'
     Forbidden:
       description: Required permission is missing
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    OperationNotFound:
+      description: Operation is absent from the active tenant
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    ValidationFailed:
+      description: Request validation failed
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    ConcurrencyConflict:
+      description: If-Match does not match the current aggregate version
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    IdempotencyConflict:
+      description: Idempotency-Key was reused with a different request payload
       content:
         application/problem+json:
           schema:
@@ -275,6 +346,34 @@ components:
           type: object
           additionalProperties:
             type: string
+    OperationStatusResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required:
+            [
+              operationId,
+              operationType,
+              status,
+              consistency,
+              createdAt,
+              updatedAt,
+              errorCode
+            ]
+          properties:
+            operationId: {type: string, format: uuid}
+            operationType: {type: string}
+            status:
+              type: string
+              enum: [PENDING, RUNNING, SUCCEEDED, FAILED, CANCELLED]
+            consistency: {type: string, const: EVENTUAL}
+            createdAt: {type: string, format: date-time}
+            updatedAt: {type: string, format: date-time}
+            errorCode: {type: [string, 'null']}
+        meta:
+          $ref: '#/components/schemas/ResponseMeta'
     Problem:
       type: object
       required: [type, title, status, code, correlationId]

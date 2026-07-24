@@ -35,6 +35,9 @@ ApprovalDecision = APPROVE | REJECT | RETURN
 ListingStatus = DRAFT | GENERATED | READY_FOR_REVIEW | APPROVED |
                 EXPORTED | PUBLISHED | SUPERSEDED | WITHDRAWN
 JobStatus = QUEUED | RUNNING | SUCCEEDED | FAILED | DEAD_LETTER | CANCELLED
+BackgroundJobStatus = PENDING | LEASED | RUNNING | RETRY_WAIT |
+                      SUCCEEDED | DEAD_LETTER | CANCELLED
+PlatformEventStatus = PENDING | LEASED | RETRY_WAIT | PUBLISHED | DEAD_LETTER
 EvidenceLevel = E0 | E1 | E2 | E3 | E4 | E5
 Confidentiality = PUBLIC | INTERNAL | CONFIDENTIAL | RESTRICTED
 ```
@@ -75,6 +78,41 @@ Organization、Membership和User一致；`replaced_by_session_id`记录Refresh�
 Organization；`member_role`同时携带`organization_id`，并通过到Member和Role
 的复合外键阻止跨组织绑定。CW-003预置`product:view`、`organization:view`和
 `audit:view`三个基础Permission Key；预置Permission不等于自动向成员授权。
+
+`role_permission`显式携带`organization_id`，并使用到`role`的Tenant复合外键；
+该字段同时用于RLS，不能从客户端指定其他Organization。
+
+### 3.5 Platform Kernel
+
+CW-004A新增并通过`@@map`映射以下物理表：
+
+| Prisma Model | 物理表 | 关键不变量 |
+|---|---|---|
+| `EntityRevision` | `platform_entity_revision` | 同Tenant、实体和版本唯一；只追加 |
+| `IdempotencyRecord` | `platform_idempotency_record` | `organization_id + scope + key`唯一；请求SHA-256绑定 |
+| `OutboxEvent` | `platform_outbox_event` | CloudEvents元数据、Aggregate Version、Lease和至少一次投递 |
+| `InboxMessage` | `platform_inbox_message` | `organization_id + consumer_name + event_id`唯一 |
+| `BackgroundJob` | `platform_background_job` | PostgreSQL权威状态、Lease、Heartbeat、Retry和Dead Letter |
+| `JobAttempt` | `platform_job_attempt` | 每次领取形成不可混淆的Attempt序号 |
+
+领域状态、`AuditEvent`、`EntityRevision`、`OutboxEvent`和已完成的
+`IdempotencyRecord`必须在同一事务提交。金额、文件、Prompt或其他敏感正文不得
+进入Integration Event。
+
+### 3.6 RLS与数据库角色
+
+租户事务执行：
+
+```sql
+SET LOCAL ROLE omnicommerce_app;
+SELECT set_config('app.current_organization_id', :organization_id, true);
+```
+
+`omnicommerce_app`是NOLOGIN策略角色。部署使用独立
+`omnicommerce_runtime`登录角色，它不是表Owner、Superuser，也没有
+`BYPASSRLS`。所有包含`organization_id`的租户表及`organization`本身均启用并
+强制RLS，策略同时配置`USING`和`WITH CHECK`。RLS Manifest测试把数据库中的
+Tenant表集合与代码清单作精确比较，遗漏会使CI失败。
 
 ## 4. 项目与企业
 

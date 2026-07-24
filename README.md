@@ -1,9 +1,10 @@
 # OmniCommerce AI
 
-CW-001 through CW-003 establish the reproducible engineering, multi-tenant
-database, and authentication foundation for the Ozon food pilot. The repository
-still intentionally contains no SKU workflows, food-compliance decisions, AI
-content generation, or real Ozon integration.
+CW-001 through CW-004A establish the reproducible engineering, multi-tenant
+database, authentication, transaction kernel, RLS, reliable event, and durable
+job foundation. The repository still intentionally contains no product-domain
+workflows, food-compliance decisions, AI content generation, or real platform
+integration.
 
 ## Prerequisites
 
@@ -28,7 +29,8 @@ pnpm compose:up
 ```
 
 `compose:up` builds the four applications, starts PostgreSQL, Redis, and MinIO,
-applies the Prisma migration, creates the local object-storage bucket, and waits
+provisions a non-owner runtime database role, applies Prisma migrations with the
+separate owner connection, creates the local object-storage bucket, and waits
 for all long-running services to become healthy.
 
 Image build steps use the host network because the target Ubuntu machine's
@@ -46,6 +48,7 @@ Endpoints:
 - Auth logout: `POST http://localhost:3001/api/v1/auth/logout`
 - Current user: `GET http://localhost:3001/api/v1/auth/me`
 - Current organization: `GET http://localhost:3001/api/v1/auth/organization`
+- Operation status: `GET http://localhost:3001/api/v1/operations/{operationId}`
 - Node worker readiness: <http://localhost:3002/health/ready>
 - AI worker readiness: <http://localhost:8000/health/ready>
 - MinIO console: <http://localhost:9001>
@@ -79,6 +82,7 @@ pnpm lint
 pnpm typecheck
 pnpm test
 pnpm db:migrate
+pnpm db:rls:check
 pnpm test:integration
 pnpm build
 pnpm secrets:scan
@@ -107,6 +111,7 @@ Recorded evidence:
 - [`docs/acceptance/CW-001-acceptance.md`](docs/acceptance/CW-001-acceptance.md)
 - [`docs/acceptance/CW-002-acceptance.md`](docs/acceptance/CW-002-acceptance.md)
 - [`docs/acceptance/CW-003-acceptance.md`](docs/acceptance/CW-003-acceptance.md)
+- [`docs/acceptance/CW-004A-acceptance.md`](docs/acceptance/CW-004A-acceptance.md)
 
 ## Configuration and security
 
@@ -129,6 +134,13 @@ There is deliberately no public registration or seed user in CW-003. Synthetic
 users are provisioned only by integration-test fixtures. A login request must
 include the intended `organizationId`; this makes multi-organization tenant
 selection explicit.
+
+Application and Worker connections use the non-owner
+`omnicommerce_runtime` role. Migrations use `MIGRATION_DATABASE_URL`; runtime
+processes receive only `DATABASE_URL`. Every tenant transaction assumes the
+NOLOGIN `omnicommerce_app` policy role and sets the transaction-local
+`app.current_organization_id` GUC. Missing context denies access by default.
+Redis is not the authority for Idempotency, Outbox, Inbox, or Background Jobs.
 
 ## Repository layout
 

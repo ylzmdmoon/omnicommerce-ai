@@ -4,6 +4,15 @@
 
 ### Added
 
+- CW-004A transactional kernel with Entity Revision, request idempotency,
+  CloudEvents-compatible Outbox, idempotent Inbox, and strong aggregate ETags.
+- PostgreSQL-authoritative Background Jobs with atomic claims, Lease,
+  Heartbeat, exponential retry, Job Attempts, crash recovery, and Dead Letter.
+- Transaction-local Tenant GUC, non-owner runtime database role, forced RLS on
+  every tenant table, RLS Manifest CI enforcement, ADR-015, and CW-004A
+  acceptance coverage.
+- Tenant-scoped operation status endpoint and RFC 9457-compatible platform
+  errors for validation, concurrency, idempotency, and missing operations.
 - Product Intelligence Model v0.1 locked decision set, physical data contract,
   ADR-014, and cross-referenced documentation index.
 - CW-004 Product Intelligence Foundation Milestone boundary plus independent

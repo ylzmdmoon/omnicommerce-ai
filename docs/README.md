@@ -49,12 +49,15 @@
 - [CW-004F Read Model 与合成验收合同](codex/CW-004F-read-model-acceptance-task.md)
 - [PI-DOC-001 文档验收](acceptance/CW-004-documentation-acceptance.md)
 - [ADR-014 Product Intelligence Model v0.1](adr/ADR-014-product-intelligence-model-v0.1.md)
+- [CW-004A Kernel、RLS与可靠事件验收](acceptance/CW-004A-acceptance.md)
+- [ADR-015 CW-004A Kernel、RLS与可靠事件](adr/ADR-015-cw004a-kernel-rls-events.md)
 
 ## 2. 开工状态
 
-CW-001 至 CW-003 已完成并形成独立验收记录。下一里程碑为
-`Product Intelligence Foundation Milestone`，必须按 CW-004A 至 CW-004F
-顺序独立实施和验收；PI-DOC-001 只固化文档合同，不表示这些能力已实现。
+CW-001 至 CW-004A 已完成独立实施并形成验收记录。当前已建立Kernel、RLS、
+可靠事件和PostgreSQL权威Background Job基础，但不表示CW-004整体已经完成。
+Product Intelligence Foundation Milestone仍必须按CW-004B至CW-004F顺序独立
+实施和验收；PI-DOC-001只固化文档合同。
 
 ## 3. 重要边界
 

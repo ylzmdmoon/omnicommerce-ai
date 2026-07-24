@@ -98,6 +98,16 @@ Implementation Milestone: CW-004A
 - [资产、安全与租户](../product-intelligence/09-assets-security-and-tenancy.md)
 - [物理数据模型](../product-intelligence/11-physical-data-model.md)
 
-### OPEN IMPLEMENTATION DETAIL
+### LOCKED IMPLEMENTATION DETAIL
 
-Tenant Session GUC 名称、Lease 时长、退避曲线、批大小和 Dead Letter 保留期在实施前通过工作包 ADR 或测试固定。
+CW-004A低层参数已由
+[ADR-015](../adr/ADR-015-cw004a-kernel-rls-events.md)固定：
+
+- Tenant GUC：`app.current_organization_id`；
+- RLS策略角色：`omnicommerce_app`；
+- Job Lease 30秒、Heartbeat 10秒、默认最大5次；
+- 指数退避5秒起、上限300秒；
+- Job批量10、Outbox批量50、轮询1秒；
+- Idempotency保留24小时；
+- 强ETag格式`"vN"`；
+- Operation查询路径`GET /api/v1/operations/{operationId}`。

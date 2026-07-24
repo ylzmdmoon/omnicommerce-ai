@@ -125,3 +125,20 @@ PostgreSQL RLS及Tenant复合约束保护租户数据。CW-004定义为A—F六�
 F建立可重建Read Model和纯合成验收。真实AI、平台API、完整BOM/质量/商业引擎及
 真实企业数据继续延期。详细记录见
 `docs/adr/ADR-014-product-intelligence-model-v0.1.md`。
+
+## ADR-015 CW-004A Kernel、RLS与可靠事件基础
+
+**状态：** Accepted
+
+**决定：** 使用事务级`app.current_organization_id` GUC、NOLOGIN
+`omnicommerce_app`策略角色、全部Tenant表的ENABLE/FORCE RLS和复合约束建立
+数据库租户边界；PostgreSQL作为Outbox、Inbox、Idempotency和Background Job的
+权威来源，事件采用至少一次交付，Worker采用Lease、Heartbeat、指数退避和
+Dead Letter。
+
+**理由：** 后续产品智能聚合需要统一的事务不变量、可恢复异步处理和数据库级
+Tenant隔离，不能依赖应用过滤或Redis唯一状态。
+
+**后果：** 运行时账号不得是Owner、Superuser或BYPASSRLS；所有业务数据库访问
+必须位于Tenant事务；Consumer必须幂等；外部副作用不得位于数据库事务。
+详细记录见`docs/adr/ADR-015-cw004a-kernel-rls-events.md`。

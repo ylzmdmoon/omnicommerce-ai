@@ -87,11 +87,12 @@ JobModule
 
 ### 3.3 `worker-node`
 
-- BullMQ消费者；
-- 执行导入校验、文档处理编排、评分重算、导出包、同步任务和报告生成；
+- PostgreSQL权威Background Job与Transactional Outbox消费者；
+- Redis仅可承担可丢失、可重建的唤醒和投递加速，不保存任务权威状态；
+- 执行后续工作包注册的导入校验、文档处理编排、评分重算、导出包、同步任务和报告生成；
 - 与API共用NestJS领域模块或共享包；
-- 所有任务必须幂等；
-- 超过重试次数进入死信队列。
+- 所有任务必须幂等，使用原子领取、Lease、Heartbeat和Attempt记录；
+- 临时错误指数退避，永久错误或超过重试次数进入Dead Letter。
 
 ### 3.4 `worker-ai`
 
@@ -125,12 +126,10 @@ JobModule
 
 ### 3.7 `redis`
 
-- BullMQ队列；
 - 短期缓存；
-- 幂等键；
-- 分布式锁；
+- 可重建的Worker投递加速；
 - Ozon和模型调用限流状态；
-- 不保存唯一业务事实。
+- 不保存幂等结果、Background Job或其他唯一业务事实。
 
 ### 3.8 `minio`
 
@@ -223,7 +222,7 @@ Node包管理器建议使用`pnpm` workspace；Python使用独立`pyproject.toml
 
 ### 6.2 异步任务
 
-建议队列：
+后续工作包可注册的任务类型示例：
 
 ```text
 import.validate
@@ -254,6 +253,10 @@ reassessment.schedule
 - `rule/prompt/model version`；
 - 最大重试和超时。
 
+任务状态、Lease、Heartbeat、重试、Dead Letter和Job Attempt存储在
+PostgreSQL。Worker使用`FOR UPDATE SKIP LOCKED`的受限数据库函数原子领取；
+Redis不可决定任务是否存在或是否完成。
+
 ## 7. 多租户与授权
 
 ### 7.1 租户边界
@@ -266,14 +269,17 @@ reassessment.schedule
 
 ### 7.2 数据库防御
 
-P0先实施：
+CW-004A已经建立：
 
-- 应用层租户过滤；
-- 复合外键/约束；
-- 独立数据库用户；
-- 最小权限。
+- 应用层`TenantContext`与复合外键/约束；
+- 事务内`SET LOCAL ROLE omnicommerce_app`；
+- `app.current_organization_id`事务级GUC；
+- 所有租户表`ENABLE`和`FORCE ROW LEVEL SECURITY`；
+- 同时包含`USING`与`WITH CHECK`的租户策略；
+- 非Owner、非Superuser、非`BYPASSRLS`的运行时登录角色；
+- RLS Manifest与CI数据库覆盖检查。
 
-在第二企业接入前实施PostgreSQL Row Level Security，并通过事务级租户变量执行。
+未设置Tenant GUC时，租户表默认拒绝读写；客户端不能通过请求参数自由覆盖Tenant。
 
 ### 7.3 RBAC
 

@@ -1,10 +1,13 @@
 # OmniCommerce AI
 
-CW-001 through CW-004A establish the reproducible engineering, multi-tenant
-database, authentication, transaction kernel, RLS, reliable event, and durable
-job foundation. The repository still intentionally contains no product-domain
-workflows, food-compliance decisions, AI content generation, or real platform
-integration.
+CW-001 through CW-004A establish the accepted reproducible engineering,
+multi-tenant
+database, authentication, transaction kernel, RLS, reliable event, durable job,
+foundations. CW-004B implements the Party, product identity, and Schema Registry
+foundation with review fixes applied and is awaiting human acceptance. The
+repository still intentionally contains no asset ingestion, Product Fact
+governance, market workflows, food-compliance decisions, AI content generation,
+or real platform integration.
 
 ## Prerequisites
 
@@ -49,6 +52,8 @@ Endpoints:
 - Current user: `GET http://localhost:3001/api/v1/auth/me`
 - Current organization: `GET http://localhost:3001/api/v1/auth/organization`
 - Operation status: `GET http://localhost:3001/api/v1/operations/{operationId}`
+- Product Core API: tenant-authenticated `/api/v1/parties`,
+  `/api/v1/product-*`, `/api/v1/trade-items`, and `/api/v1/schema-*`
 - Node worker readiness: <http://localhost:3002/health/ready>
 - AI worker readiness: <http://localhost:8000/health/ready>
 - MinIO console: <http://localhost:9001>
@@ -103,8 +108,9 @@ The combined Node quality gate is `pnpm ci:check`. Database migration commands
 load the repository `.env` when present; otherwise they use the process
 environment supplied by CI. A reachable PostgreSQL instance is required. CI
 executes the same commands from `.github/workflows/ci.yml`. Database integration
-tests use synthetic `.invalid` identities, clean up their own records, and must
-run only after migrations have been applied.
+tests use synthetic `.invalid` identities and must run only after migrations
+have been applied. Disposable fixtures are removed; immutable RELEASED-history
+fixtures remain isolated under randomly generated synthetic Tenant IDs.
 
 Recorded evidence:
 
@@ -112,6 +118,7 @@ Recorded evidence:
 - [`docs/acceptance/CW-002-acceptance.md`](docs/acceptance/CW-002-acceptance.md)
 - [`docs/acceptance/CW-003-acceptance.md`](docs/acceptance/CW-003-acceptance.md)
 - [`docs/acceptance/CW-004A-acceptance.md`](docs/acceptance/CW-004A-acceptance.md)
+- [`docs/acceptance/CW-004B-acceptance.md`](docs/acceptance/CW-004B-acceptance.md)
 
 ## Configuration and security
 

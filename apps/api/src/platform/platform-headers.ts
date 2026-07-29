@@ -1,12 +1,8 @@
 import {
-  parseAggregateEtag,
-  OptimisticConcurrencyError
+  parseAggregateEtag
 } from "@omnicommerce/database";
 
-import {
-  concurrencyConflict,
-  validationFailed
-} from "./platform.problem.js";
+import { validationFailed } from "./platform.problem.js";
 
 const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9._:-]{1,128}$/u;
 
@@ -26,10 +22,9 @@ export function requireExpectedVersion(
 ): number {
   try {
     return parseAggregateEtag(value);
-  } catch (error) {
-    if (error instanceof OptimisticConcurrencyError) {
-      throw concurrencyConflict();
-    }
-    throw error;
+  } catch {
+    throw validationFailed(
+      'If-Match must be a strong aggregate ETag in the form "vN".'
+    );
   }
 }

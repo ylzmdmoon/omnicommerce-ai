@@ -4,10 +4,17 @@ export const RLS_POLICY_ROLE = "omnicommerce_app";
 export interface RlsManifestEntry {
   table: string;
   tenantColumn: "id" | "organization_id";
-  policy: string;
+  policy?: string;
+  commandPolicies?: {
+    select: string;
+    insert: string;
+    update: string;
+    delete: string;
+  };
+  visibility?: "TENANT_ONLY" | "TENANT_OR_GLOBAL";
 }
 
-export const RLS_MANIFEST = [
+export const RLS_MANIFEST: readonly RlsManifestEntry[] = [
   {
     table: "organization",
     tenantColumn: "id",
@@ -72,5 +79,104 @@ export const RLS_MANIFEST = [
     table: "platform_job_attempt",
     tenantColumn: "organization_id",
     policy: "tenant_isolation_platform_job_attempt"
+  },
+  {
+    table: "platform_external_identifier",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_platform_external_identifier"
+  },
+  {
+    table: "party_party",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_party_party"
+  },
+  {
+    table: "party_facility",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_party_facility"
+  },
+  {
+    table: "party_brand",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_party_brand"
+  },
+  {
+    table: "catalog_product_family",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_catalog_product_family"
+  },
+  {
+    table: "catalog_product_design",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_catalog_product_design"
+  },
+  {
+    table: "catalog_product_design_revision",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_catalog_product_design_revision"
+  },
+  {
+    table: "catalog_product_model",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_catalog_product_model"
+  },
+  {
+    table: "catalog_product_variant",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_catalog_product_variant"
+  },
+  {
+    table: "catalog_variant_axis_value",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_catalog_variant_axis_value"
+  },
+  {
+    table: "catalog_trade_item",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_catalog_trade_item"
+  },
+  {
+    table: "schema_attribute_definition",
+    tenantColumn: "organization_id",
+    commandPolicies: {
+      select: "schema_attribute_definition_select",
+      insert: "schema_attribute_definition_insert",
+      update: "schema_attribute_definition_update",
+      delete: "schema_attribute_definition_delete"
+    },
+    visibility: "TENANT_OR_GLOBAL"
+  },
+  {
+    table: "schema_schema_pack",
+    tenantColumn: "organization_id",
+    commandPolicies: {
+      select: "schema_schema_pack_select",
+      insert: "schema_schema_pack_insert",
+      update: "schema_schema_pack_update",
+      delete: "schema_schema_pack_delete"
+    },
+    visibility: "TENANT_OR_GLOBAL"
+  },
+  {
+    table: "schema_schema_pack_version",
+    tenantColumn: "organization_id",
+    commandPolicies: {
+      select: "schema_schema_pack_version_select",
+      insert: "schema_schema_pack_version_insert",
+      update: "schema_schema_pack_version_update",
+      delete: "schema_schema_pack_version_delete"
+    },
+    visibility: "TENANT_OR_GLOBAL"
+  },
+  {
+    table: "schema_attribute_requirement",
+    tenantColumn: "organization_id",
+    commandPolicies: {
+      select: "schema_attribute_requirement_select",
+      insert: "schema_attribute_requirement_insert",
+      update: "schema_attribute_requirement_update",
+      delete: "schema_attribute_requirement_delete"
+    },
+    visibility: "TENANT_OR_GLOBAL"
   }
-] as const satisfies readonly RlsManifestEntry[];
+];

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: OmniCommerce AI Internal API
-  version: 0.3.0
+  version: 0.4.0
   description: Contract baseline for the modular monolith. Business endpoints are expanded sprint by sprint.
 servers:
   - url: /
@@ -171,8 +171,254 @@ paths:
           $ref: '#/components/responses/OperationNotFound'
         '422':
           $ref: '#/components/responses/ValidationFailed'
+  /api/v1/parties:
+    post:
+      operationId: createParty
+      description: Creates a tenant Party; organization is derived from authentication.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreatePartyRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/ProductCoreCreated'}
+        '409': {$ref: '#/components/responses/ResourceConflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/parties/{id}:
+    get:
+      operationId: getParty
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '200':
+          description: Tenant-scoped Party
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Party'}
+        '404': {$ref: '#/components/responses/ResourceNotFound'}
+  /api/v1/facilities:
+    post:
+      operationId: createFacility
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateFacilityRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/ProductCoreCreated'}
+        '409': {$ref: '#/components/responses/ResourceConflict'}
+        '422': {$ref: '#/components/responses/InvalidReference'}
+  /api/v1/brands:
+    post:
+      operationId: createBrand
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateBrandRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/ProductCoreCreated'}
+        '409': {$ref: '#/components/responses/ResourceConflict'}
+        '422': {$ref: '#/components/responses/InvalidReference'}
+  /api/v1/product-families:
+    post:
+      operationId: createProductFamily
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateProductFamilyRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/ProductCoreCreated'}
+        '409': {$ref: '#/components/responses/ResourceConflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/product-designs:
+    post:
+      operationId: createProductDesign
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateProductDesignRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/ProductCoreCreated'}
+        '409': {$ref: '#/components/responses/ResourceConflict'}
+        '422': {$ref: '#/components/responses/InvalidReference'}
+  /api/v1/product-design-revisions:
+    post:
+      operationId: createProductDesignRevision
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateProductDesignRevisionRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/ProductCoreCreated'}
+        '409': {$ref: '#/components/responses/ResourceConflict'}
+        '422': {$ref: '#/components/responses/InvalidReference'}
+  /api/v1/product-design-revisions/{id}/release:
+    post:
+      operationId: releaseProductDesignRevision
+      description: Releases one immutable revision; status cannot be patched.
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200': {$ref: '#/components/responses/ProductCoreChanged'}
+        '409': {$ref: '#/components/responses/ConcurrencyConflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/product-models:
+    post:
+      operationId: createProductModel
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateProductModelRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/ProductCoreCreated'}
+        '409': {$ref: '#/components/responses/ResourceConflict'}
+        '422': {$ref: '#/components/responses/InvalidReference'}
+  /api/v1/product-variants:
+    post:
+      operationId: createProductVariant
+      description: Derives the normalized Variant Signature from sorted typed axes.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateProductVariantRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/ProductCoreCreated'}
+        '409': {$ref: '#/components/responses/ResourceConflict'}
+        '422': {$ref: '#/components/responses/InvalidReference'}
+  /api/v1/trade-items:
+    post:
+      operationId: createTradeItem
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateTradeItemRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/ProductCoreCreated'}
+        '409': {$ref: '#/components/responses/ResourceConflict'}
+        '422': {$ref: '#/components/responses/InvalidReference'}
+  /api/v1/external-identifiers:
+    post:
+      operationId: createExternalIdentifier
+      description: CW-004B accepts TRADE_ITEM subjects; complete parsing is deferred.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateExternalIdentifierRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/ProductCoreCreated'}
+        '409': {$ref: '#/components/responses/ResourceConflict'}
+        '422': {$ref: '#/components/responses/InvalidReference'}
+  /api/v1/attribute-definitions:
+    get:
+      operationId: listVisibleAttributeDefinitions
+      description: Returns GLOBAL plus active-tenant definitions; other tenant rows remain invisible.
+      responses:
+        '200':
+          description: Visible Attribute Definitions
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items: {type: object}
+                  meta: {$ref: '#/components/schemas/ResponseMeta'}
+    post:
+      operationId: createTenantAttributeDefinition
+      description: Creates only TENANT definitions; GLOBAL publication is not exposed.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateAttributeDefinitionRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/ProductCoreCreated'}
+        '409': {$ref: '#/components/responses/ResourceConflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/schema-packs:
+    post:
+      operationId: createTenantSchemaPack
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateSchemaPackRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/ProductCoreCreated'}
+        '409': {$ref: '#/components/responses/ResourceConflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/schema-pack-versions:
+    post:
+      operationId: createTenantSchemaPackVersion
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateSchemaPackVersionRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/ProductCoreCreated'}
+        '409': {$ref: '#/components/responses/ResourceConflict'}
+        '422': {$ref: '#/components/responses/InvalidReference'}
+  /api/v1/attribute-requirements:
+    post:
+      operationId: createTenantAttributeRequirement
+      description: Conditions accept only the locked restricted JSON AST; the target Schema Pack Version must be DRAFT.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateAttributeRequirementRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/ProductCoreCreated'}
+        '409': {$ref: '#/components/responses/ResourceOrStateConflict'}
+        '422': {$ref: '#/components/responses/InvalidReference'}
 components:
   parameters:
+    ResourceId:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
     IdempotencyKey:
       name: Idempotency-Key
       in: header
@@ -192,6 +438,26 @@ components:
         type: string
         pattern: '^"v[1-9][0-9]*"$'
   responses:
+    ProductCoreCreated:
+      description: Tenant resource created atomically with Audit, Revision, Outbox, and idempotency result
+      headers:
+        ETag:
+          schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}
+        Cache-Control:
+          schema: {type: string, const: no-store}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ProductCoreCommandResponse'}
+    ProductCoreChanged:
+      description: Tenant resource command completed atomically
+      headers:
+        ETag:
+          schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}
+        Cache-Control:
+          schema: {type: string, const: no-store}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ProductCoreCommandResponse'}
     BadRequest:
       description: Invalid request
       content:
@@ -234,6 +500,26 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
+    ResourceConflict:
+      description: Tenant code, key, revision, or normalized signature conflicts
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    ResourceOrStateConflict:
+      description: A uniqueness constraint conflicts or the target resource is no longer DRAFT
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    InvalidReference:
+      description: Reference is absent, invisible, or belongs to another tenant
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    ResourceNotFound:
+      description: Resource is absent from the active tenant
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
   securitySchemes:
     bearerAuth:
       type: http
@@ -244,6 +530,258 @@ components:
       in: cookie
       name: omnicommerce_refresh
   schemas:
+    CreatePartyRequest:
+      type: object
+      additionalProperties: false
+      required: [code, type, name]
+      properties:
+        code: {type: string, minLength: 1, maxLength: 64}
+        type:
+          type: string
+          enum: [LEGAL_ENTITY, DEPARTMENT, SOLE_PROPRIETOR, EXTERNAL_ORGANIZATION]
+        name: {type: string, minLength: 1, maxLength: 200}
+    CreateFacilityRequest:
+      type: object
+      additionalProperties: false
+      required: [partyId, code, type, name]
+      properties:
+        partyId: {type: string, format: uuid}
+        code: {type: string, minLength: 1, maxLength: 64}
+        type:
+          type: string
+          enum: [FACTORY, WAREHOUSE, LABORATORY, OFFICE]
+        name: {type: string, minLength: 1, maxLength: 200}
+    CreateBrandRequest:
+      type: object
+      additionalProperties: false
+      required: [ownerPartyId, code, name]
+      properties:
+        ownerPartyId: {type: string, format: uuid}
+        code: {type: string, minLength: 1, maxLength: 64}
+        name: {type: string, minLength: 1, maxLength: 200}
+    CreateProductFamilyRequest:
+      type: object
+      additionalProperties: false
+      required: [code, name]
+      properties:
+        code: {type: string, minLength: 1, maxLength: 64}
+        name: {type: string, minLength: 1, maxLength: 200}
+    CreateProductDesignRequest:
+      type: object
+      additionalProperties: false
+      required: [familyId, code]
+      properties:
+        familyId: {type: string, format: uuid}
+        code: {type: string, minLength: 1, maxLength: 64}
+    CreateProductDesignRevisionRequest:
+      type: object
+      additionalProperties: false
+      required: [designId, revisionNo, content]
+      properties:
+        designId: {type: string, format: uuid}
+        revisionNo: {type: integer, minimum: 1}
+        content:
+          type: object
+          additionalProperties: true
+    CreateProductModelRequest:
+      type: object
+      additionalProperties: false
+      required: [familyId, brandId, code, name]
+      properties:
+        familyId: {type: string, format: uuid}
+        brandId: {type: string, format: uuid}
+        code: {type: string, minLength: 1, maxLength: 64}
+        name: {type: string, minLength: 1, maxLength: 200}
+    VariantAxis:
+      type: object
+      additionalProperties: false
+      required: [attributeDefinitionId, attributeScope, value]
+      properties:
+        attributeDefinitionId: {type: string, format: uuid}
+        attributeScope: {type: string, enum: [GLOBAL, TENANT]}
+        value: {}
+    CreateProductVariantRequest:
+      type: object
+      additionalProperties: false
+      required: [modelId, code, name, axes]
+      properties:
+        modelId: {type: string, format: uuid}
+        code: {type: string, minLength: 1, maxLength: 64}
+        name: {type: string, minLength: 1, maxLength: 200}
+        axes:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items: {$ref: '#/components/schemas/VariantAxis'}
+    CreateTradeItemRequest:
+      type: object
+      additionalProperties: false
+      required: [variantId, code, tradeLevel]
+      properties:
+        variantId: {type: string, format: uuid}
+        code: {type: string, minLength: 1, maxLength: 64}
+        tradeLevel:
+          type: string
+          enum: [EACH, INNER_PACK, CASE, PALLET]
+    CreateExternalIdentifierRequest:
+      type: object
+      additionalProperties: false
+      required: [namespace, value, subjectType, subjectId]
+      properties:
+        namespace:
+          type: string
+          minLength: 2
+          maxLength: 64
+          pattern: '^[a-z][a-z0-9._-]{1,63}$'
+          description: NFKC-normalized, trimmed, and lowercased before this grammar is enforced.
+        value:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: NFKC-normalized and trimmed before length is enforced.
+        subjectType: {type: string, const: TRADE_ITEM}
+        subjectId: {type: string, format: uuid}
+    CreateAttributeDefinitionRequest:
+      type: object
+      additionalProperties: false
+      required: [key, name, valueType, jsonSchema]
+      properties:
+        key: {type: string, minLength: 3, maxLength: 160}
+        name: {type: string, minLength: 1, maxLength: 200}
+        valueType:
+          type: string
+          enum:
+            - TEXT
+            - INTEGER
+            - DECIMAL
+            - BOOLEAN
+            - DATE
+            - DURATION
+            - ENUM
+            - MEASUREMENT
+            - RANGE
+            - LIST
+            - STRUCTURED_JSON
+            - REFERENCE
+        jsonSchema:
+          type: object
+          additionalProperties: true
+        dataClass: {type: string, minLength: 2, maxLength: 32}
+    CreateSchemaPackRequest:
+      type: object
+      additionalProperties: false
+      required: [key, name]
+      properties:
+        key: {type: string, minLength: 3, maxLength: 160}
+        name: {type: string, minLength: 1, maxLength: 200}
+    CreateSchemaPackVersionRequest:
+      type: object
+      additionalProperties: false
+      required: [schemaPackId, versionNo, schemaDocument]
+      properties:
+        schemaPackId: {type: string, format: uuid}
+        versionNo: {type: integer, minimum: 1}
+        schemaDocument:
+          type: object
+          additionalProperties: true
+    RequirementCondition:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [op, attribute]
+          properties:
+            op: {type: string, const: exists}
+            attribute: {type: string, minLength: 3, maxLength: 160}
+        - type: object
+          additionalProperties: false
+          required: [op, attribute, value]
+          properties:
+            op:
+              type: string
+              enum: [eq, ne, gt, gte, lt, lte]
+            attribute: {type: string, minLength: 3, maxLength: 160}
+            value: {}
+        - type: object
+          additionalProperties: false
+          required: [op, attribute, values]
+          properties:
+            op: {type: string, enum: [in, not_in]}
+            attribute: {type: string, minLength: 3, maxLength: 160}
+            values:
+              type: array
+              minItems: 1
+              maxItems: 100
+              items: {}
+        - type: object
+          additionalProperties: false
+          required: [op, arg]
+          properties:
+            op: {type: string, const: not}
+            arg: {$ref: '#/components/schemas/RequirementCondition'}
+        - type: object
+          additionalProperties: false
+          required: [op, args]
+          properties:
+            op: {type: string, enum: [and, or]}
+            args:
+              type: array
+              minItems: 1
+              maxItems: 20
+              items: {$ref: '#/components/schemas/RequirementCondition'}
+    CreateAttributeRequirementRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - schemaPackVersionId
+        - attributeDefinitionId
+        - attributeScope
+        - level
+      properties:
+        schemaPackVersionId: {type: string, format: uuid}
+        attributeDefinitionId: {type: string, format: uuid}
+        attributeScope: {type: string, enum: [GLOBAL, TENANT]}
+        level:
+          type: string
+          enum:
+            - REQUIRED
+            - CONDITIONAL_REQUIRED
+            - RECOMMENDED
+            - OPTIONAL
+            - PROHIBITED
+            - NOT_APPLICABLE
+        condition: {$ref: '#/components/schemas/RequirementCondition'}
+        contextSignature: {type: string, minLength: 1, maxLength: 128}
+    ProductCoreCommandResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [id, resourceType, version]
+          properties:
+            id: {type: string, format: uuid}
+            resourceType: {type: string}
+            version: {type: integer, minimum: 1}
+            status: {type: string}
+        meta:
+          $ref: '#/components/schemas/ResponseMeta'
+    Party:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [id, code, type, name, status, version, createdAt, updatedAt]
+          properties:
+            id: {type: string, format: uuid}
+            code: {type: string}
+            type: {type: string}
+            name: {type: string}
+            status: {type: string, enum: [ACTIVE, SUSPENDED, INACTIVE]}
+            version: {type: integer, minimum: 1}
+            createdAt: {type: string, format: date-time}
+            updatedAt: {type: string, format: date-time}
+        meta: {$ref: '#/components/schemas/ResponseMeta'}
     LoginRequest:
       type: object
       additionalProperties: false

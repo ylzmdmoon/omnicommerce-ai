@@ -49,3 +49,27 @@ export {
   withTenantTransaction,
   type TenantTransactionOptions
 } from "./tenant-transaction.js";
+export {
+  createAttributeDefinition,
+  createAttributeRequirement,
+  createBrand,
+  createExternalIdentifier,
+  createFacility,
+  createParty,
+  createProductDesign,
+  createProductDesignRevision,
+  createProductFamily,
+  createProductModel,
+  createProductVariant,
+  createSchemaPack,
+  createSchemaPackVersion,
+  createTradeItem,
+  getParty,
+  listAttributeDefinitions,
+  ProductCoreInvalidReferenceError,
+  ProductCoreNotFoundError,
+  ProductCoreStateConflictError,
+  ProductCoreValidationError,
+  releaseProductDesignRevision,
+  releaseSchemaPackVersion
+} from "./product-core.js";

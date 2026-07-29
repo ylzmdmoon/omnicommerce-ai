@@ -8,11 +8,12 @@ import { DependencyHealthService } from "./dependency-health.service.js";
 import { HealthController } from "./health.controller.js";
 import { HttpProblemFilter } from "./http-problem.filter.js";
 import { PlatformModule } from "./platform/platform.module.js";
+import { ProductCoreModule } from "./product-core/product-core.module.js";
 import { StructuredLogger } from "./structured-logger.service.js";
 import { SystemController } from "./system.controller.js";
 
 @Module({
-  imports: [AuthModule, PlatformModule],
+  imports: [AuthModule, PlatformModule, ProductCoreModule],
   controllers: [HealthController, SystemController],
   providers: [
     {

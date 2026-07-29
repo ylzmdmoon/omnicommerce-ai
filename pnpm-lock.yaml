@@ -23,6 +23,9 @@ importers:
       globals:
         specifier: 16.3.0
         version: 16.3.0
+      js-yaml:
+        specifier: 4.3.0
+        version: 4.3.0
       prisma:
         specifier: 6.12.0
         version: 6.12.0(typescript@5.8.3)

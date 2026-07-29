@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import {
+  canonicalJsonHash,
   PrismaClient,
   RLS_MANIFEST,
   RLS_POLICY_ROLE,
@@ -17,6 +18,12 @@ const prisma =
     : new PrismaClient({ datasourceUrl: ownerDatabaseUrl });
 const organizationIds: string[] = [];
 const permissionKeys: string[] = [];
+const globalSchemaIds: {
+  attribute?: string;
+  pack?: string;
+  version?: string;
+  requirement?: string;
+} = {};
 
 async function createOrganization(name: string): Promise<string> {
   const id = randomUUID();
@@ -30,6 +37,24 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  if (globalSchemaIds.requirement !== undefined) {
+    await prisma.attributeRequirement.delete({
+      where: { id: globalSchemaIds.requirement }
+    });
+  }
+  if (globalSchemaIds.version !== undefined) {
+    await prisma.schemaPackVersion.delete({
+      where: { id: globalSchemaIds.version }
+    });
+  }
+  if (globalSchemaIds.pack !== undefined) {
+    await prisma.schemaPack.delete({ where: { id: globalSchemaIds.pack } });
+  }
+  if (globalSchemaIds.attribute !== undefined) {
+    await prisma.attributeDefinition.delete({
+      where: { id: globalSchemaIds.attribute }
+    });
+  }
   await prisma.rolePermission.deleteMany({
     where: { organizationId: { in: organizationIds } }
   });
@@ -93,11 +118,20 @@ describe("CW-004A RLS manifest", () => {
     ).toBe(true);
 
     const policies = await prisma.$queryRaw<
-      Array<{ table: string; policy: string; using: string; check: string }>
+      Array<{
+        table: string;
+        policy: string;
+        command: string;
+        roles: string[];
+        using: string | null;
+        check: string | null;
+      }>
     >`
       SELECT
         tablename AS "table",
         policyname AS "policy",
+        cmd AS "command",
+        roles,
         qual AS "using",
         with_check AS "check"
       FROM pg_policies
@@ -105,13 +139,55 @@ describe("CW-004A RLS manifest", () => {
         AND tablename = ANY(${RLS_MANIFEST.map(({ table }) => table)})
     `;
     for (const manifest of RLS_MANIFEST) {
-      const policy = policies.find(
-        (candidate) =>
-          candidate.table === manifest.table &&
-          candidate.policy === manifest.policy
+      if (manifest.visibility !== "TENANT_OR_GLOBAL") {
+        const policy = policies.find(
+          (candidate) =>
+            candidate.table === manifest.table &&
+            candidate.policy === manifest.policy
+        );
+        expect(policy?.command).toBe("ALL");
+        expect(policy?.using).toContain("platform_current_tenant_id");
+        expect(policy?.check).toContain("platform_current_tenant_id");
+        continue;
+      }
+
+      const tablePolicies = policies.filter(
+        ({ table }) => table === manifest.table
       );
-      expect(policy?.using).toContain("platform_current_tenant_id");
-      expect(policy?.check).toContain("platform_current_tenant_id");
+      expect(
+        tablePolicies.some(
+          ({ command, roles }) =>
+            command === "ALL" &&
+            roles.includes(RLS_POLICY_ROLE)
+        )
+      ).toBe(false);
+      const expectedPolicies = [
+        { command: "select", policy: manifest.commandPolicies?.select },
+        { command: "insert", policy: manifest.commandPolicies?.insert },
+        { command: "update", policy: manifest.commandPolicies?.update },
+        { command: "delete", policy: manifest.commandPolicies?.delete }
+      ] as const;
+      for (const { command, policy: expectedPolicy } of expectedPolicies) {
+        const policy = tablePolicies.find(
+          (candidate) => candidate.policy === expectedPolicy
+        );
+        expect(policy?.command).toBe(command.toUpperCase());
+        expect(policy?.roles).toContain(RLS_POLICY_ROLE);
+        if (command === "select") {
+          expect(policy?.using).toContain("organization_id IS NULL");
+          expect(policy?.using).toContain("platform_current_tenant_id");
+          expect(policy?.check).toBeNull();
+        } else {
+          expect(`${policy?.using ?? ""} ${policy?.check ?? ""}`)
+            .not.toContain("organization_id IS NULL");
+          expect(`${policy?.using ?? ""} ${policy?.check ?? ""}`)
+            .toContain("platform_current_tenant_id");
+          if (command === "update") {
+            expect(policy?.using).toContain("scope");
+            expect(policy?.check).toContain("scope");
+          }
+        }
+      }
     }
   });
 
@@ -284,5 +360,198 @@ describe("CW-004A tenant isolation", () => {
       }
     );
     expect(visibleWithoutContext).toBe(0);
+  });
+});
+
+describe("CW-004B GLOBAL Schema Registry write protection", () => {
+  it("keeps all four GLOBAL tables read-only while TENANT rows remain manageable", async () => {
+    const organizationId = await createOrganization(
+      "CW-004B shared-schema tenant"
+    );
+    const suffix = randomUUID().replaceAll("-", "");
+    const globalAttribute = await prisma.attributeDefinition.create({
+      data: {
+        scope: "GLOBAL",
+        key: `core.synthetic.global_${suffix}`,
+        name: "Global attribute original",
+        valueType: "TEXT",
+        jsonSchema: { type: "string" }
+      }
+    });
+    globalSchemaIds.attribute = globalAttribute.id;
+    const globalPack = await prisma.schemaPack.create({
+      data: {
+        scope: "GLOBAL",
+        key: `core.synthetic.pack_${suffix}`,
+        name: "Global pack original"
+      }
+    });
+    globalSchemaIds.pack = globalPack.id;
+    const globalVersion = await prisma.schemaPackVersion.create({
+      data: {
+        scope: "GLOBAL",
+        schemaPackId: globalPack.id,
+        versionNo: 1,
+        schemaDocument: { type: "object" },
+        contentHash: canonicalJsonHash({ type: "object" })
+      }
+    });
+    globalSchemaIds.version = globalVersion.id;
+    const globalRequirement = await prisma.attributeRequirement.create({
+      data: {
+        scope: "GLOBAL",
+        schemaPackVersionId: globalVersion.id,
+        attributeDefinitionId: globalAttribute.id,
+        attributeScope: "GLOBAL",
+        level: "REQUIRED"
+      }
+    });
+    globalSchemaIds.requirement = globalRequirement.id;
+    const context = {
+      organizationId,
+      actorId: null,
+      correlationId: randomUUID()
+    };
+
+    await withTenantTransaction(prisma, context, async (transaction) => {
+      await expect(
+        Promise.all([
+          transaction.attributeDefinition.count({
+            where: { id: globalAttribute.id }
+          }),
+          transaction.schemaPack.count({ where: { id: globalPack.id } }),
+          transaction.schemaPackVersion.count({
+            where: { id: globalVersion.id }
+          }),
+          transaction.attributeRequirement.count({
+            where: { id: globalRequirement.id }
+          })
+        ])
+      ).resolves.toEqual([1, 1, 1, 1]);
+
+      await expect(
+        transaction.attributeDefinition.updateMany({
+          where: { id: globalAttribute.id },
+          data: { name: "Forbidden global update" }
+        })
+      ).resolves.toMatchObject({ count: 0 });
+      await expect(
+        transaction.schemaPack.updateMany({
+          where: { id: globalPack.id },
+          data: {
+            scope: "TENANT",
+            organizationId,
+            name: "Forbidden tenant hijack"
+          }
+        })
+      ).resolves.toMatchObject({ count: 0 });
+      await expect(
+        transaction.schemaPackVersion.deleteMany({
+          where: { id: globalVersion.id }
+        })
+      ).resolves.toMatchObject({ count: 0 });
+      await expect(
+        transaction.attributeRequirement.deleteMany({
+          where: { id: globalRequirement.id }
+        })
+      ).resolves.toMatchObject({ count: 0 });
+
+      const tenantAttribute = await transaction.attributeDefinition.create({
+        data: {
+          scope: "TENANT",
+          organizationId,
+          key: `core.synthetic.tenant_${suffix}`,
+          name: "Tenant attribute",
+          valueType: "TEXT",
+          jsonSchema: { type: "string" }
+        }
+      });
+      const tenantPack = await transaction.schemaPack.create({
+        data: {
+          scope: "TENANT",
+          organizationId,
+          key: `core.synthetic.tenant_pack_${suffix}`,
+          name: "Tenant pack"
+        }
+      });
+      const tenantVersion = await transaction.schemaPackVersion.create({
+        data: {
+          scope: "TENANT",
+          organizationId,
+          schemaPackId: tenantPack.id,
+          versionNo: 1,
+          schemaDocument: { type: "object" },
+          contentHash: canonicalJsonHash({ type: "object" })
+        }
+      });
+      const tenantRequirement =
+        await transaction.attributeRequirement.create({
+          data: {
+            scope: "TENANT",
+            organizationId,
+            schemaPackVersionId: tenantVersion.id,
+            attributeDefinitionId: tenantAttribute.id,
+            attributeScope: "TENANT",
+            attributeOrganizationId: organizationId,
+            level: "REQUIRED"
+          }
+        });
+      await expect(
+        transaction.attributeDefinition.updateMany({
+          where: { id: tenantAttribute.id },
+          data: { name: "Tenant attribute updated" }
+        })
+      ).resolves.toMatchObject({ count: 1 });
+      await transaction.attributeRequirement.delete({
+        where: { id: tenantRequirement.id }
+      });
+      await transaction.schemaPackVersion.delete({
+        where: { id: tenantVersion.id }
+      });
+      await transaction.schemaPack.delete({ where: { id: tenantPack.id } });
+      await transaction.attributeDefinition.delete({
+        where: { id: tenantAttribute.id }
+      });
+    });
+
+    await expect(
+      prisma.$transaction(async (transaction) => {
+        await transaction.$executeRawUnsafe(
+          `SET LOCAL ROLE ${RLS_POLICY_ROLE}`
+        );
+        await transaction.attributeDefinition.create({
+          data: {
+            scope: "TENANT",
+            organizationId,
+            key: `core.synthetic.no_context_${suffix}`,
+            name: "Forbidden no-context row",
+            valueType: "TEXT",
+            jsonSchema: { type: "string" }
+          }
+        });
+      })
+    ).rejects.toBeDefined();
+
+    await expect(
+      Promise.all([
+        prisma.attributeDefinition.findUniqueOrThrow({
+          where: { id: globalAttribute.id }
+        }),
+        prisma.schemaPack.findUniqueOrThrow({
+          where: { id: globalPack.id }
+        }),
+        prisma.schemaPackVersion.findUniqueOrThrow({
+          where: { id: globalVersion.id }
+        }),
+        prisma.attributeRequirement.findUniqueOrThrow({
+          where: { id: globalRequirement.id }
+        })
+      ])
+    ).resolves.toMatchObject([
+      { scope: "GLOBAL", organizationId: null, name: "Global attribute original" },
+      { scope: "GLOBAL", organizationId: null, name: "Global pack original" },
+      { scope: "GLOBAL", organizationId: null },
+      { scope: "GLOBAL", organizationId: null }
+    ]);
   });
 });

@@ -91,6 +91,186 @@ export interface IntegrationEventEnvelope {
   data: unknown;
 }
 
+export type PartyType =
+  | "LEGAL_ENTITY"
+  | "DEPARTMENT"
+  | "SOLE_PROPRIETOR"
+  | "EXTERNAL_ORGANIZATION";
+export type FacilityType =
+  | "FACTORY"
+  | "WAREHOUSE"
+  | "LABORATORY"
+  | "OFFICE";
+export type AttributeScope = "GLOBAL" | "TENANT";
+export type AttributeValueType =
+  | "TEXT"
+  | "INTEGER"
+  | "DECIMAL"
+  | "BOOLEAN"
+  | "DATE"
+  | "DURATION"
+  | "ENUM"
+  | "MEASUREMENT"
+  | "RANGE"
+  | "LIST"
+  | "STRUCTURED_JSON"
+  | "REFERENCE";
+export type RequirementLevel =
+  | "REQUIRED"
+  | "CONDITIONAL_REQUIRED"
+  | "RECOMMENDED"
+  | "OPTIONAL"
+  | "PROHIBITED"
+  | "NOT_APPLICABLE";
+
+export interface CreatePartyInput {
+  code: string;
+  type: PartyType;
+  name: string;
+}
+
+export interface CreateFacilityInput {
+  partyId: string;
+  code: string;
+  type: FacilityType;
+  name: string;
+}
+
+export interface CreateBrandInput {
+  ownerPartyId: string;
+  code: string;
+  name: string;
+}
+
+export interface CreateProductFamilyInput {
+  code: string;
+  name: string;
+}
+
+export interface CreateProductDesignInput {
+  familyId: string;
+  code: string;
+}
+
+export interface CreateProductDesignRevisionInput {
+  designId: string;
+  revisionNo: number;
+  content: Record<string, unknown>;
+}
+
+export interface CreateProductModelInput {
+  familyId: string;
+  brandId: string;
+  code: string;
+  name: string;
+}
+
+export interface VariantAxisInput {
+  attributeDefinitionId: string;
+  attributeScope: AttributeScope;
+  value: unknown;
+}
+
+export interface CreateProductVariantInput {
+  modelId: string;
+  code: string;
+  name: string;
+  axes: VariantAxisInput[];
+}
+
+export interface CreateTradeItemInput {
+  variantId: string;
+  code: string;
+  tradeLevel: "EACH" | "INNER_PACK" | "CASE" | "PALLET";
+}
+
+export interface CreateExternalIdentifierInput {
+  namespace: string;
+  value: string;
+  subjectType: "TRADE_ITEM";
+  subjectId: string;
+}
+
+export interface CreateAttributeDefinitionInput {
+  key: string;
+  name: string;
+  valueType: AttributeValueType;
+  jsonSchema: Record<string, unknown>;
+  dataClass?: string;
+}
+
+export interface CreateSchemaPackInput {
+  key: string;
+  name: string;
+}
+
+export interface CreateSchemaPackVersionInput {
+  schemaPackId: string;
+  versionNo: number;
+  schemaDocument: Record<string, unknown>;
+}
+
+export type RequirementCondition =
+  | { op: "exists"; attribute: string }
+  | {
+      op: "eq" | "ne" | "gt" | "gte" | "lt" | "lte";
+      attribute: string;
+      value: unknown;
+    }
+  | {
+      op: "in" | "not_in";
+      attribute: string;
+      values: unknown[];
+    }
+  | { op: "not"; arg: RequirementCondition }
+  | { op: "and" | "or"; args: RequirementCondition[] };
+
+export interface CreateAttributeRequirementInput {
+  schemaPackVersionId: string;
+  attributeDefinitionId: string;
+  attributeScope: AttributeScope;
+  level: RequirementLevel;
+  condition?: RequirementCondition;
+  contextSignature?: string;
+}
+
+export interface ProductCoreCommandResponse {
+  data: {
+    id: string;
+    resourceType: string;
+    version: number;
+    status?: string;
+  };
+  meta: ResponseMeta;
+}
+
+export interface PartyResponse {
+  data: {
+    id: string;
+    code: string;
+    type: PartyType;
+    name: string;
+    status: "ACTIVE" | "SUSPENDED" | "INACTIVE";
+    version: number;
+    createdAt: string;
+    updatedAt: string;
+  };
+  meta: ResponseMeta;
+}
+
+export interface AttributeDefinitionListResponse {
+  data: Array<{
+    id: string;
+    scope: AttributeScope;
+    key: string;
+    name: string;
+    valueType: AttributeValueType;
+    dataClass: string;
+    version: number;
+  }>;
+  meta: ResponseMeta;
+}
+
 export interface SystemInfoResponse {
   data: {
     version: string;

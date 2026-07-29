@@ -278,7 +278,11 @@ describe("CW-004A transactional kernel", () => {
           aggregateVersion: 1,
           payload: { organizationId },
           classification: "INTERNAL",
-          correlationId: context.correlationId
+          correlationId: context.correlationId,
+          // Keep this test deterministic when immutable CW-004B synthetic
+          // history leaves more than one dispatcher batch in the dev DB.
+          occurredAt: new Date(0),
+          availableAt: new Date(0)
         }
       })
     );

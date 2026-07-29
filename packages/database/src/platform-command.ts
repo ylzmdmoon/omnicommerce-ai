@@ -68,7 +68,8 @@ function isUniqueConstraint(error: unknown): boolean {
 async function replay<T extends Prisma.InputJsonValue>(
   prisma: PrismaClient,
   command: IdempotentKernelCommand<T>,
-  requestHash: string
+  requestHash: string,
+  originalError: unknown
 ): Promise<T> {
   return withTenantTransaction(prisma, command.tenant, async (transaction) => {
     const record = await transaction.idempotencyRecord.findUnique({
@@ -81,7 +82,7 @@ async function replay<T extends Prisma.InputJsonValue>(
       }
     });
     if (record === null) {
-      throw new IdempotencyInProgressError();
+      throw originalError;
     }
     if (record.requestHash !== requestHash) {
       throw new IdempotencyConflictError();
@@ -207,6 +208,6 @@ export async function executeIdempotentKernelCommand<
     if (!isUniqueConstraint(error)) {
       throw error;
     }
-    return replay(prisma, command, requestHash);
+    return replay(prisma, command, requestHash, error);
   }
 }

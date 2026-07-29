@@ -68,3 +68,49 @@ export function operationNotFound(): HttpException {
     HttpStatus.NOT_FOUND
   );
 }
+
+export function resourceNotFound(detail: string): HttpException {
+  return new HttpException(
+    problem(
+      404,
+      "RESOURCE_NOT_FOUND",
+      "Resource not found",
+      detail
+    ),
+    HttpStatus.NOT_FOUND
+  );
+}
+
+export function resourceConflict(detail: string): ConflictException {
+  return new ConflictException(
+    problem(
+      409,
+      "RESOURCE_CONFLICT",
+      "Resource constraint conflict",
+      detail
+    )
+  );
+}
+
+export function resourceStateConflict(detail: string): ConflictException {
+  return new ConflictException(
+    problem(
+      409,
+      "RESOURCE_STATE_CONFLICT",
+      "Resource state conflict",
+      detail
+    )
+  );
+}
+
+export function invalidReference(detail: string): HttpException {
+  return new HttpException(
+    problem(
+      422,
+      "INVALID_REFERENCE",
+      "Referenced resource is invalid",
+      detail
+    ),
+    HttpStatus.UNPROCESSABLE_ENTITY
+  );
+}

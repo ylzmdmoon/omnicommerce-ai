@@ -60,6 +60,93 @@ enum JobAttemptOutcome {
   DEAD_LETTER
 }
 
+enum PartyType {
+  LEGAL_ENTITY
+  DEPARTMENT
+  SOLE_PROPRIETOR
+  EXTERNAL_ORGANIZATION
+}
+
+enum PartyStatus {
+  ACTIVE
+  SUSPENDED
+  INACTIVE
+}
+
+enum FacilityType {
+  FACTORY
+  WAREHOUSE
+  LABORATORY
+  OFFICE
+}
+
+enum FacilityStatus {
+  PLANNED
+  ACTIVE
+  SUSPENDED
+  CLOSED
+}
+
+enum BrandStatus {
+  DRAFT
+  ACTIVE
+  RETIRED
+}
+
+enum CatalogStatus {
+  DRAFT
+  ACTIVE
+  SUSPENDED
+  RETIRED
+}
+
+enum RevisionStatus {
+  DRAFT
+  RELEASED
+  SUPERSEDED
+}
+
+enum TradeItemStatus {
+  DRAFT
+  ACTIVE
+  DISCONTINUED
+}
+
+enum AttributeScope {
+  GLOBAL
+  TENANT
+}
+
+enum AttributeValueType {
+  TEXT
+  INTEGER
+  DECIMAL
+  BOOLEAN
+  DATE
+  DURATION
+  ENUM
+  MEASUREMENT
+  RANGE
+  LIST
+  STRUCTURED_JSON
+  REFERENCE
+}
+
+enum SchemaPackStatus {
+  DRAFT
+  ACTIVE
+  RETIRED
+}
+
+enum RequirementLevel {
+  REQUIRED
+  CONDITIONAL_REQUIRED
+  RECOMMENDED
+  OPTIONAL
+  PROHIBITED
+  NOT_APPLICABLE
+}
+
 model UserAccount {
   id                 String               @id @default(uuid()) @db.Uuid
   emailNormalized    String               @unique @map("email_normalized")
@@ -118,26 +205,41 @@ model AuthSession {
 }
 
 model Organization {
-  id                 String               @id @default(uuid()) @db.Uuid
-  name               String
-  legalName          String?              @map("legal_name")
-  defaultCurrency    String               @default("CNY") @map("default_currency")
-  defaultLocale      String               @default("zh-CN") @map("default_locale")
-  timezone           String               @default("Asia/Shanghai")
-  dataRetentionDays  Int?                 @map("data_retention_days")
-  status             OrganizationStatus   @default(ACTIVE)
-  createdAt          DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt          DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
-  rowVersion         Int                  @default(1) @map("row_version")
-  members            OrganizationMember[]
-  roles              Role[]
-  auditEvents        AuditEvent[]
-  outboxEvents       OutboxEvent[]
-  entityRevisions    EntityRevision[]
-  idempotencyRecords IdempotencyRecord[]
-  inboxMessages      InboxMessage[]
-  backgroundJobs     BackgroundJob[]
-  jobAttempts        JobAttempt[]
+  id                     String                  @id @default(uuid()) @db.Uuid
+  name                   String
+  legalName              String?                 @map("legal_name")
+  defaultCurrency        String                  @default("CNY") @map("default_currency")
+  defaultLocale          String                  @default("zh-CN") @map("default_locale")
+  timezone               String                  @default("Asia/Shanghai")
+  dataRetentionDays      Int?                    @map("data_retention_days")
+  status                 OrganizationStatus      @default(ACTIVE)
+  createdAt              DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
+  rowVersion             Int                     @default(1) @map("row_version")
+  members                OrganizationMember[]
+  roles                  Role[]
+  auditEvents            AuditEvent[]
+  outboxEvents           OutboxEvent[]
+  entityRevisions        EntityRevision[]
+  idempotencyRecords     IdempotencyRecord[]
+  inboxMessages          InboxMessage[]
+  backgroundJobs         BackgroundJob[]
+  jobAttempts            JobAttempt[]
+  externalIdentifiers    ExternalIdentifier[]
+  parties                Party[]
+  facilities             Facility[]
+  brands                 Brand[]
+  productFamilies        ProductFamily[]
+  productDesigns         ProductDesign[]
+  productDesignRevisions ProductDesignRevision[]
+  productModels          ProductModel[]
+  productVariants        ProductVariant[]
+  variantAxisValues      VariantAxisValue[]
+  tradeItems             TradeItem[]
+  attributeDefinitions   AttributeDefinition[]
+  schemaPacks            SchemaPack[]
+  schemaPackVersions     SchemaPackVersion[]
+  attributeRequirements  AttributeRequirement[]
 
   @@map("organization")
 }
@@ -382,4 +484,323 @@ model JobAttempt {
   @@unique([organizationId, id])
   @@index([organizationId, startedAt(sort: Desc)])
   @@map("platform_job_attempt")
+}
+
+model ExternalIdentifier {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  namespace      String
+  value          String
+  subjectType    String       @map("subject_type")
+  subjectId      String       @map("subject_id") @db.Uuid
+  status         String       @default("ACTIVE")
+  rowVersion     Int          @default(1) @map("row_version")
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  tradeItem      TradeItem    @relation(fields: [organizationId, subjectId], references: [organizationId, id], onDelete: Restrict, map: "platform_external_identifier_org_subject_trade_item_fkey")
+
+  @@unique([organizationId, namespace, value], map: "platform_external_identifier_org_namespace_value_key")
+  @@unique([organizationId, id])
+  @@index([organizationId, subjectType, subjectId], map: "platform_external_identifier_org_subject_idx")
+  @@map("platform_external_identifier")
+}
+
+model Party {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  code           String
+  type           PartyType
+  name           String
+  status         PartyStatus  @default(ACTIVE)
+  rowVersion     Int          @default(1) @map("row_version")
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  facilities     Facility[]
+  ownedBrands    Brand[]
+
+  @@unique([organizationId, code])
+  @@unique([organizationId, id])
+  @@index([organizationId, status])
+  @@map("party_party")
+}
+
+model Facility {
+  id             String         @id @default(uuid()) @db.Uuid
+  organizationId String         @map("organization_id") @db.Uuid
+  partyId        String         @map("party_id") @db.Uuid
+  code           String
+  type           FacilityType
+  name           String
+  status         FacilityStatus @default(PLANNED)
+  rowVersion     Int            @default(1) @map("row_version")
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  party          Party          @relation(fields: [organizationId, partyId], references: [organizationId, id], onDelete: Restrict)
+
+  @@unique([organizationId, code])
+  @@unique([organizationId, id])
+  @@index([organizationId, partyId])
+  @@map("party_facility")
+}
+
+model Brand {
+  id             String         @id @default(uuid()) @db.Uuid
+  organizationId String         @map("organization_id") @db.Uuid
+  ownerPartyId   String         @map("owner_party_id") @db.Uuid
+  code           String
+  name           String
+  status         BrandStatus    @default(DRAFT)
+  rowVersion     Int            @default(1) @map("row_version")
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  ownerParty     Party          @relation(fields: [organizationId, ownerPartyId], references: [organizationId, id], onDelete: Restrict)
+  productModels  ProductModel[]
+
+  @@unique([organizationId, code])
+  @@unique([organizationId, id])
+  @@index([organizationId, ownerPartyId])
+  @@map("party_brand")
+}
+
+model ProductFamily {
+  id             String          @id @default(uuid()) @db.Uuid
+  organizationId String          @map("organization_id") @db.Uuid
+  code           String
+  name           String
+  status         CatalogStatus   @default(DRAFT)
+  rowVersion     Int             @default(1) @map("row_version")
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  productDesigns ProductDesign[]
+  productModels  ProductModel[]
+
+  @@unique([organizationId, code])
+  @@unique([organizationId, id])
+  @@index([organizationId, status])
+  @@map("catalog_product_family")
+}
+
+model ProductDesign {
+  id             String                  @id @default(uuid()) @db.Uuid
+  organizationId String                  @map("organization_id") @db.Uuid
+  familyId       String                  @map("family_id") @db.Uuid
+  code           String
+  status         CatalogStatus           @default(DRAFT)
+  rowVersion     Int                     @default(1) @map("row_version")
+  createdAt      DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization   Organization            @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  family         ProductFamily           @relation(fields: [organizationId, familyId], references: [organizationId, id], onDelete: Restrict)
+  revisions      ProductDesignRevision[]
+
+  @@unique([organizationId, code])
+  @@unique([organizationId, id])
+  @@index([organizationId, familyId])
+  @@map("catalog_product_design")
+}
+
+model ProductDesignRevision {
+  id             String         @id @default(uuid()) @db.Uuid
+  organizationId String         @map("organization_id") @db.Uuid
+  designId       String         @map("design_id") @db.Uuid
+  revisionNo     Int            @map("revision_no")
+  status         RevisionStatus @default(DRAFT)
+  content        Json
+  contentHash    String         @map("content_hash")
+  rowVersion     Int            @default(1) @map("row_version")
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  releasedAt     DateTime?      @map("released_at") @db.Timestamptz(6)
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  design         ProductDesign  @relation(fields: [organizationId, designId], references: [organizationId, id], onDelete: Restrict, map: "catalog_product_design_revision_org_design_id_fkey")
+
+  @@unique([organizationId, designId, revisionNo], map: "catalog_product_design_revision_org_design_revision_key")
+  @@unique([organizationId, id])
+  @@index([organizationId, status])
+  @@map("catalog_product_design_revision")
+}
+
+model ProductModel {
+  id             String           @id @default(uuid()) @db.Uuid
+  organizationId String           @map("organization_id") @db.Uuid
+  familyId       String           @map("family_id") @db.Uuid
+  brandId        String           @map("brand_id") @db.Uuid
+  code           String
+  name           String
+  status         CatalogStatus    @default(DRAFT)
+  rowVersion     Int              @default(1) @map("row_version")
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  family         ProductFamily    @relation(fields: [organizationId, familyId], references: [organizationId, id], onDelete: Restrict, map: "catalog_product_model_org_family_id_fkey")
+  brand          Brand            @relation(fields: [organizationId, brandId], references: [organizationId, id], onDelete: Restrict, map: "catalog_product_model_org_brand_id_fkey")
+  variants       ProductVariant[]
+
+  @@unique([organizationId, code])
+  @@unique([organizationId, id])
+  @@index([organizationId, familyId])
+  @@index([organizationId, brandId])
+  @@map("catalog_product_model")
+}
+
+model ProductVariant {
+  id               String             @id @default(uuid()) @db.Uuid
+  organizationId   String             @map("organization_id") @db.Uuid
+  modelId          String             @map("model_id") @db.Uuid
+  code             String
+  name             String
+  variantSignature String             @map("variant_signature")
+  status           CatalogStatus      @default(DRAFT)
+  rowVersion       Int                @default(1) @map("row_version")
+  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization     Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  model            ProductModel       @relation(fields: [organizationId, modelId], references: [organizationId, id], onDelete: Restrict, map: "catalog_product_variant_org_model_id_fkey")
+  axisValues       VariantAxisValue[]
+  tradeItems       TradeItem[]
+
+  @@unique([organizationId, code])
+  @@unique([organizationId, modelId, variantSignature], map: "catalog_product_variant_org_model_signature_key")
+  @@unique([organizationId, id])
+  @@index([organizationId, modelId])
+  @@map("catalog_product_variant")
+}
+
+model VariantAxisValue {
+  id                        String               @id @default(uuid()) @db.Uuid
+  organizationId            String               @map("organization_id") @db.Uuid
+  variantId                 String               @map("variant_id") @db.Uuid
+  attributeDefinitionId     String               @map("attribute_definition_id") @db.Uuid
+  attributeScope            AttributeScope       @map("attribute_scope")
+  attributeOrganizationId   String?              @map("attribute_organization_id") @db.Uuid
+  value                     Json
+  valueSignature            String               @map("value_signature")
+  createdAt                 DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  organization              Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  variant                   ProductVariant       @relation(fields: [organizationId, variantId], references: [organizationId, id], onDelete: Restrict, map: "catalog_variant_axis_value_org_variant_id_fkey")
+  attributeDefinition       AttributeDefinition? @relation("VariantAxisScopedAttribute", fields: [attributeScope, attributeOrganizationId, attributeDefinitionId], references: [scope, organizationId, id], onDelete: Restrict, map: "catalog_variant_axis_value_attribute_scope_org_id_fkey")
+  directAttributeDefinition AttributeDefinition  @relation("VariantAxisDirectAttribute", fields: [attributeDefinitionId], references: [id], onDelete: Restrict, map: "catalog_variant_axis_value_attribute_id_fkey")
+
+  @@unique([organizationId, variantId, attributeDefinitionId], map: "catalog_variant_axis_value_org_variant_attribute_key")
+  @@unique([organizationId, id])
+  @@index([attributeScope, attributeOrganizationId, attributeDefinitionId], map: "catalog_variant_axis_value_attribute_reference_idx")
+  @@map("catalog_variant_axis_value")
+}
+
+model TradeItem {
+  id                  String               @id @default(uuid()) @db.Uuid
+  organizationId      String               @map("organization_id") @db.Uuid
+  variantId           String               @map("variant_id") @db.Uuid
+  code                String
+  tradeLevel          String               @map("trade_level")
+  status              TradeItemStatus      @default(DRAFT)
+  rowVersion          Int                  @default(1) @map("row_version")
+  createdAt           DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization        Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  variant             ProductVariant       @relation(fields: [organizationId, variantId], references: [organizationId, id], onDelete: Restrict, map: "catalog_trade_item_org_variant_id_fkey")
+  externalIdentifiers ExternalIdentifier[]
+
+  @@unique([organizationId, code])
+  @@unique([organizationId, id])
+  @@index([organizationId, variantId])
+  @@map("catalog_trade_item")
+}
+
+model AttributeDefinition {
+  id                 String                 @id @default(uuid()) @db.Uuid
+  scope              AttributeScope
+  organizationId     String?                @map("organization_id") @db.Uuid
+  key                String
+  name               String
+  valueType          AttributeValueType     @map("value_type")
+  jsonSchema         Json                   @map("json_schema")
+  dataClass          String                 @default("INTERNAL") @map("data_class")
+  rowVersion         Int                    @default(1) @map("row_version")
+  createdAt          DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization       Organization?          @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  axisValues         VariantAxisValue[]     @relation("VariantAxisScopedAttribute")
+  directAxisValues   VariantAxisValue[]     @relation("VariantAxisDirectAttribute")
+  requirements       AttributeRequirement[] @relation("RequirementScopedAttribute")
+  directRequirements AttributeRequirement[] @relation("RequirementDirectAttribute")
+
+  @@unique([scope, organizationId, key], map: "schema_attribute_definition_scope_org_key_key")
+  @@unique([scope, organizationId, id], map: "schema_attribute_definition_scope_org_id_key")
+  @@index([organizationId, key])
+  @@map("schema_attribute_definition")
+}
+
+model SchemaPack {
+  id             String              @id @default(uuid()) @db.Uuid
+  scope          AttributeScope
+  organizationId String?             @map("organization_id") @db.Uuid
+  key            String
+  name           String
+  status         SchemaPackStatus    @default(DRAFT)
+  rowVersion     Int                 @default(1) @map("row_version")
+  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization   Organization?       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  versions       SchemaPackVersion[] @relation("SchemaPackScopedVersion")
+  directVersions SchemaPackVersion[] @relation("SchemaPackDirectVersion")
+
+  @@unique([scope, organizationId, key], map: "schema_schema_pack_scope_org_key_key")
+  @@unique([scope, organizationId, id], map: "schema_schema_pack_scope_org_id_key")
+  @@index([organizationId, key])
+  @@map("schema_schema_pack")
+}
+
+model SchemaPackVersion {
+  id                 String                 @id @default(uuid()) @db.Uuid
+  scope              AttributeScope
+  organizationId     String?                @map("organization_id") @db.Uuid
+  schemaPackId       String                 @map("schema_pack_id") @db.Uuid
+  versionNo          Int                    @map("version_no")
+  status             RevisionStatus         @default(DRAFT)
+  schemaDocument     Json                   @map("schema_document")
+  contentHash        String                 @map("content_hash")
+  rowVersion         Int                    @default(1) @map("row_version")
+  createdAt          DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
+  releasedAt         DateTime?              @map("released_at") @db.Timestamptz(6)
+  organization       Organization?          @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  schemaPack         SchemaPack?            @relation("SchemaPackScopedVersion", fields: [scope, organizationId, schemaPackId], references: [scope, organizationId, id], onDelete: Restrict, map: "schema_schema_pack_version_scope_org_pack_id_fkey")
+  directSchemaPack   SchemaPack             @relation("SchemaPackDirectVersion", fields: [schemaPackId], references: [id], onDelete: Restrict, map: "schema_schema_pack_version_schema_pack_id_fkey")
+  requirements       AttributeRequirement[] @relation("RequirementScopedPackVersion")
+  directRequirements AttributeRequirement[] @relation("RequirementDirectPackVersion")
+
+  @@unique([scope, organizationId, schemaPackId, versionNo], map: "schema_schema_pack_version_scope_org_pack_version_key")
+  @@unique([scope, organizationId, id], map: "schema_schema_pack_version_scope_org_id_key")
+  @@index([organizationId, status])
+  @@map("schema_schema_pack_version")
+}
+
+model AttributeRequirement {
+  id                        String               @id @default(uuid()) @db.Uuid
+  scope                     AttributeScope
+  organizationId            String?              @map("organization_id") @db.Uuid
+  schemaPackVersionId       String               @map("schema_pack_version_id") @db.Uuid
+  attributeDefinitionId     String               @map("attribute_definition_id") @db.Uuid
+  attributeScope            AttributeScope       @map("attribute_scope")
+  attributeOrganizationId   String?              @map("attribute_organization_id") @db.Uuid
+  level                     RequirementLevel
+  conditionAst              Json?                @map("condition_ast")
+  contextSignature          String               @default("default") @map("context_signature")
+  createdAt                 DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  organization              Organization?        @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  schemaPackVersion         SchemaPackVersion?   @relation("RequirementScopedPackVersion", fields: [scope, organizationId, schemaPackVersionId], references: [scope, organizationId, id], onDelete: Restrict, map: "schema_attribute_requirement_scope_org_pack_version_id_fkey")
+  directSchemaPackVersion   SchemaPackVersion    @relation("RequirementDirectPackVersion", fields: [schemaPackVersionId], references: [id], onDelete: Restrict, map: "schema_attribute_requirement_pack_version_id_fkey")
+  attributeDefinition       AttributeDefinition? @relation("RequirementScopedAttribute", fields: [attributeScope, attributeOrganizationId, attributeDefinitionId], references: [scope, organizationId, id], onDelete: Restrict, map: "schema_attribute_requirement_attribute_scope_org_id_fkey")
+  directAttributeDefinition AttributeDefinition  @relation("RequirementDirectAttribute", fields: [attributeDefinitionId], references: [id], onDelete: Restrict, map: "schema_attribute_requirement_attribute_id_fkey")
+
+  @@unique([scope, organizationId, schemaPackVersionId, attributeDefinitionId, contextSignature], map: "schema_attribute_requirement_scope_org_pack_attr_context_key")
+  @@unique([scope, organizationId, id], map: "schema_attribute_requirement_scope_org_id_key")
+  @@index([attributeScope, attributeOrganizationId, attributeDefinitionId], map: "schema_attribute_requirement_attribute_reference_idx")
+  @@map("schema_attribute_requirement")
 }

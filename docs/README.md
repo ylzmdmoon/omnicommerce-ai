@@ -51,13 +51,15 @@
 - [ADR-014 Product Intelligence Model v0.1](adr/ADR-014-product-intelligence-model-v0.1.md)
 - [CW-004A Kernel、RLS与可靠事件验收](acceptance/CW-004A-acceptance.md)
 - [ADR-015 CW-004A Kernel、RLS与可靠事件](adr/ADR-015-cw004a-kernel-rls-events.md)
+- [CW-004B Product Core验收](acceptance/CW-004B-acceptance.md)
+- [ADR-016 CW-004B Product Core、Party与Schema Registry](adr/ADR-016-cw004b-product-core.md)
 
 ## 2. 开工状态
 
-CW-001 至 CW-004A 已完成独立实施并形成验收记录。当前已建立Kernel、RLS、
-可靠事件和PostgreSQL权威Background Job基础，但不表示CW-004整体已经完成。
-Product Intelligence Foundation Milestone仍必须按CW-004B至CW-004F顺序独立
-实施和验收；PI-DOC-001只固化文档合同。
+CW-001至CW-004A已完成人工验收。CW-004B的Party、Catalog和Schema Registry
+基础已实施并完成审查修复与自动验证，当前等待人工验收；不得将该状态表述为
+已接受。CW-004整体尚未完成，Product Intelligence Foundation Milestone仍必须
+在CW-004B人工验收后，按CW-004C至CW-004F顺序独立实施和验收。
 
 ## 3. 重要边界
 

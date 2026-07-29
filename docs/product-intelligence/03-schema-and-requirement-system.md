@@ -88,6 +88,10 @@ JSON Schema负责结构和值约束；受限JSON AST负责条件。AST只允许�
 
 - 企业规则只能加强，不能削弱法律、平台和安全规则。
 - Schema Pack Version发布后不可原地修改。
+- Attribute Requirement集合随Schema Pack Version冻结；只有`DRAFT`版本允许
+  Requirement新增、修改、迁移或删除，`RELEASED`与`SUPERSEDED`版本均不可变。
+- Requirement写入对涉及的Schema Pack Version父行取得`FOR SHARE`锁后重新验证
+  `DRAFT`状态；发布更新与集合写入必须串行化，不允许在未提交发布窗口改变集合。
 - 外部Schema变化必须产生新Snapshot、Diff和影响分析。
 - Readiness是多维结果：完整性、证据、合规、内容、商业和操作准备度分开。
 - 任一硬阻断优先于总分；禁止用高分抵消`PROHIBITED`或缺失法律必填。
@@ -106,7 +110,8 @@ JSON Schema负责结构和值约束；受限JSON AST负责条件。AST只允许�
 ### CW-004 SCOPE
 
 CW-004B实现Attribute Definition、Schema Pack、Version和Requirement基础表、
-发布不变量、GLOBAL/TENANT可见性及Synthetic规则Fixture。CW-004F实现可重建
+`DRAFT -> RELEASED`发布不变量、GLOBAL/TENANT可见性及Synthetic规则Fixture。
+`SUPERSEDED`仅保留枚举，本阶段不实现后续状态命令。CW-004F实现可重建
 Readiness Projection，证明硬阻断优先于分数。
 
 ## 8. 明确延后范围
@@ -134,14 +139,18 @@ Readiness Projection，证明硬阻断优先于分数。
 - 同一Scope内Attribute Key唯一，GLOBAL定义普通租户只读；
 - TENANT定义只在当前Tenant可见，跨租户写入被RLS与复合约束阻断；
 - Schema Pack发布后不可修改；
+- Schema Pack发布后，其Attribute Requirement集合不可增删改；
 - 条件AST只接受白名单节点，非法节点返回`422 VALIDATION_FAILED`；
 - 冲突规则按固定优先级解析并输出解释；
 - 删除Projection后可从Pack Version、Fact和Evidence重新计算Readiness。
 
 ### OPEN IMPLEMENTATION DETAIL
 
-条件AST的具体JSON字段名、校验库、缓存Key和批量解析大小由CW-004B在不扩展能力
-边界的前提下确定，并写入该包ADR或Acceptance。
+CW-004B已固定条件AST字段：布尔节点为`and/or + args`与`not + arg`；叶节点为
+`exists + attribute`、比较运算`eq/ne/gt/gte/lt/lte + attribute + value`及集合
+运算`in/not_in + attribute + values`。最大深度8、布尔组最多20项、集合最多
+100项；禁止任意代码、网络调用和数据库查询。缓存Key和批量Requirement
+Resolution仍属于后续读取优化，不在CW-004B实现。
 
 ## 11. 相关文档链接
 

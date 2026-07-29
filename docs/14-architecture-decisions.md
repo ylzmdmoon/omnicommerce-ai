@@ -142,3 +142,20 @@ Tenant隔离，不能依赖应用过滤或Redis唯一状态。
 **后果：** 运行时账号不得是Owner、Superuser或BYPASSRLS；所有业务数据库访问
 必须位于Tenant事务；Consumer必须幂等；外部副作用不得位于数据库事务。
 详细记录见`docs/adr/ADR-015-cw004a-kernel-rls-events.md`。
+
+## ADR-016 CW-004B Product Core、Party与Schema Registry
+
+**状态：** Accepted
+
+**决定：** Party、Facility、Brand、Product Family、Product Design/Revision、
+Product Model、Product Variant/Axis、Trade Item和Schema Registry使用独立模型；
+Code与Namespaced Key规范化、Variant Signature SHA-256、不可变Release Revision、
+受限条件AST和GLOBAL/TENANT可见性由数据库与领域命令共同保证。
+
+**理由：** 产品身份与共享属性定义必须在进入资产、事实、市场和AI工作包前形成
+可验证、可审计且严格隔离的权威基础。
+
+**后果：** 普通Tenant只能写本Tenant Schema行但可读GLOBAL定义；所有领域写复用
+CW-004A事务Kernel；External Identifier当前只绑定Trade Item；CW-004C至F及BOM、
+制造、质量、真实Ozon和AI继续延期。详细记录见
+`docs/adr/ADR-016-cw004b-product-core.md`。

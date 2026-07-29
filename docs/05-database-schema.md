@@ -443,3 +443,55 @@ organization_id + experiment_id + metric_date + source + metric_name + dimension
 - 破坏性变更采用expand/migrate/contract；
 - 迁移必须有回滚或前滚修复说明；
 - Seed只创建测试/基础配置，不包含真实企业数据和密钥。
+
+## 16. CW-004B已实施物理基线
+
+CW-004B以Migration `20260729000100_cw004b_party_catalog_schema`新增：
+
+```text
+platform_external_identifier
+party_party
+party_facility
+party_brand
+catalog_product_family
+catalog_product_design
+catalog_product_design_revision
+catalog_product_model
+catalog_product_variant
+catalog_variant_axis_value
+catalog_trade_item
+schema_attribute_definition
+schema_schema_pack
+schema_schema_pack_version
+schema_attribute_requirement
+```
+
+所有Tenant对象使用`organization_id + id/code/reference`复合唯一约束和复合外键，
+核心引用默认`ON DELETE RESTRICT`。所有Aggregate Root具有正整数
+`row_version`。Product Design Revision和Schema Pack Version为不可变Revision；
+数据库Trigger阻止已`RELEASED`行的更新和删除。CW-004B实际状态命令只实现
+`DRAFT -> RELEASED`；`SUPERSEDED`仅为保留枚举。
+
+四张`schema_`表支持锁定的GLOBAL共享引用特例：GLOBAL行的`organization_id`
+为空，普通Tenant可读GLOBAL与本Tenant行，只能写本Tenant行。前向Migration
+`20260729000200_cw004b_global_rls_policy_fix`为每张共享表分别定义绑定
+`omnicommerce_app`的`SELECT`、`INSERT`、`UPDATE`和`DELETE` Policy；禁止使用
+`FOR ALL`表达GLOBAL只读。`SELECT`允许GLOBAL和当前Tenant，写Policy的
+`USING`/`WITH CHECK`只允许当前Tenant的`TENANT`行。Partial Unique Index保证
+GLOBAL Key和Version唯一；直接FK、Scope Trigger与Tenant复合FK共同阻止错误
+作用域和跨Tenant引用。其余业务表Tenant ID均非空。
+
+前向Migration `20260729000300_cw004b_requirement_immutability`使
+Attribute Requirement集合随Schema Pack Version冻结。Requirement INSERT要求
+目标版本为`DRAFT`；UPDATE要求OLD和NEW版本均为`DRAFT`；DELETE要求OLD版本为
+`DRAFT`。`RELEASED`或`SUPERSEDED`版本下的Requirement对Owner和应用角色均不可
+增删改，领域命令的状态预检不能替代该数据库防线。前向Migration
+`20260729000400_cw004b_requirement_release_serialization`进一步按UUID确定性
+顺序对相关父版本取得`FOR SHARE`锁，再重新验证状态。Requirement写事务由此与
+Schema Pack Version的`DRAFT -> RELEASED`更新串行化，既阻止顺序绕过，也关闭
+未提交发布与并发写入之间的窗口。
+
+Variant Signature以排序后的Attribute Definition ID与Canonical Axis Value Hash
+计算SHA-256。External Identifier在CW-004B只绑定Trade Item；完整Namespace
+Registry和校验位解析延期。BOM、配方、批次、质量、Fact、Evidence、Listing、
+商业、实验和AI表均未在本工作包创建。

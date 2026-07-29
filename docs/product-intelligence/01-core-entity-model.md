@@ -131,9 +131,12 @@ Variant Axis Value和Trade Item基础表、租户约束、Release Command与Synt
 
 ### OPEN IMPLEMENTATION DETAIL
 
-内部编码格式、Variant Signature标准化算法、External Identifier Namespace注册表
-和兼容关系的最小表结构由CW-004B固定；不得合并Product Model、Product Variant、
-Trade Item、SKU、Offer或Channel Listing的身份边界。
+CW-004B已固定内部Code为NFKC、Trim、Uppercase后匹配
+`^[A-Z][A-Z0-9._-]{0,63}$`。Variant Signature为按Attribute Definition ID排序的
+Axis列表：每个Canonical JSON Value先计算SHA-256，再对ID与Value Hash列表计算
+SHA-256。External Identifier当前仅允许Trade Item主体；完整Namespace Registry、
+校验位解析和兼容关系表继续延期。不得合并Product Model、Product Variant、Trade
+Item、SKU、Offer或Channel Listing的身份边界。
 
 ## 11. 相关文档链接
 

@@ -397,3 +397,20 @@ DRAFT
 - 未审批内容自动发布；
 - 将外部API响应直接作为核心领域模型；
 - 在代码中永久硬编码平台费率、类目属性、温区和保质期门槛。
+
+## 14. CW-004B模块落位
+
+CW-004B仍运行在同一个NestJS API、PostgreSQL主库和Node Worker边界内，不拆分
+微服务。新增Product Core应用模块承载Party、Catalog和Schema Registry命令；
+所有写入复用CW-004A Tenant Transaction与Kernel：
+
+```text
+Authenticated Tenant Context
+→ Product Core Command
+→ Tenant-scoped PostgreSQL Transaction
+→ Domain State + Audit + Entity Revision + Outbox + Idempotency
+```
+
+Product Core不在事务内调用MinIO、Redis、AI或外部平台。GLOBAL Schema Registry
+行只通过受控Owner运维流程发布，普通Tenant API只创建TENANT行。CW-004B事件继续
+由既有Outbox/Worker投递，不新增Kafka、消息网关或业务Worker Handler。

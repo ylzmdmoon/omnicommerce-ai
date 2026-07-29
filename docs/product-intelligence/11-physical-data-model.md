@@ -72,8 +72,8 @@ Projection表。
 |---|---|---|---|---|---|
 | `schema_attribute_definition` | Schema / 是 | GLOBAL+TENANT/FORCE | `scope,organization_id,key,value_type,json_schema,data_class`; UQ(scope,org,key) | `row_version`; retire/RESTRICT | B；完整行业库延后 |
 | `schema_schema_pack` | Schema / 是 | GLOBAL+TENANT/FORCE | `scope,organization_id,key,name,status`; UQ(scope,org,key) | aggregate version；retire | B；外部自动同步延后 |
-| `schema_schema_pack_version` | Schema / 否 | GLOBAL+TENANT/FORCE | `pack_id,version,status,content_hash`; UQ(scope,org,pack,version); 复合FK | immutable when RELEASED；RESTRICT | B；Diff UI延后 |
-| `schema_attribute_requirement` | Schema / 否 | GLOBAL+TENANT/FORCE | `pack_version_id,attribute_id,level,condition_ast`; UQ(scope,org,packVersion,attribute,context); 复合FK | 随Pack Version不可变；RESTRICT | B；通用规则设计器延后 |
+| `schema_schema_pack_version` | Schema / 否 | GLOBAL+TENANT/FORCE | `pack_id,version,status,content_hash`; UQ(scope,org,pack,version); 复合FK | CW-004B为DRAFT→RELEASED；RELEASED不可变；SUPERSEDED保留 | B；Diff UI延后 |
+| `schema_attribute_requirement` | Schema / 否 | GLOBAL+TENANT/FORCE | `pack_version_id,attribute_id,level,condition_ast`; UQ(scope,org,packVersion,attribute,context); 复合FK | 仅所属Version为DRAFT时可变；发布后Trigger冻结；RESTRICT | B；通用规则设计器延后 |
 
 ### 4.4 Assets与Import
 
@@ -157,6 +157,9 @@ Catalog/Schema先于Asset Candidate晋升；Asset/Import先于Fact/Evidence；
 
 表格“工作包”列是唯一主要归属。A—F不得重复创建同一表。每包只能在自己的
 Migration中创建该包表及为依赖表增加经过审查的前向约束；不得回改历史Migration。
+Schema Pack Version的Requirement集合通过数据库Trigger保护：写入按UUID确定性
+顺序对父版本取得`FOR SHARE`锁并重新验证`DRAFT`，与版本发布更新串行化。该约束
+同时作用于数据库Owner与应用角色，不能仅由应用预检或RLS表达。
 
 ## 8. 明确延后范围
 
@@ -188,9 +191,11 @@ Revision、关键关系和Synthetic Stub，不包含真实规则、网络、统�
 
 ### OPEN IMPLEMENTATION DETAIL
 
-Prisma Model的关系字段命名、索引名称、UUID生成位置、JSON Schema方言、各表具体
-审计时间戳组合，以及多态Subject的显式FK拆分顺序由所属工作包决定；不得改变本表
-定义的Tenant、Revision、精度和删除不变量。
+CW-004B已固定其表组的关系、索引、UUID应用端生成、Scope引用保护、审计时间戳、
+GLOBAL Partial Unique Index、不可变Revision Trigger和RLS谓词，详见
+[ADR-016](../adr/ADR-016-cw004b-product-core.md)。JSON Schema方言和其他工作包
+的多态Subject拆分顺序仍由所属任务决定；不得改变本表定义的Tenant、Revision、
+精度和删除不变量。
 
 ## 11. 相关文档链接
 

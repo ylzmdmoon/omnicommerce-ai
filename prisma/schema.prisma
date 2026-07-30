@@ -147,6 +147,96 @@ enum RequirementLevel {
   NOT_APPLICABLE
 }
 
+enum StorageObjectState {
+  PREPARED
+  UPLOADED
+  FINALIZED
+  QUARANTINED
+  SCAN_PENDING
+  ACCEPTED
+  REJECTED
+  MISSING_OBJECT
+}
+
+enum AssetType {
+  FILE
+  IMAGE
+  DOCUMENT
+  IMPORT
+}
+
+enum AssetStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum AssetSubjectType {
+  PARTY
+  BRAND
+  PRODUCT_FAMILY
+  PRODUCT_DESIGN
+  PRODUCT_MODEL
+  PRODUCT_VARIANT
+  TRADE_ITEM
+}
+
+enum AssetLinkRole {
+  PRIMARY
+  SUPPORTING
+  SOURCE
+}
+
+enum DocumentType {
+  GENERAL
+  IMPORT_SOURCE
+}
+
+enum DocumentStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum DocumentRepresentationType {
+  ORIGINAL
+}
+
+enum SourceAnchorType {
+  SHEET
+  ROW
+  CELL
+  DOCUMENT_POSITION
+}
+
+enum ImportBatchStatus {
+  PENDING
+  PARSING
+  COMPLETED
+  COMPLETED_WITH_ISSUES
+  FAILED
+}
+
+enum ImportRowStatus {
+  READY
+  INVALID
+}
+
+enum ImportCandidateType {
+  PRODUCT_FAMILY
+  PRODUCT_MODEL
+  PRODUCT_VARIANT
+  TRADE_ITEM
+}
+
+enum ImportCandidateStatus {
+  READY
+  PROMOTED
+}
+
+enum ImportIssueSeverity {
+  ERROR
+  WARNING
+}
+
 model UserAccount {
   id                 String               @id @default(uuid()) @db.Uuid
   emailNormalized    String               @unique @map("email_normalized")
@@ -205,41 +295,53 @@ model AuthSession {
 }
 
 model Organization {
-  id                     String                  @id @default(uuid()) @db.Uuid
-  name                   String
-  legalName              String?                 @map("legal_name")
-  defaultCurrency        String                  @default("CNY") @map("default_currency")
-  defaultLocale          String                  @default("zh-CN") @map("default_locale")
-  timezone               String                  @default("Asia/Shanghai")
-  dataRetentionDays      Int?                    @map("data_retention_days")
-  status                 OrganizationStatus      @default(ACTIVE)
-  createdAt              DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt              DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
-  rowVersion             Int                     @default(1) @map("row_version")
-  members                OrganizationMember[]
-  roles                  Role[]
-  auditEvents            AuditEvent[]
-  outboxEvents           OutboxEvent[]
-  entityRevisions        EntityRevision[]
-  idempotencyRecords     IdempotencyRecord[]
-  inboxMessages          InboxMessage[]
-  backgroundJobs         BackgroundJob[]
-  jobAttempts            JobAttempt[]
-  externalIdentifiers    ExternalIdentifier[]
-  parties                Party[]
-  facilities             Facility[]
-  brands                 Brand[]
-  productFamilies        ProductFamily[]
-  productDesigns         ProductDesign[]
-  productDesignRevisions ProductDesignRevision[]
-  productModels          ProductModel[]
-  productVariants        ProductVariant[]
-  variantAxisValues      VariantAxisValue[]
-  tradeItems             TradeItem[]
-  attributeDefinitions   AttributeDefinition[]
-  schemaPacks            SchemaPack[]
-  schemaPackVersions     SchemaPackVersion[]
-  attributeRequirements  AttributeRequirement[]
+  id                      String                   @id @default(uuid()) @db.Uuid
+  name                    String
+  legalName               String?                  @map("legal_name")
+  defaultCurrency         String                   @default("CNY") @map("default_currency")
+  defaultLocale           String                   @default("zh-CN") @map("default_locale")
+  timezone                String                   @default("Asia/Shanghai")
+  dataRetentionDays       Int?                     @map("data_retention_days")
+  status                  OrganizationStatus       @default(ACTIVE)
+  createdAt               DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(6)
+  rowVersion              Int                      @default(1) @map("row_version")
+  members                 OrganizationMember[]
+  roles                   Role[]
+  auditEvents             AuditEvent[]
+  outboxEvents            OutboxEvent[]
+  entityRevisions         EntityRevision[]
+  idempotencyRecords      IdempotencyRecord[]
+  inboxMessages           InboxMessage[]
+  backgroundJobs          BackgroundJob[]
+  jobAttempts             JobAttempt[]
+  externalIdentifiers     ExternalIdentifier[]
+  parties                 Party[]
+  facilities              Facility[]
+  brands                  Brand[]
+  productFamilies         ProductFamily[]
+  productDesigns          ProductDesign[]
+  productDesignRevisions  ProductDesignRevision[]
+  productModels           ProductModel[]
+  productVariants         ProductVariant[]
+  variantAxisValues       VariantAxisValue[]
+  tradeItems              TradeItem[]
+  attributeDefinitions    AttributeDefinition[]
+  schemaPacks             SchemaPack[]
+  schemaPackVersions      SchemaPackVersion[]
+  attributeRequirements   AttributeRequirement[]
+  storageObjects          StorageObject[]
+  digitalAssets           DigitalAsset[]
+  assetVersions           AssetVersion[]
+  assetSubjectLinks       AssetSubjectLink[]
+  documents               Document[]
+  documentVersions        DocumentVersion[]
+  documentRepresentations DocumentRepresentation[]
+  sourceAnchors           SourceAnchor[]
+  importBatches           ImportBatch[]
+  importRows              ImportRow[]
+  importCandidates        ImportCandidate[]
+  importIssues            ImportIssue[]
 
   @@map("organization")
 }
@@ -803,4 +905,263 @@ model AttributeRequirement {
   @@unique([scope, organizationId, id], map: "schema_attribute_requirement_scope_org_id_key")
   @@index([attributeScope, attributeOrganizationId, attributeDefinitionId], map: "schema_attribute_requirement_attribute_reference_idx")
   @@map("schema_attribute_requirement")
+}
+
+model StorageObject {
+  id              String                   @id @default(uuid()) @db.Uuid
+  organizationId  String                   @map("organization_id") @db.Uuid
+  bucket          String
+  objectKey       String                   @map("object_key")
+  versionId       String?                  @map("version_id")
+  etag            String?
+  expectedSha256  String                   @map("expected_sha256")
+  actualSha256    String?                  @map("actual_sha256")
+  expectedSize    BigInt                   @map("expected_size")
+  actualSize      BigInt?                  @map("actual_size")
+  expectedMime    String                   @map("expected_mime")
+  actualMime      String?                  @map("actual_mime")
+  state           StorageObjectState       @default(PREPARED)
+  uploadExpiresAt DateTime                 @map("upload_expires_at") @db.Timestamptz(6)
+  uploadedAt      DateTime?                @map("uploaded_at") @db.Timestamptz(6)
+  quarantineUntil DateTime?                @map("quarantine_until") @db.Timestamptz(6)
+  finalizedAt     DateTime?                @map("finalized_at") @db.Timestamptz(6)
+  acceptedAt      DateTime?                @map("accepted_at") @db.Timestamptz(6)
+  rejectedAt      DateTime?                @map("rejected_at") @db.Timestamptz(6)
+  rejectionCode   String?                  @map("rejection_code")
+  rowVersion      Int                      @default(1) @map("row_version")
+  createdAt       DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization    Organization             @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  assetVersions   AssetVersion[]
+  representations DocumentRepresentation[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, bucket, objectKey])
+  @@index([organizationId, expectedSha256, expectedSize])
+  @@index([organizationId, state, createdAt])
+  @@map("asset_storage_object")
+}
+
+model DigitalAsset {
+  id             String         @id @default(uuid()) @db.Uuid
+  organizationId String         @map("organization_id") @db.Uuid
+  code           String
+  assetType      AssetType      @map("asset_type")
+  status         AssetStatus    @default(ACTIVE)
+  rowVersion     Int            @default(1) @map("row_version")
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  versions       AssetVersion[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, code])
+  @@index([organizationId, status])
+  @@map("asset_digital_asset")
+}
+
+model AssetVersion {
+  id              String             @id @default(uuid()) @db.Uuid
+  organizationId  String             @map("organization_id") @db.Uuid
+  assetId         String             @map("asset_id") @db.Uuid
+  versionNo       Int                @map("version_no")
+  storageObjectId String             @map("storage_object_id") @db.Uuid
+  contentHash     String             @map("content_hash")
+  createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  organization    Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  asset           DigitalAsset       @relation(fields: [organizationId, assetId], references: [organizationId, id], onDelete: Restrict)
+  storageObject   StorageObject      @relation(fields: [organizationId, storageObjectId], references: [organizationId, id], onDelete: Restrict)
+  subjectLinks    AssetSubjectLink[]
+  importBatches   ImportBatch[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, assetId, versionNo])
+  @@index([organizationId, storageObjectId])
+  @@map("asset_asset_version")
+}
+
+model AssetSubjectLink {
+  id             String           @id @default(uuid()) @db.Uuid
+  organizationId String           @map("organization_id") @db.Uuid
+  assetVersionId String           @map("asset_version_id") @db.Uuid
+  subjectType    AssetSubjectType @map("subject_type")
+  subjectId      String           @map("subject_id") @db.Uuid
+  role           AssetLinkRole
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  assetVersion   AssetVersion     @relation(fields: [organizationId, assetVersionId], references: [organizationId, id], onDelete: Restrict)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, assetVersionId, subjectType, subjectId, role])
+  @@index([organizationId, subjectType, subjectId])
+  @@map("asset_asset_subject_link")
+}
+
+model Document {
+  id             String            @id @default(uuid()) @db.Uuid
+  organizationId String            @map("organization_id") @db.Uuid
+  code           String
+  documentType   DocumentType      @map("document_type")
+  status         DocumentStatus    @default(ACTIVE)
+  rowVersion     Int               @default(1) @map("row_version")
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  versions       DocumentVersion[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, code])
+  @@index([organizationId, status])
+  @@map("asset_document")
+}
+
+model DocumentVersion {
+  id              String                   @id @default(uuid()) @db.Uuid
+  organizationId  String                   @map("organization_id") @db.Uuid
+  documentId      String                   @map("document_id") @db.Uuid
+  versionNo       Int                      @map("version_no")
+  contentHash     String                   @map("content_hash")
+  title           String?
+  createdAt       DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  organization    Organization             @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  document        Document                 @relation(fields: [organizationId, documentId], references: [organizationId, id], onDelete: Restrict)
+  representations DocumentRepresentation[]
+  sourceAnchors   SourceAnchor[]
+  importBatches   ImportBatch[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, documentId, versionNo])
+  @@map("asset_document_version")
+}
+
+model DocumentRepresentation {
+  id                 String                     @id @default(uuid()) @db.Uuid
+  organizationId     String                     @map("organization_id") @db.Uuid
+  documentVersionId  String                     @map("document_version_id") @db.Uuid
+  storageObjectId    String                     @map("storage_object_id") @db.Uuid
+  representationType DocumentRepresentationType @map("representation_type")
+  createdAt          DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+  organization       Organization               @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  documentVersion    DocumentVersion            @relation(fields: [organizationId, documentVersionId], references: [organizationId, id], onDelete: Restrict)
+  storageObject      StorageObject              @relation(fields: [organizationId, storageObjectId], references: [organizationId, id], onDelete: Restrict)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, documentVersionId, representationType])
+  @@index([organizationId, storageObjectId])
+  @@map("asset_document_representation")
+}
+
+model SourceAnchor {
+  id                String           @id @default(uuid()) @db.Uuid
+  organizationId    String           @map("organization_id") @db.Uuid
+  documentVersionId String           @map("document_version_id") @db.Uuid
+  anchorType        SourceAnchorType @map("anchor_type")
+  sheetName         String?          @map("sheet_name")
+  rowNumber         Int?             @map("row_number")
+  columnName        String?          @map("column_name")
+  pageNumber        Int?             @map("page_number")
+  anchorSignature   String           @map("anchor_signature")
+  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  organization      Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  documentVersion   DocumentVersion  @relation(fields: [organizationId, documentVersionId], references: [organizationId, id], onDelete: Restrict)
+  importIssues      ImportIssue[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, documentVersionId, anchorSignature])
+  @@map("asset_source_anchor")
+}
+
+model ImportBatch {
+  id                String            @id @default(uuid()) @db.Uuid
+  organizationId    String            @map("organization_id") @db.Uuid
+  assetVersionId    String            @map("asset_version_id") @db.Uuid
+  documentVersionId String            @map("document_version_id") @db.Uuid
+  status            ImportBatchStatus @default(PENDING)
+  rowVersion        Int               @default(1) @map("row_version")
+  startedAt         DateTime?         @map("started_at") @db.Timestamptz(6)
+  completedAt       DateTime?         @map("completed_at") @db.Timestamptz(6)
+  failureCode       String?           @map("failure_code")
+  failureSummary    String?           @map("failure_summary")
+  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization      Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  assetVersion      AssetVersion      @relation(fields: [organizationId, assetVersionId], references: [organizationId, id], onDelete: Restrict)
+  documentVersion   DocumentVersion   @relation(fields: [organizationId, documentVersionId], references: [organizationId, id], onDelete: Restrict)
+  rows              ImportRow[]
+  candidates        ImportCandidate[]
+  issues            ImportIssue[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, assetVersionId, documentVersionId])
+  @@index([organizationId, status, createdAt])
+  @@map("ingestion_import_batch")
+}
+
+model ImportRow {
+  id             String            @id @default(uuid()) @db.Uuid
+  organizationId String            @map("organization_id") @db.Uuid
+  batchId        String            @map("batch_id") @db.Uuid
+  sheetName      String            @map("sheet_name")
+  rowNumber      Int               @map("row_number")
+  sourceHash     String            @map("source_hash")
+  status         ImportRowStatus
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  batch          ImportBatch       @relation(fields: [organizationId, batchId], references: [organizationId, id], onDelete: Restrict)
+  candidates     ImportCandidate[]
+  issues         ImportIssue[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, batchId, sheetName, rowNumber])
+  @@map("ingestion_import_row")
+}
+
+model ImportCandidate {
+  id             String                @id @default(uuid()) @db.Uuid
+  organizationId String                @map("organization_id") @db.Uuid
+  batchId        String                @map("batch_id") @db.Uuid
+  rowId          String                @map("row_id") @db.Uuid
+  candidateType  ImportCandidateType   @map("candidate_type")
+  candidateKey   String                @map("candidate_key")
+  payload        Json
+  payloadHash    String                @map("payload_hash")
+  status         ImportCandidateStatus @default(READY)
+  promotedAt     DateTime?             @map("promoted_at") @db.Timestamptz(6)
+  promotedBy     String?               @map("promoted_by") @db.Uuid
+  rowVersion     Int                   @default(1) @map("row_version")
+  createdAt      DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization   Organization          @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  batch          ImportBatch           @relation(fields: [organizationId, batchId], references: [organizationId, id], onDelete: Restrict)
+  row            ImportRow             @relation(fields: [organizationId, rowId], references: [organizationId, id], onDelete: Restrict)
+  issues         ImportIssue[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, batchId, rowId, candidateType, payloadHash])
+  @@index([organizationId, status, createdAt])
+  @@map("ingestion_import_candidate")
+}
+
+model ImportIssue {
+  id             String              @id @default(uuid()) @db.Uuid
+  organizationId String              @map("organization_id") @db.Uuid
+  batchId        String              @map("batch_id") @db.Uuid
+  rowId          String?             @map("row_id") @db.Uuid
+  candidateId    String?             @map("candidate_id") @db.Uuid
+  anchorId       String?             @map("anchor_id") @db.Uuid
+  severity       ImportIssueSeverity
+  code           String
+  message        String
+  issueSignature String              @map("issue_signature")
+  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  organization   Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  batch          ImportBatch         @relation(fields: [organizationId, batchId], references: [organizationId, id], onDelete: Restrict)
+  row            ImportRow?          @relation(fields: [organizationId, rowId], references: [organizationId, id], onDelete: Restrict)
+  candidate      ImportCandidate?    @relation(fields: [organizationId, candidateId], references: [organizationId, id], onDelete: Restrict)
+  anchor         SourceAnchor?       @relation(fields: [organizationId, anchorId], references: [organizationId, id], onDelete: Restrict)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, batchId, issueSignature])
+  @@index([organizationId, batchId, severity])
+  @@map("ingestion_import_issue")
 }

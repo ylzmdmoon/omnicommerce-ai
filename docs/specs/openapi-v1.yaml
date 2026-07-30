@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: OmniCommerce AI Internal API
-  version: 0.4.0
+  version: 0.5.0
   description: Contract baseline for the modular monolith. Business endpoints are expanded sprint by sprint.
 servers:
   - url: /
@@ -412,6 +412,178 @@ paths:
         '201': {$ref: '#/components/responses/ProductCoreCreated'}
         '409': {$ref: '#/components/responses/ResourceOrStateConflict'}
         '422': {$ref: '#/components/responses/InvalidReference'}
+  /api/v1/storage-objects/prepare:
+    post:
+      operationId: prepareStorageObject
+      description: >-
+        Creates a server-owned opaque object key and a 15-minute immutable
+        upload session. Each PUT URL is scoped to that exact key and expires in
+        min(300 seconds, remaining session time), so every version created
+        through a replayed URL retains the key's immutable Tenant ownership.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PrepareStorageObjectRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/StorageObjectPrepared'}
+        '409': {$ref: '#/components/responses/ResourceOrStateConflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/storage-objects/{id}/finalize:
+    post:
+      operationId: finalizeStorageObject
+      description: >-
+        Resolves and freezes one exact MinIO version, ETag, and upload time.
+        Idempotency is checked
+        before object storage access; hash, MIME, OOXML structure, safety-limit,
+        and missing-version failures are persisted before returning 422.
+        Replays preserve the original 202 success or stable 422 failure
+        semantics without revisiting object storage.
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '202': {$ref: '#/components/responses/AssetOperationAccepted'}
+        '409': {$ref: '#/components/responses/ResourceOrStateConflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/storage-objects/{id}/download-url:
+    get:
+      operationId: getStorageObjectDownloadUrl
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '200':
+          description: 60-second GET URL for the bound MinIO object version
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DownloadUrlResponse'}
+        '409': {$ref: '#/components/responses/ResourceOrStateConflict'}
+  /api/v1/digital-assets:
+    post:
+      operationId: createDigitalAsset
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateDigitalAssetRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/AssetCommandCreated'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/digital-assets/{id}/versions:
+    post:
+      operationId: createAssetVersion
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateAssetVersionRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/AssetCommandCreated'}
+        '422': {$ref: '#/components/responses/InvalidReference'}
+  /api/v1/asset-versions/{id}/subject-links:
+    post:
+      operationId: createAssetSubjectLink
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateAssetSubjectLinkRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/AssetCommandCreated'}
+        '422': {$ref: '#/components/responses/InvalidReference'}
+  /api/v1/documents:
+    post:
+      operationId: createDocument
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateDocumentRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/AssetCommandCreated'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/documents/{id}/versions:
+    post:
+      operationId: createDocumentVersion
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateDocumentVersionRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/AssetCommandCreated'}
+        '422': {$ref: '#/components/responses/InvalidReference'}
+  /api/v1/import-batches:
+    post:
+      operationId: createImportBatch
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateImportBatchRequest'}
+      responses:
+        '202': {$ref: '#/components/responses/AssetOperationAccepted'}
+        '422': {$ref: '#/components/responses/InvalidReference'}
+  /api/v1/import-batches/{id}:
+    get:
+      operationId: getImportBatch
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '200': {$ref: '#/components/responses/ImportBatchFound'}
+        '404': {$ref: '#/components/responses/ResourceNotFound'}
+  /api/v1/import-batches/{id}/rows:
+    get:
+      operationId: listImportRows
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '200': {$ref: '#/components/responses/AssetCollection'}
+  /api/v1/import-batches/{id}/candidates:
+    get:
+      operationId: listImportCandidates
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '200': {$ref: '#/components/responses/AssetCollection'}
+  /api/v1/import-batches/{id}/issues:
+    get:
+      operationId: listImportIssues
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '200': {$ref: '#/components/responses/AssetCollection'}
+  /api/v1/import-candidates/{id}/promote:
+    post:
+      operationId: promoteImportCandidate
+      description: Promotes only the candidate state; it never writes Product master data.
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200': {$ref: '#/components/responses/AssetCommandChanged'}
+        '409': {$ref: '#/components/responses/ConcurrencyConflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
 components:
   parameters:
     ResourceId:
@@ -438,6 +610,67 @@ components:
         type: string
         pattern: '^"v[1-9][0-9]*"$'
   responses:
+    StorageObjectPrepared:
+      description: Immutable upload session and exact-key presigned PUT URL
+      headers:
+        ETag:
+          schema: {type: string, pattern: '^"v1"$'}
+        Cache-Control:
+          schema: {type: string, const: no-store}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/PrepareStorageObjectResponse'}
+    AssetCommandCreated:
+      description: Tenant command committed with Audit, Entity Revision, Outbox, and idempotency result
+      headers:
+        ETag:
+          schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}
+        Cache-Control:
+          schema: {type: string, const: no-store}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/AssetCommandResponse'}
+    AssetCommandChanged:
+      description: Versioned tenant command completed
+      headers:
+        ETag:
+          schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}
+        Cache-Control:
+          schema: {type: string, const: no-store}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/AssetCommandResponse'}
+    AssetOperationAccepted:
+      description: Durable PostgreSQL operation accepted for eventual processing
+      headers:
+        ETag:
+          schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}
+        Cache-Control:
+          schema: {type: string, const: no-store}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/AssetOperationResponse'}
+    AssetCollection:
+      description: Tenant-scoped collection
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [data, meta]
+            properties:
+              data: {type: array, items: {type: object}}
+              meta: {$ref: '#/components/schemas/ResponseMeta'}
+    ImportBatchFound:
+      description: Observable Import Batch processing state
+      headers:
+        ETag:
+          schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}
+        Cache-Control:
+          schema: {type: string, const: no-store}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ImportBatchResponse'}
     ProductCoreCreated:
       description: Tenant resource created atomically with Audit, Revision, Outbox, and idempotency result
       headers:
@@ -530,6 +763,167 @@ components:
       in: cookie
       name: omnicommerce_refresh
   schemas:
+    PrepareStorageObjectRequest:
+      type: object
+      additionalProperties: false
+      required: [sha256, size, mime]
+      properties:
+        sha256: {type: string, pattern: '^[0-9a-f]{64}$'}
+        size: {type: integer, minimum: 1, maximum: 26214400}
+        mime:
+          type: string
+          enum:
+            - application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+            - application/pdf
+            - image/png
+            - image/jpeg
+    PrepareStorageObjectResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [id, objectKey, uploadUrl, expiresInSeconds, expiresAt, version, status]
+          properties:
+            id: {type: string, format: uuid}
+            objectKey:
+              type: string
+              pattern: '^objects/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+              description: Opaque server-generated key; contains no business name or Tenant identifier.
+            uploadUrl: {type: string, format: uri, writeOnly: true}
+            expiresInSeconds: {type: integer, minimum: 1, maximum: 300}
+            expiresAt: {type: string, format: date-time}
+            version: {type: integer, const: 1}
+            status: {type: string, const: PREPARED}
+        meta: {$ref: '#/components/schemas/ResponseMeta'}
+    CreateDigitalAssetRequest:
+      type: object
+      additionalProperties: false
+      required: [code, assetType]
+      properties:
+        code: {type: string, minLength: 1, maxLength: 64}
+        assetType: {type: string, enum: [FILE, IMAGE, DOCUMENT, IMPORT]}
+    CreateAssetVersionRequest:
+      type: object
+      additionalProperties: false
+      required: [storageObjectId, versionNo]
+      properties:
+        storageObjectId: {type: string, format: uuid}
+        versionNo: {type: integer, minimum: 1}
+    CreateAssetSubjectLinkRequest:
+      type: object
+      additionalProperties: false
+      required: [subjectType, subjectId, role]
+      properties:
+        subjectType:
+          type: string
+          enum: [PARTY, BRAND, PRODUCT_FAMILY, PRODUCT_DESIGN, PRODUCT_MODEL, PRODUCT_VARIANT, TRADE_ITEM]
+        subjectId: {type: string, format: uuid}
+        role: {type: string, enum: [PRIMARY, SUPPORTING, SOURCE]}
+    CreateDocumentRequest:
+      type: object
+      additionalProperties: false
+      required: [code, documentType]
+      properties:
+        code: {type: string, minLength: 1, maxLength: 64}
+        documentType: {type: string, enum: [GENERAL, IMPORT_SOURCE]}
+    CreateDocumentVersionRequest:
+      type: object
+      additionalProperties: false
+      required: [versionNo, storageObjectId]
+      properties:
+        versionNo: {type: integer, minimum: 1}
+        storageObjectId: {type: string, format: uuid}
+        title: {type: string, minLength: 1, maxLength: 200}
+    CreateImportBatchRequest:
+      type: object
+      additionalProperties: false
+      required: [assetVersionId, documentVersionId]
+      properties:
+        assetVersionId: {type: string, format: uuid}
+        documentVersionId: {type: string, format: uuid}
+    AssetCommandResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [id, version]
+          properties:
+            id: {type: string, format: uuid}
+            resourceType: {type: string}
+            version: {type: integer, minimum: 1}
+            status: {type: string}
+            promotedAt: {type: string, format: date-time}
+            promotedBy: {type: string, format: uuid}
+        meta: {$ref: '#/components/schemas/ResponseMeta'}
+    AssetOperationResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [id, operationId, consistency, version, status]
+          properties:
+            id: {type: string, format: uuid}
+            operationId: {type: string, format: uuid}
+            consistency: {type: string, const: EVENTUAL}
+            version: {type: integer, minimum: 1}
+            status: {type: string}
+            etag:
+              type: string
+              minLength: 1
+              maxLength: 255
+              description: Immutable MinIO object ETag captured at PREPARED to UPLOADED.
+            uploadedAt:
+              type: string
+              format: date-time
+              description: Immutable MinIO last-modified time captured at PREPARED to UPLOADED.
+        meta: {$ref: '#/components/schemas/ResponseMeta'}
+    DownloadUrlResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [id, url, expiresInSeconds]
+          properties:
+            id: {type: string, format: uuid}
+            url: {type: string, format: uri}
+            expiresInSeconds: {type: integer, const: 60}
+        meta: {$ref: '#/components/schemas/ResponseMeta'}
+    ImportBatchResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [id, assetVersionId, documentVersionId, status, failureCode, failureSummary, version, createdAt, updatedAt]
+          properties:
+            id: {type: string, format: uuid}
+            assetVersionId: {type: string, format: uuid}
+            documentVersionId: {type: string, format: uuid}
+            status: {type: string, enum: [PENDING, PARSING, COMPLETED, COMPLETED_WITH_ISSUES, FAILED]}
+            failureCode:
+              type: [string, 'null']
+              pattern: '^[A-Z][A-Z0-9_]{1,63}$'
+            failureSummary:
+              type: [string, 'null']
+              minLength: 1
+              maxLength: 512
+            version: {type: integer, minimum: 1}
+            createdAt: {type: string, format: date-time}
+            updatedAt: {type: string, format: date-time}
+        meta: {$ref: '#/components/schemas/ResponseMeta'}
     CreatePartyRequest:
       type: object
       additionalProperties: false

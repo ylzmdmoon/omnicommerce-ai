@@ -1,4 +1,4 @@
-export { Prisma, PrismaClient } from "@prisma/client";
+export { Prisma, PrismaClient, type BackgroundJob } from "@prisma/client";
 export {
   assertExpectedAggregateVersion,
   canonicalJsonHash,
@@ -10,6 +10,7 @@ export {
 } from "./platform-kernel.js";
 export {
   executeIdempotentKernelCommand,
+  findIdempotentKernelResult,
   type IdempotentKernelCommand
 } from "./platform-command.js";
 export {
@@ -73,3 +74,38 @@ export {
   releaseProductDesignRevision,
   releaseSchemaPackVersion
 } from "./product-core.js";
+export {
+  applyParsedImport,
+  AssetInvalidReferenceError,
+  AssetNotFoundError,
+  AssetStateConflictError,
+  AssetValidationError,
+  completeStorageScan,
+  createAssetSubjectLink,
+  createAssetVersion,
+  createDigitalAsset,
+  createDocument,
+  createDocumentVersion,
+  createImportBatch,
+  failImportBatch,
+  findFinalizeStorageResult,
+  finalizeStorageObject,
+  getImportBatch,
+  getPreparedStorageObject,
+  loadStorageUploadSession,
+  listImportCandidates,
+  listImportIssues,
+  listImportRows,
+  listStorageObjectsForReconciliation,
+  markStorageObjectMissing,
+  loadImportSource,
+  loadStorageForDownload,
+  markStorageScanPending,
+  prepareStorageObject,
+  promoteImportCandidate,
+  startImportBatchParsing,
+  type FinalizeStorageOutcome,
+  type FinalizeStorageResponse,
+  type ObservedStorageObject,
+  type ParsedImportRow
+} from "./assets-import.js";

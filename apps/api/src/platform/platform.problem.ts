@@ -114,3 +114,54 @@ export function invalidReference(detail: string): HttpException {
     HttpStatus.UNPROCESSABLE_ENTITY
   );
 }
+
+export function hashMismatch(): HttpException {
+  return new HttpException(
+    problem(
+      422,
+      "HASH_MISMATCH",
+      "Uploaded object hash mismatch",
+      "The uploaded object does not match the declared SHA-256."
+    ),
+    HttpStatus.UNPROCESSABLE_ENTITY
+  );
+}
+
+export function mimeMismatch(): HttpException {
+  return new HttpException(
+    problem(
+      422,
+      "MIME_MISMATCH",
+      "Uploaded object MIME mismatch",
+      "The detected file type or size does not match the prepared upload."
+    ),
+    HttpStatus.UNPROCESSABLE_ENTITY
+  );
+}
+
+export function missingObject(): HttpException {
+  return new HttpException(
+    problem(
+      422,
+      "MISSING_OBJECT",
+      "Uploaded object is missing",
+      "The prepared MinIO object does not exist."
+    ),
+    HttpStatus.UNPROCESSABLE_ENTITY
+  );
+}
+
+export function unsafeUpload(code: string): HttpException {
+  const stableCode = /^[A-Z][A-Z0-9_]{1,63}$/u.test(code)
+    ? code
+    : "INVALID_UPLOAD";
+  return new HttpException(
+    problem(
+      422,
+      stableCode,
+      "Uploaded object rejected",
+      "The uploaded object violates the declared type or safe structural limits."
+    ),
+    HttpStatus.UNPROCESSABLE_ENTITY
+  );
+}

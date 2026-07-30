@@ -8,6 +8,7 @@ import {
   type OnModuleInit
 } from "@nestjs/common";
 import type { WorkerConfig } from "@omnicommerce/config";
+import { MinioObjectStore } from "@omnicommerce/assets";
 import {
   claimBackgroundJobs,
   completeBackgroundJob,
@@ -25,6 +26,11 @@ import {
 import { Redis } from "ioredis";
 
 import { WORKER_CONFIG } from "./config.js";
+import {
+  AssetJobHandlers,
+  failImportBatchAfterDeadLetter,
+  PermanentAssetJobError,
+} from "./asset-job-handlers.js";
 
 export interface WorkerChecks extends Record<string, string> {
   process: string;
@@ -38,6 +44,7 @@ export class WorkerService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = createLogger("worker-node");
   private readonly redis: Redis;
   private readonly prisma: PrismaClient;
+  private readonly assetJobs: AssetJobHandlers;
   private readonly workerId = `${hostname()}:${process.pid}:${randomUUID()}`;
   private pollTimer: NodeJS.Timeout | undefined;
   private pollPromise: Promise<void> | undefined;
@@ -51,6 +58,15 @@ export class WorkerService implements OnModuleInit, OnModuleDestroy {
       connectTimeout: 2_000
     });
     this.prisma = new PrismaClient({ datasourceUrl: config.DATABASE_URL });
+    this.assetJobs = new AssetJobHandlers(
+      this.prisma,
+      new MinioObjectStore({
+        endpoint: config.MINIO_ENDPOINT,
+        bucket: config.MINIO_BUCKET,
+        accessKey: config.MINIO_APP_ACCESS_KEY,
+        secretKey: config.MINIO_APP_SECRET_KEY
+      })
+    );
   }
 
   async onModuleInit(): Promise<void> {
@@ -159,7 +175,19 @@ export class WorkerService implements OnModuleInit, OnModuleDestroy {
         }, this.config.PLATFORM_JOB_HEARTBEAT_SECONDS * 1000);
         heartbeat.unref();
 
-        await this.executeRegisteredJob(job.jobType);
+        const reconciliation = await this.assetJobs.execute(job, tenant);
+        if (reconciliation !== undefined) {
+          this.logger.info(
+            {
+              jobId: job.id,
+              missingObjectCount:
+                reconciliation.missingStorageObjectIds.length,
+              orphanObjectCount:
+                reconciliation.orphanObjectVersionIds.length
+            },
+            "storage reconciliation completed without destructive cleanup"
+          );
+        }
         await completeBackgroundJob(
           this.prisma,
           tenant,
@@ -171,13 +199,16 @@ export class WorkerService implements OnModuleInit, OnModuleDestroy {
           "background job completed"
         );
       } catch (error) {
+        const permanent = error instanceof PermanentAssetJobError;
         const failure = {
-          classification: "PERMANENT" as const,
-          code: "UNREGISTERED_JOB_TYPE",
+          classification: permanent
+            ? ("PERMANENT" as const)
+            : ("TRANSIENT" as const),
+          code: permanent ? error.code : "JOB_HANDLER_FAILED",
           message:
             error instanceof Error ? error.message : "Unknown worker error"
         };
-        await failBackgroundJob(
+        const jobDisposition = await failBackgroundJob(
           this.prisma,
           tenant,
           job.id,
@@ -186,13 +217,22 @@ export class WorkerService implements OnModuleInit, OnModuleDestroy {
           this.config.PLATFORM_RETRY_BASE_SECONDS,
           this.config.PLATFORM_RETRY_MAX_SECONDS
         );
+        await failImportBatchAfterDeadLetter(
+          this.prisma,
+          tenant,
+          job,
+          jobDisposition,
+          failure
+        );
         this.logger.error(
           {
             jobId: job.id,
             jobType: job.jobType,
             errorCode: failure.code
           },
-          "background job moved to dead letter"
+          permanent
+            ? "background job moved to dead letter"
+            : "background job failed and will follow retry policy"
         );
       } finally {
         if (heartbeat !== undefined) {
@@ -200,15 +240,6 @@ export class WorkerService implements OnModuleInit, OnModuleDestroy {
         }
       }
     });
-  }
-
-  private executeRegisteredJob(jobType: string): Promise<void> {
-    if (jobType === "platform.synthetic.noop") {
-      return Promise.resolve();
-    }
-    return Promise.reject(
-      new Error(`No handler is registered for job type ${jobType}`)
-    );
   }
 
   private async dispatchEvents(): Promise<void> {

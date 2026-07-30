@@ -271,6 +271,127 @@ export interface AttributeDefinitionListResponse {
   meta: ResponseMeta;
 }
 
+export type AllowedAssetMime =
+  | "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+  | "application/pdf"
+  | "image/png"
+  | "image/jpeg";
+
+export type AssetSubjectType =
+  | "PARTY"
+  | "BRAND"
+  | "PRODUCT_FAMILY"
+  | "PRODUCT_DESIGN"
+  | "PRODUCT_MODEL"
+  | "PRODUCT_VARIANT"
+  | "TRADE_ITEM";
+
+export type ImportCandidateType =
+  | "PRODUCT_FAMILY"
+  | "PRODUCT_MODEL"
+  | "PRODUCT_VARIANT"
+  | "TRADE_ITEM";
+
+export interface PrepareStorageObjectInput {
+  sha256: string;
+  size: number;
+  mime: AllowedAssetMime;
+}
+
+export interface PrepareStorageObjectResponse {
+  data: {
+    id: string;
+    objectKey: string;
+    uploadUrl: string;
+    expiresInSeconds: number;
+    expiresAt: string;
+    version: number;
+    status: "PREPARED";
+  };
+  meta: ResponseMeta;
+}
+
+export interface EventualCommandResponse {
+  data: {
+    id: string;
+    operationId: string;
+    consistency: "EVENTUAL";
+    version: number;
+    status: string;
+    etag?: string;
+    uploadedAt?: string;
+  };
+  meta: ResponseMeta;
+}
+
+export interface CreateDigitalAssetInput {
+  code: string;
+  assetType: "FILE" | "IMAGE" | "DOCUMENT" | "IMPORT";
+}
+
+export interface CreateAssetVersionInput {
+  storageObjectId: string;
+  versionNo: number;
+}
+
+export interface CreateAssetSubjectLinkInput {
+  subjectType: AssetSubjectType;
+  subjectId: string;
+  role: "PRIMARY" | "SUPPORTING" | "SOURCE";
+}
+
+export interface CreateDocumentInput {
+  code: string;
+  documentType: "GENERAL" | "IMPORT_SOURCE";
+}
+
+export interface CreateDocumentVersionInput {
+  versionNo: number;
+  storageObjectId: string;
+  title?: string;
+}
+
+export interface CreateImportBatchInput {
+  assetVersionId: string;
+  documentVersionId: string;
+}
+
+export interface AssetCommandResponse {
+  data: {
+    id: string;
+    resourceType: string;
+    version: number;
+    status?: string;
+  };
+  meta: ResponseMeta;
+}
+
+export interface ImportBatchResponse {
+  data: {
+    id: string;
+    assetVersionId: string;
+    documentVersionId: string;
+    status: string;
+    failureCode: string | null;
+    failureSummary: string | null;
+    version: number;
+    createdAt: string;
+    updatedAt: string;
+  };
+  meta: ResponseMeta;
+}
+
+export interface ImportCandidatePromotionResponse {
+  data: {
+    id: string;
+    status: "PROMOTED";
+    promotedAt: string;
+    promotedBy: string;
+    version: number;
+  };
+  meta: ResponseMeta;
+}
+
 export interface SystemInfoResponse {
   data: {
     version: string;

@@ -16,6 +16,8 @@ describe("loadApiConfig", () => {
       REDIS_URL: "redis://localhost:6379",
       MINIO_ENDPOINT: "http://localhost:9000",
       MINIO_BUCKET: "test",
+      MINIO_APP_ACCESS_KEY: "test-app",
+      MINIO_APP_SECRET_KEY: "test-app-secret",
       AUTH_JWT_SECRET: "test-placeholder-secret-with-32-characters",
       API_PORT: "4100"
     });
@@ -31,6 +33,8 @@ describe("loadApiConfig", () => {
       REDIS_URL: "redis://localhost:6379",
       MINIO_ENDPOINT: "http://localhost:9000",
       MINIO_BUCKET: "test",
+      MINIO_APP_ACCESS_KEY: "test-app",
+      MINIO_APP_SECRET_KEY: "test-app-secret",
       AUTH_JWT_SECRET: "test-placeholder-secret-with-32-characters"
     });
 
@@ -45,6 +49,8 @@ describe("loadApiConfig", () => {
         REDIS_URL: "redis://localhost:6379",
         MINIO_ENDPOINT: "http://localhost:9000",
         MINIO_BUCKET: "test",
+        MINIO_APP_ACCESS_KEY: "test-app",
+        MINIO_APP_SECRET_KEY: "test-app-secret",
         AUTH_JWT_SECRET: "too-short"
       })
     ).toThrow("Invalid environment configuration");
@@ -57,6 +63,8 @@ describe("loadApiConfig", () => {
       REDIS_URL: "redis://localhost:6379",
       MINIO_ENDPOINT: "http://localhost:9000",
       MINIO_BUCKET: "test",
+      MINIO_APP_ACCESS_KEY: "test-app",
+      MINIO_APP_SECRET_KEY: "test-app-secret",
       AUTH_JWT_SECRET: "test-placeholder-secret-with-32-characters"
     });
 
@@ -69,7 +77,11 @@ describe("loadWorkerConfig", () => {
   const environment = {
     NODE_ENV: "test",
     DATABASE_URL: "postgresql://user:password@localhost:5432/database",
-    REDIS_URL: "redis://localhost:6379"
+    REDIS_URL: "redis://localhost:6379",
+    MINIO_ENDPOINT: "http://localhost:9000",
+    MINIO_BUCKET: "test",
+    MINIO_APP_ACCESS_KEY: "test-app",
+    MINIO_APP_SECRET_KEY: "test-app-secret"
   } as const;
 
   it("provides bounded durable-worker defaults", () => {

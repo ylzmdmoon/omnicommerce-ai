@@ -178,5 +178,65 @@ export const RLS_MANIFEST: readonly RlsManifestEntry[] = [
       delete: "schema_attribute_requirement_delete"
     },
     visibility: "TENANT_OR_GLOBAL"
+  },
+  {
+    table: "asset_storage_object",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_asset_storage_object"
+  },
+  {
+    table: "asset_digital_asset",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_asset_digital_asset"
+  },
+  {
+    table: "asset_asset_version",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_asset_asset_version"
+  },
+  {
+    table: "asset_asset_subject_link",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_asset_asset_subject_link"
+  },
+  {
+    table: "asset_document",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_asset_document"
+  },
+  {
+    table: "asset_document_version",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_asset_document_version"
+  },
+  {
+    table: "asset_document_representation",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_asset_document_representation"
+  },
+  {
+    table: "asset_source_anchor",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_asset_source_anchor"
+  },
+  {
+    table: "ingestion_import_batch",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_ingestion_import_batch"
+  },
+  {
+    table: "ingestion_import_row",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_ingestion_import_row"
+  },
+  {
+    table: "ingestion_import_candidate",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_ingestion_import_candidate"
+  },
+  {
+    table: "ingestion_import_issue",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_ingestion_import_issue"
   }
 ];

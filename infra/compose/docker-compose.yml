@@ -76,12 +76,38 @@ services:
       - /bin/sh
       - -c
       - >
+        if [ -z "$${MINIO_ROOT_USER}" ] ||
+           [ -z "$${MINIO_ROOT_PASSWORD}" ] ||
+           [ -z "$${MINIO_BUCKET}" ] ||
+           [ -z "$${MINIO_APP_ACCESS_KEY}" ] ||
+           [ -z "$${MINIO_APP_SECRET_KEY}" ]; then
+          echo "MINIO_CONFIG_INVALID: required configuration is empty" >&2;
+          exit 64;
+        fi;
+        if [ "$${MINIO_APP_ACCESS_KEY}" = "$${MINIO_ROOT_USER}" ] ||
+           [ "$${MINIO_APP_SECRET_KEY}" = "$${MINIO_ROOT_PASSWORD}" ]; then
+          echo "MINIO_CONFIG_INVALID: application credentials must differ from root credentials" >&2;
+          exit 64;
+        fi;
         mc alias set local http://minio:9000 "$${MINIO_ROOT_USER}" "$${MINIO_ROOT_PASSWORD}" &&
-        mc mb --ignore-existing "local/$${MINIO_BUCKET}"
+        mc mb --ignore-existing "local/$${MINIO_BUCKET}" &&
+        mc anonymous set none "local/$${MINIO_BUCKET}" &&
+        mc version enable "local/$${MINIO_BUCKET}" &&
+        while IFS= read -r line || [ -n "$${line}" ]; do
+          printf '%s\n' "$${line//__BUCKET__/$${MINIO_BUCKET}}";
+        done < /config/app-policy.json > /tmp/app-policy.json &&
+        (mc admin user info local "$${MINIO_APP_ACCESS_KEY}" >/dev/null 2>&1 ||
+          mc admin user add local "$${MINIO_APP_ACCESS_KEY}" "$${MINIO_APP_SECRET_KEY}") &&
+        mc admin policy create local omnicommerce-app /tmp/app-policy.json &&
+        mc admin policy attach local omnicommerce-app --user "$${MINIO_APP_ACCESS_KEY}"
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
       MINIO_BUCKET: ${MINIO_BUCKET}
+      MINIO_APP_ACCESS_KEY: ${MINIO_APP_ACCESS_KEY}
+      MINIO_APP_SECRET_KEY: ${MINIO_APP_SECRET_KEY}
+    volumes:
+      - ../minio/app-policy.json:/config/app-policy.json:ro
     restart: "no"
 
   migrate:
@@ -99,6 +125,8 @@ services:
       REDIS_URL: redis://redis:6379
       MINIO_ENDPOINT: http://minio:9000
       MINIO_BUCKET: ${MINIO_BUCKET}
+      MINIO_APP_ACCESS_KEY: ${MINIO_APP_ACCESS_KEY}
+      MINIO_APP_SECRET_KEY: ${MINIO_APP_SECRET_KEY}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       AUTH_JWT_SECRET: ${AUTH_JWT_SECRET}
       AUTH_JWT_ISSUER: ${AUTH_JWT_ISSUER:-omnicommerce-api}

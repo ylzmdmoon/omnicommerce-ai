@@ -97,6 +97,39 @@ async function replay<T extends Prisma.InputJsonValue>(
   });
 }
 
+export async function findIdempotentKernelResult<
+  T extends Prisma.InputJsonValue
+>(
+  prisma: PrismaClient,
+  tenant: TenantContext,
+  scope: string,
+  idempotencyKey: string,
+  request: unknown
+): Promise<T | null> {
+  const requestHash = canonicalJsonHash(request);
+  return withTenantTransaction(prisma, tenant, async (transaction) => {
+    const record = await transaction.idempotencyRecord.findUnique({
+      where: {
+        organizationId_scope_key: {
+          organizationId: tenant.organizationId,
+          scope,
+          key: idempotencyKey
+        }
+      }
+    });
+    if (record === null) {
+      return null;
+    }
+    if (record.requestHash !== requestHash) {
+      throw new IdempotencyConflictError();
+    }
+    if (record.status !== "COMPLETED" || record.responsePayload === null) {
+      throw new IdempotencyInProgressError();
+    }
+    return record.responsePayload as unknown as T;
+  });
+}
+
 export async function executeIdempotentKernelCommand<
   T extends Prisma.InputJsonValue
 >(

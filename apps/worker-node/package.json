@@ -8,13 +8,15 @@
     "start": "node dist/main.js",
     "lint": "eslint src --max-warnings=0",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run --exclude '**/*.integration.test.ts'",
+    "test:integration": "vitest run src/asset-job-handlers.integration.test.ts",
     "build": "tsc -p tsconfig.build.json"
   },
   "dependencies": {
     "@nestjs/common": "11.1.28",
     "@nestjs/core": "11.1.28",
     "@nestjs/platform-express": "11.1.28",
+    "@omnicommerce/assets": "workspace:*",
     "@omnicommerce/config": "workspace:*",
     "@omnicommerce/contracts": "workspace:*",
     "@omnicommerce/database": "workspace:*",
@@ -26,7 +28,10 @@
   "devDependencies": {
     "@types/express": "5.0.3",
     "@types/node": "22.16.5",
+    "exceljs": "4.4.0",
     "eslint": "9.31.0",
+    "jszip": "3.10.1",
+    "minio": "8.0.5",
     "tsx": "4.20.3",
     "typescript": "5.8.3",
     "vitest": "3.2.4"

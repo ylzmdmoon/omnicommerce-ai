@@ -14,6 +14,8 @@ function tokenService(): TokenService {
       REDIS_URL: "redis://localhost:6379",
       MINIO_ENDPOINT: "http://localhost:9000",
       MINIO_BUCKET: "test",
+      MINIO_APP_ACCESS_KEY: "test-app",
+      MINIO_APP_SECRET_KEY: "test-app-secret",
       AUTH_JWT_SECRET: "test-placeholder-secret-with-32-characters",
       AUTH_ACCESS_TOKEN_TTL_SECONDS: "60",
       AUTH_REFRESH_COOKIE_SECURE: "false"
@@ -47,6 +49,8 @@ describe("TokenService", () => {
         REDIS_URL: "redis://localhost:6379",
         MINIO_ENDPOINT: "http://localhost:9000",
         MINIO_BUCKET: "test",
+        MINIO_APP_ACCESS_KEY: "test-app",
+        MINIO_APP_SECRET_KEY: "test-app-secret",
         AUTH_JWT_SECRET: "another-test-placeholder-secret-32-chars",
         AUTH_REFRESH_COOKIE_SECURE: "false"
       })

@@ -37,6 +37,8 @@ describe("CW-004B Product Core HTTP contract", () => {
 
   beforeAll(async () => {
     process.env.NODE_ENV = "test";
+    process.env.MINIO_APP_ACCESS_KEY ??= "omnicommerce-app";
+    process.env.MINIO_APP_SECRET_KEY ??= "local-app-development-only";
     process.env.AUTH_JWT_SECRET =
       "test-placeholder-secret-with-32-characters";
     process.env.AUTH_ACCESS_TOKEN_TTL_SECONDS = "60";

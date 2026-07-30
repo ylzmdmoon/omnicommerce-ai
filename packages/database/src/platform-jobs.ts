@@ -12,6 +12,7 @@ import {
 import { withTenantTransaction } from "./tenant-transaction.js";
 
 export interface BackgroundJobInput {
+  id?: string;
   organizationId: string;
   jobType: string;
   idempotencyKey: string;
@@ -66,6 +67,7 @@ export async function enqueueBackgroundJob(
       }
     },
     create: {
+      ...(input.id === undefined ? {} : { id: input.id }),
       organizationId: input.organizationId,
       jobType: input.jobType,
       idempotencyKey: input.idempotencyKey,

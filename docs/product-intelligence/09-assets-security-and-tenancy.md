@@ -128,11 +128,28 @@ Application Tenant Context
 - Hash/MIME失败进入拒绝或隔离；
 - Asset Version不可覆盖，缺失对象标记`MISSING_OBJECT`并可识别孤儿对象。
 
-### OPEN IMPLEMENTATION DETAIL
+### CW-004C LOCKED IMPLEMENTATION
 
-事务级Tenant GUC名称、应用/迁移数据库角色名称、Presigned URL TTL和上传大小限制
-由所属工作包固定。CW-004C负责MIME Sniffer与Scan Stub接口；CW-004A只提供其使用
-的通用Background Job合同。具体限制写入CW-004C Acceptance。
+CW-004C固定XLSX/PDF/PNG/JPEG白名单、25 MiB通用与5 MiB Excel上限、300/60秒
+签名URL、15分钟Prepare、7天隔离和24小时孤儿宽限。MIME Sniffer、Synthetic
+Scan Stub及三个Handler使用CW-004A Background Job合同。Bucket Private且启用
+Versioning；API/Worker仅使用目标Bucket应用账号。该实现已于2026-07-30完成人工验收，不代表
+生产杀毒、OCR或自动清理能力。
+
+精确`versionId`、`etag`、`uploadedAt`及实际Hash/MIME/大小在
+`PREPARED -> UPLOADED`首次绑定后永久冻结；状态时间戳只能由合法迁移写入。
+成功Finalize及Replay保持`202`；Hash、MIME和缺失对象失败的首次响应与Replay
+保持稳定`422`，Replay不会再次访问MinIO或写Kernel附属记录。
+Presigned PUT签名锁定服务端生成且由不可变Tenant行拥有的精确Object Key，同URL
+产生的每个版本在上传时即继承该Tenant归属。Reconcile只枚举当前Tenant登记Key的
+版本，以`objectKey + versionId`复合身份识别超过24小时的孤儿并输出不可逆内部
+标识，不执行全Bucket差集或物理删除。XLSX结构检查包含Content Types、全部
+`.rels`的External关系、重复Entry、每个Worksheet列数与公式、路径、加密、
+50 MiB累计解压、10 MiB单Entry和100:1压缩比约束。
+
+CW-004C通过数据库Trigger禁止Owner和Runtime Role物理删除StorageObject、
+ImportBatch和ImportCandidate。Archive、Expire和未来Retention Cleanup必须使用
+后续独立、审计化Command；本阶段不开放直接DELETE。
 
 ## 11. 相关文档链接
 

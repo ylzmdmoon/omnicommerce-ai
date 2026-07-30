@@ -495,3 +495,43 @@ Variant Signature以排序后的Attribute Definition ID与Canonical Axis Value H
 计算SHA-256。External Identifier在CW-004B只绑定Trade Item；完整Namespace
 Registry和校验位解析延期。BOM、配方、批次、质量、Fact、Evidence、Listing、
 商业、实验和AI表均未在本工作包创建。
+
+## 17. CW-004C已实施物理基线
+
+Migration `20260729000500_cw004c_assets_import_foundation`新增
+`asset_storage_object`、`asset_digital_asset`、`asset_asset_version`、
+`asset_asset_subject_link`、`asset_document`、`asset_document_version`、
+`asset_document_representation`、`asset_source_anchor`及四张
+`ingestion_import_*`表。全部12表Tenant非空、使用复合外键并强制RLS。
+
+Storage状态、Import状态和Candidate Promotion由数据库Trigger限制前向迁移；
+AssetVersion、AssetSubjectLink、DocumentVersion、DocumentRepresentation和
+SourceAnchor禁止UPDATE与DELETE。DocumentVersion提交时必须存在ORIGINAL
+Representation，且所有版本引用ACCEPTED、绑定具体MinIO versionId的
+StorageObject。JSONB只保存受控Candidate Payload，不是正式Product Fact。
+多表accepted-storage Trigger的字段解析以
+`20260729000600_cw004c_accepted_storage_trigger_fix`前向修复；首个已应用
+CW-004C Migration保持不变。
+
+第一轮审查通过三个继续前向的Migration固化：StorageObject身份、精确versionId、
+实际Hash/MIME/大小和生命周期时间戳不可篡改；ACCEPTED对象插入版本时锁行验证；
+七类Asset Subject禁止被物理删除；ImportBatch FAILED保存稳定`failure_code`和
+最多512字符的脱敏`failure_summary`。Reconcile允许已绑定对象从相关状态进入
+`MISSING_OBJECT`，但不修改AssetVersion、DocumentVersion或Representation历史。
+
+第二轮审查由前向Migration
+`20260729001000_cw004c_second_review_hardening`增加StorageObject的`etag`与
+`uploaded_at`。`version_id/etag/uploaded_at/actual_*`只能在
+`PREPARED → UPLOADED`一次性绑定；Tenant、Bucket、Object Key、声明证据、
+`upload_expires_at`与`created_at`永久冻结。所有Storage UPDATE必须改变状态、
+精确递增`row_version`并同步`updated_at`。Import Batch只能
+`PENDING → PARSING → terminal`，其中独立PARSING Command为v2、完成或失败为
+v3；Row和Issue禁止UPDATE/DELETE，Candidate只允许在身份/Payload/Hash不变时
+执行`READY → PROMOTED`。
+
+最终验收以前向Migration
+`20260730001100_cw004c_final_acceptance_hardening`增加三个无条件
+`BEFORE DELETE` Trigger：`asset_storage_object`、
+`ingestion_import_batch`和`ingestion_import_candidate`分别抛出稳定
+`CW004C_*_DELETE_FORBIDDEN`错误。Owner和Runtime Role均不能物理删除这些
+权威记录；归档、过期与未来审计化Retention Cleanup不能通过直接DELETE绕过。

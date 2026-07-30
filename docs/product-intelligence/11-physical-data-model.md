@@ -79,7 +79,7 @@ Projection表。
 
 | 物理表 | 模块 / Root | Tenant/RLS | 关键字段、唯一和复合FK | Revision / 删除 | 工作包 / 延后 |
 |---|---|---|---|---|---|
-| `asset_storage_object` | Asset / 是 | TENANT/FORCE | `bucket,object_key,sha256,size,mime,state`; UQ(org,bucket,key), UQ(org,sha256,size)按策略 | state version；保留后物理清理 | C；真实Scan引擎延后 |
+| `asset_storage_object` | Asset / 是 | TENANT/FORCE | `bucket,object_key,version_id,etag,uploaded_at,sha256,size,mime,state`; UQ(org,bucket,key), UQ(org,sha256,size)按策略 | command-only state version；精确绑定不可变；DELETE禁止 | C；真实Scan与Retention Cleanup延后 |
 | `asset_digital_asset` | Asset / 是 | TENANT/FORCE | `code,asset_type,status`; UQ(org,code) | aggregate version；archive | C；Rights完整流程延后 |
 | `asset_asset_version` | Asset / 否 | TENANT/FORCE | `asset_id,version_no,storage_object_id,sha256`; UQ(org,asset,version); 两个复合FK | immutable；RESTRICT | C；媒体处理延后 |
 | `asset_asset_subject_link` | Asset / 否 | TENANT/FORCE | `asset_version_id,subject_type,subject_id,role`; UQ(org,assetVersion,subject,role) | append-only/validity；RESTRICT | C；多态FK Manifest |
@@ -87,9 +87,9 @@ Projection表。
 | `asset_document_version` | Document / 否 | TENANT/FORCE | `document_id,version_no,status,content_hash`; UQ(org,document,version); FK(org,document) | immutable；RESTRICT | C；电子签名延后 |
 | `asset_document_representation` | Document / 否 | TENANT/FORCE | `document_version_id,storage_object_id,representation_type`; UQ(org,docVersion,type); 两个复合FK | immutable；RESTRICT | C；OCR表示延后 |
 | `asset_source_anchor` | Document / 是 | TENANT/FORCE | `document_version_id,anchor_type,page,sheet,row,column,coordinates`; UQ按anchor signature；FK(org,docVersion) | immutable；RESTRICT | C；复杂PDF坐标延后 |
-| `ingestion_import_batch` | Ingestion / 是 | TENANT/FORCE | `asset_version_id,type,status,idempotency_key`; UQ(org,idempotency_key); FK(org,assetVersion) | aggregate version；archive | C；真实模板库延后 |
-| `ingestion_import_row` | Ingestion / 否 | TENANT/FORCE | `batch_id,sheet_name,row_no,source_hash,status`; UQ(org,batch,sheet,row); FK(org,batch) | append-only correction；RESTRICT | C；超大文件分片延后 |
-| `ingestion_import_candidate` | Ingestion / 是 | TENANT/FORCE | `batch_id,row_id,candidate_type,status,payload_hash`; UQ(org,batch,row,type,hash) | aggregate version；expire | C；AI提取延后 |
+| `ingestion_import_batch` | Ingestion / 是 | TENANT/FORCE | `asset_version_id,document_version_id,status,row_version`; UQ(org,assetVersion,documentVersion); 双复合FK | PENDING→PARSING→terminal；DELETE禁止 | C；真实模板库与Retention延后 |
+| `ingestion_import_row` | Ingestion / 否 | TENANT/FORCE | `batch_id,sheet_name,row_no,source_hash,status`; UQ(org,batch,sheet,row); FK(org,batch) | append-only；UPDATE/DELETE禁止 | C；超大文件分片延后 |
+| `ingestion_import_candidate` | Ingestion / 是 | TENANT/FORCE | `batch_id,row_id,candidate_type,status,payload_hash`; UQ(org,batch,row,type,hash) | 身份/Payload冻结；仅READY→PROMOTED；DELETE禁止 | C；AI提取与Retention延后 |
 | `ingestion_import_issue` | Ingestion / 否 | TENANT/FORCE | `batch_id,row_id,candidate_id,severity,code,anchor_id`; 复合FK均含org | append-only；随保留策略 | C；自动修复延后 |
 
 ### 4.5 Knowledge与Governance
@@ -196,6 +196,19 @@ GLOBAL Partial Unique Index、不可变Revision Trigger和RLS谓词，详见
 [ADR-016](../adr/ADR-016-cw004b-product-core.md)。JSON Schema方言和其他工作包
 的多态Subject拆分顺序仍由所属任务决定；不得改变本表定义的Tenant、Revision、
 精度和删除不变量。
+
+CW-004C通过`20260729000500_cw004c_assets_import_foundation`落地本表中12个
+Assets/Import模型（包含合同修订批准的AssetSubjectLink），并以手写SQL增加
+状态Trigger、append-only Trigger、ACCEPTED具体对象版本约束和FORCE RLS。
+第一轮审查的前向Migration进一步冻结StorageObject绑定和生命周期字段、增加
+ImportBatch失败证据、为七类AssetSubject建立物理删除RESTRICT，并确保
+AssetVersion/DocumentRepresentation只绑定锁定验证的ACCEPTED精确版本。
+第二轮审查前向Migration增加不可变ETag/上传时间、command-only Storage与
+Import状态迁移、精确行版本递增、Import Row/Issue追加只读及Candidate
+身份/Payload冻结。Import解析在外部I/O前公开持久PARSING v2，并在v3完成或失败。
+最终验收前向Migration禁止物理删除StorageObject、ImportBatch和
+ImportCandidate；后续独立Retention Command负责审计化清理。
+Evidence及CW-004D以后表组仍未实施。
 
 ## 11. 相关文档链接
 

@@ -159,3 +159,17 @@ Code与Namespaced Key规范化、Variant Signature SHA-256、不可变Release Re
 CW-004A事务Kernel；External Identifier当前只绑定Trade Item；CW-004C至F及BOM、
 制造、质量、真实Ozon和AI继续延期。详细记录见
 `docs/adr/ADR-016-cw004b-product-core.md`。
+
+## ADR-017 CW-004C Assets、Documents与Import Foundation
+
+**状态：** Accepted Design — Implemented, Fixes Applied, Awaiting Human Acceptance
+
+**决定：** 使用PostgreSQL权威状态加Private/Versioned MinIO二进制，采用Opaque
+Object Key、具体versionId绑定、不可变Asset/Document版本、严格Synthetic XLSX
+候选导入和三个durable Worker Handler。第一轮审查固化绑定冻结、逐版本租户隔离
+Reconcile、Import FAILED和多态Subject删除RESTRICT；第二轮增加上传时精确Key
+Tenant归属、ETag/上传时间证据、独立PARSING v2、Import append-only保护及
+Prepare会话TTL上限。AssetSubjectLink作为合同修订第12个模型。
+
+**后果：** 真实杀毒、OCR、Rights、Evidence和自动产品晋升均延后。详见
+`docs/adr/ADR-017-cw004c-assets-documents-import.md`。

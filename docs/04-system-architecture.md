@@ -414,3 +414,17 @@ Authenticated Tenant Context
 Product Core不在事务内调用MinIO、Redis、AI或外部平台。GLOBAL Schema Registry
 行只通过受控Owner运维流程发布，普通Tenant API只创建TENANT行。CW-004B事件继续
 由既有Outbox/Worker投递，不新增Kafka、消息网关或业务Worker Handler。
+
+## 15. CW-004C资产、文档与导入落位
+
+CW-004C保持模块化单体：NestJS API签发单对象短时URL并提交Kernel Command；
+Node Worker处理Synthetic Scan、对象对账和XLSX解析；PostgreSQL保存权威状态、
+Audit、Revision、Outbox和Background Job；MinIO仅保存Private、Versioned
+二进制。API与Worker使用非Root最小权限账号，所有MinIO读取均在数据库事务外。
+Finalize先在PostgreSQL重放幂等结果，再访问MinIO；具体
+`object_key + version_id + etag + uploaded_at`绑定一旦写入永久冻结。签名PUT锁定
+由不可变Tenant行拥有的精确Object Key，因此未Finalize与重复PUT版本在上传时即
+归属同一Tenant。Reconcile只枚举当前Tenant登记Key的版本，并以复合身份和24小时
+宽限识别孤儿；不扫描或输出其他Tenant Key。Worker在外部读取/解析前独立提交
+ImportBatch PARSING v2，完成或失败提交v3。
+本阶段不增加微服务、Kafka、OCR、真实杀毒、Evidence或正式产品晋升。

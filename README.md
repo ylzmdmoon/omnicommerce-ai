@@ -1,13 +1,19 @@
 # OmniCommerce AI
 
-CW-001 through CW-004A establish the accepted reproducible engineering,
-multi-tenant
-database, authentication, transaction kernel, RLS, reliable event, durable job,
-foundations. CW-004B implements the Party, product identity, and Schema Registry
-foundation with review fixes applied and is awaiting human acceptance. The
-repository still intentionally contains no asset ingestion, Product Fact
-governance, market workflows, food-compliance decisions, AI content generation,
-or real platform integration.
+CW-001 through CW-004C establish the accepted reproducible engineering,
+multi-tenant database, authentication, transaction kernel, RLS, reliable event,
+durable job, Party, product identity, Schema Registry, private versioned
+asset/document, and synthetic import-candidate foundations. CW-004B and
+CW-004C are human-accepted; CW-004D has not started. The repository still intentionally
+contains no Product Fact governance, market workflows, food-compliance
+decisions, AI content generation, or real platform integration.
+
+CW-004C was human validated on 2026-07-30: exact
+object-version bindings are immutable, reconciliation is tenant-owned and
+version-specific, upload URLs cannot outlive the immutable prepare session,
+PARSING is durably observable before external work, import results are
+append-only, permanent failures are durable, and OOXML validation uses fixed
+archive safety limits.
 
 ## Prerequisites
 
@@ -35,6 +41,11 @@ pnpm compose:up
 provisions a non-owner runtime database role, applies Prisma migrations with the
 separate owner connection, creates the local object-storage bucket, and waits
 for all long-running services to become healthy.
+
+Object-storage initialization fails closed when any Root/App/Bucket value is
+empty, when the App access key equals the Root user, or when the App secret
+equals the Root password. The application identity can read/write and list the
+private versioned bucket but cannot delete object versions.
 
 Image build steps use the host network because the target Ubuntu machine's
 default container DNS cannot resolve package registries. Runtime containers
@@ -119,6 +130,8 @@ Recorded evidence:
 - [`docs/acceptance/CW-003-acceptance.md`](docs/acceptance/CW-003-acceptance.md)
 - [`docs/acceptance/CW-004A-acceptance.md`](docs/acceptance/CW-004A-acceptance.md)
 - [`docs/acceptance/CW-004B-acceptance.md`](docs/acceptance/CW-004B-acceptance.md)
+- [`docs/acceptance/CW-004C-acceptance.md`](docs/acceptance/CW-004C-acceptance.md)
+- [`docs/adr/ADR-017-cw004c-assets-documents-import.md`](docs/adr/ADR-017-cw004c-assets-documents-import.md)
 
 ## Configuration and security
 

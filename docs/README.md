@@ -53,13 +53,14 @@
 - [ADR-015 CW-004A Kernel、RLS与可靠事件](adr/ADR-015-cw004a-kernel-rls-events.md)
 - [CW-004B Product Core验收](acceptance/CW-004B-acceptance.md)
 - [ADR-016 CW-004B Product Core、Party与Schema Registry](adr/ADR-016-cw004b-product-core.md)
+- [CW-004C Assets、Documents与Import验收](acceptance/CW-004C-acceptance.md)
+- [ADR-017 CW-004C Assets、Documents与Import](adr/ADR-017-cw004c-assets-documents-import.md)
 
 ## 2. 开工状态
 
-CW-001至CW-004A已完成人工验收。CW-004B的Party、Catalog和Schema Registry
-基础已实施并完成审查修复与自动验证，当前等待人工验收；不得将该状态表述为
-已接受。CW-004整体尚未完成，Product Intelligence Foundation Milestone仍必须
-在CW-004B人工验收后，按CW-004C至CW-004F顺序独立实施和验收。
+CW-001至CW-004C已完成人工验收，其中CW-004B Product Core与CW-004C
+Assets、Documents和Import Foundation均为已接受状态。CW-004D尚未开始，
+CW-004整体尚未完成；后续仍须按CW-004D至CW-004F顺序独立实施和验收。
 
 ## 3. 重要边界
 

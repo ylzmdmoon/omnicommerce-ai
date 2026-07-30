@@ -2,8 +2,19 @@
 
 ## Unreleased
 
+### Accepted
+
+- CW-004C Assets, Documents, and Import Foundation was human validated and
+  accepted on 2026-07-30; CW-004D has not started.
+
 ### Added
 
+- CW-004C private/versioned Storage Object, immutable Digital Asset and Document
+  versions, closed same-tenant Asset Subject Links, Source Anchors, and
+  synthetic XLSX Import Row/Candidate/Issue foundations.
+- Strict 14-endpoint Assets/Import API, MinIO least-privilege application
+  identity, three durable Worker handlers, ADR-017, and CW-004C automated
+  acceptance coverage.
 - CW-004B tenant-scoped Party, Facility, Brand, product identity, Trade Item,
   External Identifier, Attribute Definition, Schema Pack, Version, and
   Requirement foundations.
@@ -20,6 +31,31 @@
 
 ### Fixed
 
+- Preserve Finalize idempotency HTTP semantics: successful replays remain 202,
+  while hash, MIME, and missing-object failures replay their original stable
+  422 without MinIO access or duplicate Kernel side effects.
+- Add forward-only database DELETE guards for Storage Object, Import Batch, and
+  Import Candidate histories; audited retention cleanup remains deferred.
+- Add a durable, idempotent Import Batch PARSING v2 command before MinIO/XLSX
+  work; freeze Import Row/Issue and Candidate source payloads; complete or fail
+  parsing only from PARSING at v3.
+- Capture immutable Storage Object ETag/upload time, prohibit same-state or
+  non-sequential updates, cap replayed PUT URLs at the 15-minute session, and
+  derive upload-time Tenant ownership from the signed exact Object Key plus its
+  immutable Tenant database mapping.
+- Compare orphan versions by `objectKey + versionId` while exposing only
+  irreversible identifiers; harden every OOXML relationship, duplicate ZIP
+  names, every worksheet's column limit, and fail-closed MinIO initialization.
+- Freeze CW-004C exact Storage Object bindings and lifecycle evidence, replace
+  bucket-key reconciliation with tenant-owned exact-version checks, and protect
+  all approved polymorphic Asset Subjects from physical deletion.
+- Persist idempotent Import Batch failures for permanent and exhausted-retry
+  jobs; harden OOXML validation against ordinary ZIPs, unsafe paths, macros,
+  external links, encryption, formulas, decompression limits, and zip bombs.
+- Check Finalize idempotency before MinIO access, record every storage-state
+  Revision/Event version continuously, and make MinIO initialization repeatable.
+- Fix accepted-storage Trigger field resolution for Document Representation
+  through a forward-only CW-004C migration.
 - Freeze Attribute Requirement collections with their Schema Pack Version via
   a forward database trigger, and return stable invalid-reference or
   resource-state Problem Details without leaving kernel side effects.

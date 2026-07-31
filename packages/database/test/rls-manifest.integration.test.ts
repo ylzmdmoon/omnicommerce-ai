@@ -18,6 +18,7 @@ const prisma =
     : new PrismaClient({ datasourceUrl: ownerDatabaseUrl });
 const organizationIds: string[] = [];
 const permissionKeys: string[] = [];
+const aiModelRegistryIds: string[] = [];
 const globalSchemaIds: {
   attribute?: string;
   pack?: string;
@@ -37,6 +38,28 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  const aiOrganizations = { in: organizationIds };
+  await prisma.aIOutputCandidate.deleteMany({
+    where: { organizationId: aiOrganizations }
+  });
+  await prisma.aIUsageRecord.deleteMany({
+    where: { organizationId: aiOrganizations }
+  });
+  await prisma.aIRun.deleteMany({
+    where: { organizationId: aiOrganizations }
+  });
+  await prisma.aIPromptVersion.deleteMany({
+    where: { organizationId: aiOrganizations }
+  });
+  await prisma.aIContextSnapshot.deleteMany({
+    where: { organizationId: aiOrganizations }
+  });
+  await prisma.aITaskDefinition.deleteMany({
+    where: { organizationId: aiOrganizations }
+  });
+  await prisma.aIModelRegistry.deleteMany({
+    where: { id: { in: aiModelRegistryIds } }
+  });
   if (globalSchemaIds.requirement !== undefined) {
     await prisma.attributeRequirement.delete({
       where: { id: globalSchemaIds.requirement }
@@ -247,6 +270,237 @@ describe("CW-004A RLS manifest", () => {
         inheritsPolicyRole: true
       }
     ]);
+  });
+});
+
+describe("CW-004E-A AI Governance RLS coverage", () => {
+  const aiTenantTables = [
+    "ai_context_snapshot",
+    "ai_output_candidate",
+    "ai_prompt_version",
+    "ai_run",
+    "ai_task_definition",
+    "ai_usage_record"
+  ] as const;
+
+  it("forces RLS and binds the application policy role on all six tables", async () => {
+    const manifestTables = RLS_MANIFEST.filter(({ table }) =>
+      table.startsWith("ai_")
+    ).map(({ table }) => table);
+    expect(manifestTables.sort()).toEqual([...aiTenantTables].sort());
+
+    const states = await prisma.$queryRaw<
+      Array<{ table: string; enabled: boolean; forced: boolean }>
+    >`
+      SELECT
+        c.relname AS "table",
+        c.relrowsecurity AS "enabled",
+        c.relforcerowsecurity AS "forced"
+      FROM pg_class AS c
+      JOIN pg_namespace AS n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'public'
+        AND c.relname = ANY(${aiTenantTables})
+      ORDER BY c.relname
+    `;
+    expect(states).toHaveLength(aiTenantTables.length);
+    expect(states.every(({ enabled, forced }) => enabled && forced)).toBe(
+      true
+    );
+
+    const policies = await prisma.$queryRaw<
+      Array<{
+        table: string;
+        command: string;
+        roles: string[];
+        using: string | null;
+        check: string | null;
+      }>
+    >`
+      SELECT
+        tablename AS "table",
+        cmd AS "command",
+        roles,
+        qual AS "using",
+        with_check AS "check"
+      FROM pg_policies
+      WHERE schemaname = 'public'
+        AND tablename = ANY(${aiTenantTables})
+      ORDER BY tablename
+    `;
+    expect(policies).toHaveLength(aiTenantTables.length);
+    for (const policy of policies) {
+      expect(policy.command).toBe("ALL");
+      expect(policy.roles).toContain(RLS_POLICY_ROLE);
+      expect(policy.using).toContain("platform_current_tenant_id");
+      expect(policy.check).toContain("platform_current_tenant_id");
+    }
+  });
+
+  it("blocks cross-tenant reads, updates, and forged writes on every AI tenant table", async () => {
+    const tenantA = await createOrganization("CW-004E-A tenant A");
+    const tenantB = await createOrganization("CW-004E-A tenant B");
+    const model = await prisma.aIModelRegistry.create({
+      data: {
+        providerKey: "synthetic",
+        modelKey: `rls-${randomUUID()}`,
+        modelVersion: "v1",
+        displayName: "Synthetic RLS model",
+        capabilities: ["DATABASE_TEST"]
+      }
+    });
+    aiModelRegistryIds.push(model.id);
+    const contextB = {
+      organizationId: tenantB,
+      actorId: null,
+      correlationId: randomUUID()
+    };
+    const graph = await withTenantTransaction(
+      prisma,
+      contextB,
+      async (transaction) => {
+        const task = await transaction.aITaskDefinition.create({
+          data: {
+            organizationId: tenantB,
+            key: `synthetic.rls_${randomUUID().replaceAll("-", "")}`,
+            name: "Tenant B AI task",
+            inputSchema: { type: "object" },
+            outputSchema: { type: "object" },
+            riskLevel: "LOW",
+            allowedPurposes: ["DATABASE_TEST"]
+          }
+        });
+        const prompt = await transaction.aIPromptVersion.create({
+          data: {
+            organizationId: tenantB,
+            taskDefinitionId: task.id,
+            version: 1,
+            templateContent: "Synthetic tenant-isolation prompt.",
+            templateHash: "e".repeat(64),
+            variableSchema: { type: "object" }
+          }
+        });
+        const context = await transaction.aIContextSnapshot.create({
+          data: {
+            organizationId: tenantB,
+            sourceType: "SYNTHETIC",
+            sourceId: randomUUID(),
+            snapshotHash: "f".repeat(64)
+          }
+        });
+        const run = await transaction.aIRun.create({
+          data: {
+            organizationId: tenantB,
+            taskDefinitionId: task.id,
+            promptVersionId: prompt.id,
+            modelRegistryId: model.id,
+            contextSnapshotId: context.id,
+            correlationId: randomUUID()
+          }
+        });
+        const candidate = await transaction.aIOutputCandidate.create({
+          data: {
+            organizationId: tenantB,
+            runId: run.id,
+            candidateType: "SYNTHETIC_RESULT",
+            payload: { result: "tenant-b" },
+            payloadHash: "1".repeat(64)
+          }
+        });
+        const usage = await transaction.aIUsageRecord.create({
+          data: {
+            organizationId: tenantB,
+            runId: run.id,
+            executorType: "SYNTHETIC",
+            inputUnits: 1,
+            outputUnits: 1,
+            latencyMs: 1,
+            currency: "CNY"
+          }
+        });
+        return { task, prompt, context, run, candidate, usage };
+      }
+    );
+    const contextA = {
+      organizationId: tenantA,
+      actorId: null,
+      correlationId: randomUUID()
+    };
+
+    await withTenantTransaction(prisma, contextA, async (transaction) => {
+      await expect(
+        Promise.all([
+          transaction.aITaskDefinition.count({
+            where: { id: graph.task.id }
+          }),
+          transaction.aIPromptVersion.count({
+            where: { id: graph.prompt.id }
+          }),
+          transaction.aIContextSnapshot.count({
+            where: { id: graph.context.id }
+          }),
+          transaction.aIRun.count({ where: { id: graph.run.id } }),
+          transaction.aIOutputCandidate.count({
+            where: { id: graph.candidate.id }
+          }),
+          transaction.aIUsageRecord.count({
+            where: { id: graph.usage.id }
+          })
+        ])
+      ).resolves.toEqual([0, 0, 0, 0, 0, 0]);
+
+      const updates = await Promise.all([
+        transaction.aITaskDefinition.updateMany({
+          where: { id: graph.task.id },
+          data: { name: "Forbidden" }
+        }),
+        transaction.aIPromptVersion.updateMany({
+          where: { id: graph.prompt.id },
+          data: { status: "APPROVED" }
+        }),
+        transaction.aIContextSnapshot.updateMany({
+          where: { id: graph.context.id },
+          data: { sourceType: "FORBIDDEN" }
+        }),
+        transaction.aIRun.updateMany({
+          where: { id: graph.run.id },
+          data: { failureCode: "FORBIDDEN" }
+        }),
+        transaction.aIOutputCandidate.updateMany({
+          where: { id: graph.candidate.id },
+          data: { candidateType: "FORBIDDEN" }
+        }),
+        transaction.aIUsageRecord.updateMany({
+          where: { id: graph.usage.id },
+          data: { latencyMs: 999 }
+        })
+      ]);
+      expect(updates.map(({ count }) => count)).toEqual([0, 0, 0, 0, 0, 0]);
+
+      await expect(
+        transaction.aITaskDefinition.create({
+          data: {
+            organizationId: tenantB,
+            key: `synthetic.forged_${randomUUID().replaceAll("-", "")}`,
+            name: "Forbidden cross-tenant task",
+            inputSchema: { type: "object" },
+            outputSchema: { type: "object" },
+            riskLevel: "LOW",
+            allowedPurposes: ["DATABASE_TEST"]
+          }
+        })
+      ).rejects.toBeDefined();
+    });
+
+    await expect(
+      prisma.aITaskDefinition.findUniqueOrThrow({
+        where: { id: graph.task.id }
+      })
+    ).resolves.toMatchObject({ name: "Tenant B AI task" });
+    await expect(
+      prisma.aIUsageRecord.findUniqueOrThrow({
+        where: { id: graph.usage.id }
+      })
+    ).resolves.toMatchObject({ latencyMs: 1 });
   });
 });
 

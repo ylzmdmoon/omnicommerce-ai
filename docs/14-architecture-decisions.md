@@ -176,7 +176,7 @@ Prepare会话TTL上限。AssetSubjectLink作为合同修订第12个模型。
 
 ## ADR-018 CW-004D Facts、Evidence与Governance Foundation
 
-**状态：** Implemented — Fixes Applied, Awaiting Human Acceptance
+**状态：** Accepted — Human Validated 2026-07-31
 
 **决定：** Product Fact与Evidence采用稳定Root加不可变Revision；12种Typed
 Value使用互斥物理列、数据库Check与AttributeDefinition类型Trigger。Evidence
@@ -192,3 +192,22 @@ Stewardship排他区间和Data Quality Actor/Reason。
 **后果：** 十张Tenant表强制RLS；Verified内容与历史Link/Decision由数据库冻结；
 Evidence失效只触发重评，不改Fact值。Market Claim、Readiness、OCR、AI和平台
 能力继续延期。详见`docs/adr/ADR-018-cw004d-facts-evidence-governance.md`。
+
+## ADR-019 Market Intelligence与AI Governance边界
+
+**状态：** Locked — Documentation Phase
+
+**决定：** Market Intelligence Layer与Product Knowledge Layer分离；Fact、
+Observation和Learning使用不同语义且不能自动转换。Opportunity是可证伪商业假设，
+不是Fact或Verified Knowledge。AI输出必须经过`AIRun → AIOutputCandidate → Human
+Review → Accepted Object`，不得直接修改Fact。Commerce Adapter注册与Commerce
+Execution分离，CW-004E只定义Provider、Adapter和Channel Account边界。
+
+**理由：** 外部市场信号、实验学习和AI生成候选的可信度低于经Evidence治理的企业
+产品事实；将它们混合会破坏审计、证据、Tenant和人工批准边界。
+
+**后果：** CW-004E拆为AI Governance、Market Foundation、Opportunity、
+Experiment和Commerce Adapter Boundary五个合同。Listing、Offer、Order、
+Inventory、Pricing、Payment、Advertisement和Marketplace Execution由CW-004F
+负责；真实AI、Amazon/Ozon/Shopify API、自动发布和自动销售执行继续禁止。详见
+`docs/adr/ADR-019-market-intelligence-ai-governance.md`。

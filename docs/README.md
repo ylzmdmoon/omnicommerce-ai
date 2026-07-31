@@ -45,7 +45,12 @@
 - [CW-004B Party、Catalog 与 Schema 合同](codex/CW-004B-party-catalog-schema-task.md)
 - [CW-004C 资产、文档与导入合同](codex/CW-004C-assets-import-task.md)
 - [CW-004D Product Fact、Evidence 与治理合同](codex/CW-004D-facts-evidence-governance-task.md)
-- [CW-004E 外围领域骨架合同](codex/CW-004E-peripheral-skeletons-task.md)
+- [CW-004E Market Intelligence与AI Governance总合同](codex/CW-004E-master-implementation-boundary.md)
+- [CW-004E-A AI Governance合同](codex/CW-004E-A-ai-governance-task.md)
+- [CW-004E-B Market Foundation合同](codex/CW-004E-B-market-foundation-task.md)
+- [CW-004E-C Opportunity合同](codex/CW-004E-C-opportunity-task.md)
+- [CW-004E-D Experiment合同](codex/CW-004E-D-experiment-task.md)
+- [CW-004E-E Commerce Adapter Boundary合同](codex/CW-004E-E-commerce-boundary-task.md)
 - [CW-004F Read Model 与合成验收合同](codex/CW-004F-read-model-acceptance-task.md)
 - [PI-DOC-001 文档验收](acceptance/CW-004-documentation-acceptance.md)
 - [ADR-014 Product Intelligence Model v0.1](adr/ADR-014-product-intelligence-model-v0.1.md)
@@ -57,16 +62,20 @@
 - [ADR-017 CW-004C Assets、Documents与Import](adr/ADR-017-cw004c-assets-documents-import.md)
 - [CW-004D Facts、Evidence与Governance验收](acceptance/CW-004D-acceptance.md)
 - [ADR-018 CW-004D Facts、Evidence与Governance](adr/ADR-018-cw004d-facts-evidence-governance.md)
+- [ADR-019 Market Intelligence与AI Governance](adr/ADR-019-market-intelligence-ai-governance.md)
+- [Market Intelligence Model](product-intelligence/13-market-intelligence-model.md)
+- [AI Governance Model](product-intelligence/14-ai-governance-model.md)
+- [Commerce Adapter Boundary](product-intelligence/15-commerce-adapter-boundary.md)
 
 ## 2. 开工状态
 
 - CW-004B：`ACCEPTED`。
 - CW-004C：`ACCEPTED`。
 - CW-004D：`ACCEPTED — HUMAN VALIDATED 2026-07-31`。
-- CW-004E：未开始。
-- CW-004F：未开始。
+- CW-004E：`DOCUMENTATION PHASE`，尚未实施Schema、API或Worker。
+- CW-004F：`NOT STARTED`。
 
-CW-004整体尚未完成。
+CW-004整体尚未完成。CW-004E未来实施必须按A至E分包独立迁移和验收。
 
 ## 3. 重要边界
 

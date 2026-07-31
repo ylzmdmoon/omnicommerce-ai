@@ -237,6 +237,48 @@ enum ImportIssueSeverity {
   WARNING
 }
 
+enum AITaskStatus {
+  DRAFT
+  ACTIVE
+  SUSPENDED
+  RETIRED
+}
+
+enum AIRiskLevel {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum AIPromptStatus {
+  DRAFT
+  APPROVED
+  SUPERSEDED
+  RETIRED
+}
+
+enum AIModelStatus {
+  ACTIVE
+  RETIRED
+}
+
+enum AIRunStatus {
+  REQUESTED
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum AIOutputCandidateStatus {
+  GENERATED
+  REVIEW_REQUIRED
+  ACCEPTED
+  REJECTED
+  ARCHIVED
+}
+
 enum FactSubjectType {
   PRODUCT_FAMILY
   PRODUCT_MODEL
@@ -458,6 +500,12 @@ model Organization {
   reviewTasks             ReviewTask[]
   reviewDecisions         ReviewDecision[]
   dataQualityIssues       DataQualityIssue[]
+  aiTaskDefinitions       AITaskDefinition[]
+  aiPromptVersions        AIPromptVersion[]
+  aiRuns                  AIRun[]
+  aiContextSnapshots      AIContextSnapshot[]
+  aiOutputCandidates      AIOutputCandidate[]
+  aiUsageRecords          AIUsageRecord[]
 
   @@map("organization")
 }
@@ -1499,27 +1547,176 @@ model ReviewDecision {
 }
 
 model DataQualityIssue {
-  id             String                 @id @default(uuid()) @db.Uuid
-  organizationId String                 @map("organization_id") @db.Uuid
-  subjectType    DataQualitySubjectType @map("subject_type")
-  subjectId      String                 @map("subject_id") @db.Uuid
-  code           String
-  severity       DataQualitySeverity
-  status         DataQualityStatus      @default(OPEN)
-  details        Json?
-  rowVersion     Int                    @default(1) @map("row_version")
-  acknowledgedAt DateTime?              @map("acknowledged_at") @db.Timestamptz(6)
-  acknowledgedByMemberId String?        @map("acknowledged_by_member_id") @db.Uuid
-  resolvedAt     DateTime?              @map("resolved_at") @db.Timestamptz(6)
-  resolvedByMemberId String?            @map("resolved_by_member_id") @db.Uuid
-  resolutionReason String?               @map("resolution_reason")
-  createdAt      DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
-  organization   Organization           @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "governance_data_quality_issue_organization_id_fkey")
-  acknowledgedBy OrganizationMember?    @relation("DataQualityAcknowledgedBy", fields: [organizationId, acknowledgedByMemberId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "governance_data_quality_issue_org_ack_by_fkey")
-  resolvedBy     OrganizationMember?    @relation("DataQualityResolvedBy", fields: [organizationId, resolvedByMemberId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "governance_data_quality_issue_org_resolved_by_fkey")
+  id                     String                 @id @default(uuid()) @db.Uuid
+  organizationId         String                 @map("organization_id") @db.Uuid
+  subjectType            DataQualitySubjectType @map("subject_type")
+  subjectId              String                 @map("subject_id") @db.Uuid
+  code                   String
+  severity               DataQualitySeverity
+  status                 DataQualityStatus      @default(OPEN)
+  details                Json?
+  rowVersion             Int                    @default(1) @map("row_version")
+  acknowledgedAt         DateTime?              @map("acknowledged_at") @db.Timestamptz(6)
+  acknowledgedByMemberId String?                @map("acknowledged_by_member_id") @db.Uuid
+  resolvedAt             DateTime?              @map("resolved_at") @db.Timestamptz(6)
+  resolvedByMemberId     String?                @map("resolved_by_member_id") @db.Uuid
+  resolutionReason       String?                @map("resolution_reason")
+  createdAt              DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization           Organization           @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "governance_data_quality_issue_organization_id_fkey")
+  acknowledgedBy         OrganizationMember?    @relation("DataQualityAcknowledgedBy", fields: [organizationId, acknowledgedByMemberId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "governance_data_quality_issue_org_ack_by_fkey")
+  resolvedBy             OrganizationMember?    @relation("DataQualityResolvedBy", fields: [organizationId, resolvedByMemberId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "governance_data_quality_issue_org_resolved_by_fkey")
 
   @@unique([organizationId, id])
   @@index([organizationId, status, severity], map: "governance_data_quality_issue_org_status_severity_idx")
   @@map("governance_data_quality_issue")
+}
+
+model AITaskDefinition {
+  id              String            @id @default(uuid()) @db.Uuid
+  organizationId  String            @map("organization_id") @db.Uuid
+  key             String
+  name            String
+  inputSchema     Json              @map("input_schema")
+  outputSchema    Json              @map("output_schema")
+  riskLevel       AIRiskLevel       @map("risk_level")
+  allowedPurposes Json              @map("allowed_purposes")
+  status          AITaskStatus      @default(DRAFT)
+  rowVersion      Int               @default(1) @map("row_version")
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization    Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  promptVersions  AIPromptVersion[]
+  runs            AIRun[]
+
+  @@unique([organizationId, id], map: "ai_task_definition_org_id_key")
+  @@unique([organizationId, key], map: "ai_task_definition_org_key_key")
+  @@index([organizationId, status], map: "ai_task_definition_org_status_idx")
+  @@map("ai_task_definition")
+}
+
+model AIPromptVersion {
+  id               String           @id @default(uuid()) @db.Uuid
+  organizationId   String           @map("organization_id") @db.Uuid
+  taskDefinitionId String           @map("task_definition_id") @db.Uuid
+  version          Int
+  templateContent  String           @map("template_content")
+  templateHash     String           @map("template_hash")
+  variableSchema   Json             @map("variable_schema")
+  status           AIPromptStatus   @default(DRAFT)
+  rowVersion       Int              @default(1) @map("row_version")
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization     Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict, map: "ai_prompt_version_organization_id_fkey")
+  taskDefinition   AITaskDefinition @relation(fields: [organizationId, taskDefinitionId], references: [organizationId, id], onDelete: Restrict, map: "ai_prompt_version_org_task_fkey")
+  runs             AIRun[]
+
+  @@unique([organizationId, id], map: "ai_prompt_version_org_id_key")
+  @@unique([organizationId, taskDefinitionId, id], map: "ai_prompt_version_org_task_id_key")
+  @@unique([organizationId, taskDefinitionId, version], map: "ai_prompt_version_org_task_version_key")
+  @@index([organizationId, taskDefinitionId, status], map: "ai_prompt_version_org_task_status_idx")
+  @@map("ai_prompt_version")
+}
+
+model AIModelRegistry {
+  id           String        @id @default(uuid()) @db.Uuid
+  providerKey  String        @map("provider_key")
+  modelKey     String        @map("model_key")
+  modelVersion String        @map("model_version")
+  displayName  String        @map("display_name")
+  capabilities Json
+  status       AIModelStatus @default(ACTIVE)
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  runs         AIRun[]
+
+  @@unique([providerKey, modelKey, modelVersion], map: "ai_model_registry_provider_model_version_key")
+  @@index([status], map: "ai_model_registry_status_idx")
+  @@map("ai_model_registry")
+}
+
+model AIContextSnapshot {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  sourceType     String       @map("source_type")
+  sourceId       String       @map("source_id") @db.Uuid
+  snapshotHash   String       @map("snapshot_hash")
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, map: "ai_context_snapshot_organization_id_fkey")
+  runs           AIRun[]
+
+  @@unique([organizationId, id], map: "ai_context_snapshot_org_id_key")
+  @@unique([organizationId, sourceType, sourceId, snapshotHash], map: "ai_context_snapshot_org_source_hash_key")
+  @@map("ai_context_snapshot")
+}
+
+model AIRun {
+  id                String              @id @default(uuid()) @db.Uuid
+  organizationId    String              @map("organization_id") @db.Uuid
+  taskDefinitionId  String              @map("task_definition_id") @db.Uuid
+  promptVersionId   String              @map("prompt_version_id") @db.Uuid
+  modelRegistryId   String              @map("model_registry_id") @db.Uuid
+  contextSnapshotId String              @map("context_snapshot_id") @db.Uuid
+  correlationId     String              @map("correlation_id") @db.Uuid
+  status            AIRunStatus         @default(REQUESTED)
+  failureCode       String?             @map("failure_code")
+  rowVersion        Int                 @default(1) @map("row_version")
+  requestedAt       DateTime            @default(now()) @map("requested_at") @db.Timestamptz(6)
+  startedAt         DateTime?           @map("started_at") @db.Timestamptz(6)
+  completedAt       DateTime?           @map("completed_at") @db.Timestamptz(6)
+  createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization      Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict, map: "ai_run_organization_id_fkey")
+  taskDefinition    AITaskDefinition    @relation(fields: [organizationId, taskDefinitionId], references: [organizationId, id], onDelete: Restrict, map: "ai_run_org_task_fkey")
+  promptVersion     AIPromptVersion     @relation(fields: [organizationId, taskDefinitionId, promptVersionId], references: [organizationId, taskDefinitionId, id], onDelete: Restrict, map: "ai_run_org_task_prompt_fkey")
+  modelRegistry     AIModelRegistry     @relation(fields: [modelRegistryId], references: [id], onDelete: Restrict, map: "ai_run_model_registry_id_fkey")
+  contextSnapshot   AIContextSnapshot   @relation(fields: [organizationId, contextSnapshotId], references: [organizationId, id], onDelete: Restrict, map: "ai_run_org_context_fkey")
+  outputCandidates  AIOutputCandidate[]
+  usageRecords      AIUsageRecord[]
+
+  @@unique([organizationId, id], map: "ai_run_org_id_key")
+  @@index([organizationId, status, createdAt], map: "ai_run_org_status_created_idx")
+  @@index([modelRegistryId], map: "ai_run_model_registry_id_idx")
+  @@map("ai_run")
+}
+
+model AIOutputCandidate {
+  id             String                  @id @default(uuid()) @db.Uuid
+  organizationId String                  @map("organization_id") @db.Uuid
+  runId          String                  @map("run_id") @db.Uuid
+  candidateType  String                  @map("candidate_type")
+  payload        Json
+  payloadHash    String                  @map("payload_hash")
+  status         AIOutputCandidateStatus @default(GENERATED)
+  reviewedBy     String?                 @map("reviewed_by") @db.Uuid
+  reviewedAt     DateTime?               @map("reviewed_at") @db.Timestamptz(6)
+  archivedAt     DateTime?               @map("archived_at") @db.Timestamptz(6)
+  rowVersion     Int                     @default(1) @map("row_version")
+  createdAt      DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization   Organization            @relation(fields: [organizationId], references: [id], onDelete: Restrict, map: "ai_output_candidate_organization_id_fkey")
+  run            AIRun                   @relation(fields: [organizationId, runId], references: [organizationId, id], onDelete: Restrict, map: "ai_output_candidate_org_run_fkey")
+
+  @@unique([organizationId, id], map: "ai_output_candidate_org_id_key")
+  @@index([organizationId, runId, status], map: "ai_output_candidate_org_run_status_idx")
+  @@map("ai_output_candidate")
+}
+
+model AIUsageRecord {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  runId          String       @map("run_id") @db.Uuid
+  executorType   String       @map("executor_type")
+  inputUnits     Int          @default(0) @map("input_units")
+  outputUnits    Int          @default(0) @map("output_units")
+  latencyMs      Int          @map("latency_ms")
+  estimatedCost  Decimal      @default(0) @map("estimated_cost") @db.Decimal(20, 6)
+  currency       String       @db.Char(3)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, map: "ai_usage_record_organization_id_fkey")
+  run            AIRun        @relation(fields: [organizationId, runId], references: [organizationId, id], onDelete: Restrict, map: "ai_usage_record_org_run_fkey")
+
+  @@unique([organizationId, id], map: "ai_usage_record_org_id_key")
+  @@index([organizationId, runId, createdAt], map: "ai_usage_record_org_run_created_idx")
+  @@map("ai_usage_record")
 }

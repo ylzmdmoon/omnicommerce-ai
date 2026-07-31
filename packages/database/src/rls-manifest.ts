@@ -288,5 +288,35 @@ export const RLS_MANIFEST: readonly RlsManifestEntry[] = [
     table: "governance_data_quality_issue",
     tenantColumn: "organization_id",
     policy: "tenant_isolation_governance_data_quality_issue"
+  },
+  {
+    table: "ai_task_definition",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_ai_task_definition"
+  },
+  {
+    table: "ai_prompt_version",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_ai_prompt_version"
+  },
+  {
+    table: "ai_run",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_ai_run"
+  },
+  {
+    table: "ai_context_snapshot",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_ai_context_snapshot"
+  },
+  {
+    table: "ai_output_candidate",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_ai_output_candidate"
+  },
+  {
+    table: "ai_usage_record",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_ai_usage_record"
   }
 ];

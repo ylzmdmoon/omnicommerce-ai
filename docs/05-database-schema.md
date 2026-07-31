@@ -535,3 +535,79 @@ v3；Row和Issue禁止UPDATE/DELETE，Candidate只允许在身份/Payload/Hash�
 `ingestion_import_batch`和`ingestion_import_candidate`分别抛出稳定
 `CW004C_*_DELETE_FORBIDDEN`错误。Owner和Runtime Role均不能物理删除这些
 权威记录；归档、过期与未来审计化Retention Cleanup不能通过直接DELETE绕过。
+
+## 18. CW-004D已实施物理基线
+
+前向Migration `20260730001200_cw004d_facts_evidence_governance`新增：
+
+```text
+knowledge_fact_record
+knowledge_fact_revision
+knowledge_evidence
+knowledge_evidence_revision
+knowledge_fact_evidence_link
+knowledge_evidence_document_link
+governance_stewardship_assignment
+governance_review_task
+governance_review_decision
+governance_data_quality_issue
+```
+
+十表Tenant ID非空，全部`ENABLE/FORCE RLS`并绑定`omnicommerce_app`。
+Fact、Evidence、DocumentVersion、SourceAnchor和Member引用使用Tenant复合约束；
+多态Subject由数据库Trigger验证。Fact自然唯一为
+`organization_id + subject_type + subject_id + attribute_definition_id`；同一
+Revision只允许一个Active ReviewTask，活跃DataQualityIssue按
+Tenant、Subject和稳定Code去重。
+
+FactRevision把12种Typed Value映射为互斥物理列：一般数值、Measurement和Range
+使用`NUMERIC(24,8)`，Integer/Duration使用`BIGINT`，Date使用`DATE`，List和
+Structured JSON仅在对应类型使用`JSONB`。Check Constraint保证唯一表示、非负
+Duration、`range_min <= range_max`、单位存在和SHA-256值Hash；Trigger再核对
+AttributeDefinition类型及Enum集合。
+
+Verified Fact/Evidence内容、来源、有效期与Hash冻结；Revision、两类Link、
+ReviewDecision和DataQualityIssue禁止物理删除。前向Migration
+`20260730001300_cw004d_reference_and_history_hardening`继续增加Governance多态
+引用检查、Stewardship/ReviewTask历史删除保护，以及被Fact或Evidence引用的
+Product Family、Product Model、Product Variant、Trade Item和Facility删除保护。
+这些Trigger对Owner和Runtime Role均有效。前向Migration
+`20260730001400_cw004d_rls_policy_alignment`将十表RLS谓词统一为CW-004A接受的
+`platform_current_tenant_id()`，并继续明确绑定`omnicommerce_app`。
+
+Fact冲突不覆盖当前Verified Revision。候选进入`CONFLICTED`并创建Active Issue；
+显式解决命令在一个Tenant事务中更新Revision、Root指针、ReviewTask、Issue及
+Kernel记录。Evidence过期Job只将Evidence Revision转为`EXPIRED`，并创建或复用
+重评Issue与Task；不修改Fact值。
+
+Evidence Expiry先读取Idempotency Replay；`EXPIRED`、`SUPERSEDED`和`REJECTED`
+终态对新Key只保存无副作用结果，`DRAFT`与`PENDING_REVIEW`拒绝。Evidence Verify
+先锁定Evidence Root并重读current Revision及审核状态；同一Root并发Verify只有
+一个成功。Evidence状态传播在处理每个受影响Fact前锁定Fact Root，在锁内复用
+Active Issue/ReviewTask并生成连续Aggregate Version，避免并发唯一索引异常。
+
+第一轮审查的前向Migration
+`20260730001500_cw004d_first_review_hardening`进一步保证：
+
+- Fact/Evidence Root的current Revision必须同Tenant且归属该Root；
+- Root、Revision与治理身份冻结，Revision只允许合同状态矩阵并精确递增
+  `rowVersion`；
+- Evidence Document Link只在Evidence `DRAFT`创建，Fact Evidence Link只在Fact
+  `DRAFT`或`CANDIDATE`创建；
+- 两个Partial Unique Index分别保证每个Fact/Evidence Root最多一个
+  `VERIFIED` Revision；
+- `valueCanonical`与物理Typed Value由数据库重算比对，并以`pgcrypto`校验
+  `valueHash`；
+- REFERENCE只允许PARTY、FACILITY、BRAND、PRODUCT_FAMILY、PRODUCT_DESIGN、
+  PRODUCT_MODEL、PRODUCT_VARIANT、TRADE_ITEM、DIGITAL_ASSET和DOCUMENT，且目标
+  必须属于当前Tenant；
+- Stewardship有效区间由Exclusion Constraint并发安全地禁止重叠；
+- DataQualityIssue保存acknowledged/resolved Member与resolution reason。
+
+当前正式Migration总数为21；既有17个CW-001至CW-004C Migration以及CW-004D
+01200、01300、01400均未修改。
+
+2026-07-31长期开发库在仓库外保留custom-format备份及结构快照后，已删除并仅用
+21个正式Migration重建。重建后`JobAttemptOutcome`不存在`LEASE_EXPIRED`，
+`cw004d_reference_exists`参数与正式01500一致，01500文件/数据库Checksum匹配，
+且长期库与独立Fresh 21/21数据库均为`No difference detected.`。

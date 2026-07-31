@@ -208,7 +208,20 @@ Import状态迁移、精确行版本递增、Import Row/Issue追加只读及Cand
 身份/Payload冻结。Import解析在外部I/O前公开持久PARSING v2，并在v3完成或失败。
 最终验收前向Migration禁止物理删除StorageObject、ImportBatch和
 ImportCandidate；后续独立Retention Command负责审计化清理。
-Evidence及CW-004D以后表组仍未实施。
+
+CW-004D通过`20260730001200_cw004d_facts_evidence_governance`落地本表中的
+Knowledge与Governance十个模型。Fact Revision的12种Typed Value使用互斥物理列、
+`NUMERIC(24,8)`及确定性Hash；Fact/Evidence Revision、Link、Review Decision和
+Issue受append-only或Verified冻结Trigger保护。十表全部强制RLS。继续前向的
+`20260730001300_cw004d_reference_and_history_hardening`验证Governance多态引用，
+保护被引用Product/Facility Subject，并禁止Stewardship和ReviewTask历史删除。
+`20260730001400_cw004d_rls_policy_alignment`将十表Policy统一为
+`platform_current_tenant_id()`并保持缺失Tenant默认拒绝。
+`20260730001500_cw004d_first_review_hardening`增加Root/current归属、Root与治理
+身份冻结、严格Revision状态矩阵、Link创建状态、每Root单一Verified Partial
+Unique Index、数据库canonical Hash、REFERENCE目标校验、Stewardship有效区间
+Exclusion Constraint及Data Quality Actor/Reason。正式Migration总数为21。
+CW-004E外围骨架和CW-004F Projection仍未实施。
 
 ## 11. 相关文档链接
 

@@ -428,3 +428,25 @@ Finalize先在PostgreSQL重放幂等结果，再访问MinIO；具体
 宽限识别孤儿；不扫描或输出其他Tenant Key。Worker在外部读取/解析前独立提交
 ImportBatch PARSING v2，完成或失败提交v3。
 本阶段不增加微服务、Kafka、OCR、真实杀毒、Evidence或正式产品晋升。
+
+## 16. CW-004D Fact、Evidence与治理落位
+
+CW-004D继续使用同一NestJS API、PostgreSQL主库和Node Worker。API中的
+Knowledge模块只编排严格DTO、权限与Problem Details；全部跨表写入进入现有
+Tenant事务Kernel，使领域写、Audit、EntityRevision、Outbox和Idempotency结果
+原子提交。
+
+Fact与Evidence采用稳定Root和不可变Revision。DocumentVersion及SourceAnchor只作
+明确证据引用，二进制仍由MinIO保存；数据库事务中不访问MinIO。Evidence验证时
+按`validUntil`创建PostgreSQL权威`knowledge.evidence.expire` Job，Node Worker
+幂等地执行失效、数据质量Issue、ReviewTask和Fact重评事件。Redis不保存任何事实、
+审核或Job权威状态。
+
+十张新增Tenant表均纳入RLS Manifest并`ENABLE/FORCE RLS`。Typed Value、
+Verified冻结、append-only历史、多态引用和父Subject删除保护由SQL Check及Trigger
+纵深保证。第一轮审查进一步由前向Migration增加Root/current归属、严格Revision
+状态机、Link创建窗口、每Root单一Verified、数据库canonical Hash、REFERENCE
+目标验证与Stewardship排他区间。Verify、最终Review Decision、Conflict Resolution
+和Data Quality处理均在锁定Tenant事务中保存Actor/Reason及Kernel附属记录；
+Evidence反证、取代与过期只触发治理重评，不覆盖Fact值。当前未增加Market、
+Offer、Listing、Readiness、AI、OCR或外部平台模块。

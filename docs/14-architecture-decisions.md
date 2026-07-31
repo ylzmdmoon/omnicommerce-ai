@@ -162,7 +162,7 @@ CW-004A事务Kernel；External Identifier当前只绑定Trade Item；CW-004C至F
 
 ## ADR-017 CW-004C Assets、Documents与Import Foundation
 
-**状态：** Accepted Design — Implemented, Fixes Applied, Awaiting Human Acceptance
+**状态：** Accepted — Human Validated 2026-07-30
 
 **决定：** 使用PostgreSQL权威状态加Private/Versioned MinIO二进制，采用Opaque
 Object Key、具体versionId绑定、不可变Asset/Document版本、严格Synthetic XLSX
@@ -173,3 +173,22 @@ Prepare会话TTL上限。AssetSubjectLink作为合同修订第12个模型。
 
 **后果：** 真实杀毒、OCR、Rights、Evidence和自动产品晋升均延后。详见
 `docs/adr/ADR-017-cw004c-assets-documents-import.md`。
+
+## ADR-018 CW-004D Facts、Evidence与Governance Foundation
+
+**状态：** Implemented — Fixes Applied, Awaiting Human Acceptance
+
+**决定：** Product Fact与Evidence采用稳定Root加不可变Revision；12种Typed
+Value使用互斥物理列、数据库Check与AttributeDefinition类型Trigger。Evidence
+引用明确DocumentVersion和SourceAnchor；冲突、部分批准、显式解决、证据失效及
+DataQualityIssue使用Tenant事务Kernel、Outbox与PostgreSQL durable Job。
+第一轮审查前向加固Root/current归属、严格Revision状态矩阵、每Root单一Verified、
+最终Review Command、数据库canonical Hash、REFERENCE目标、Evidence治理传播、
+Stewardship排他区间和Data Quality Actor/Reason。
+
+**理由：** 客观事实、依据、人工判断和数据质量历史必须可验证、可追溯且不能以
+最后写入、AI输出或失效文件覆盖。
+
+**后果：** 十张Tenant表强制RLS；Verified内容与历史Link/Decision由数据库冻结；
+Evidence失效只触发重评，不改Fact值。Market Claim、Readiness、OCR、AI和平台
+能力继续延期。详见`docs/adr/ADR-018-cw004d-facts-evidence-governance.md`。

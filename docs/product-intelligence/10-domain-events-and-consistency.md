@@ -92,6 +92,10 @@ DEAD_LETTER / CANCELLED`。Lease到期允许重领；Job Attempt append-only。
 ## 6. 与其他模块的依赖关系
 
 - API执行短事务与Command；Worker处理Job并复用相同领域规则。
+- CW-004D Evidence Expiry先读取持久化Idempotency结果；已`EXPIRED`、已
+  `SUPERSEDED`或已`REJECTED`的旧Job无副作用完成。Evidence Verify锁定Evidence
+  Root，Evidence传播锁定受影响Fact Root，使审核、Active治理记录和Aggregate
+  Version在并发下保持一致。
 - MinIO Prepare/Upload发生在数据库事务外，Finalize通过Command确认。
 - AI与平台调用只能由Job驱动，结果通过新Command写回。
 - Projection消费Integration Event，并通过Checkpoint/InBox去重。
@@ -104,6 +108,15 @@ DEAD_LETTER / CANCELLED`。Lease到期允许重领；Job Attempt append-only。
 CW-004A实现Aggregate Version、Entity Revision、Idempotency、Outbox、Inbox、
 Background Job、Job Attempt、事务Tenant Context和Worker Lease基础。CW-004F实现
 Readiness Projection、Checkpoint和重建验收。
+
+CW-004D复用该Kernel发布`knowledge.fact.*`、`knowledge.evidence.*`、
+`governance.review.*`和`governance.data_quality.*`事件。Fact与Evidence事件只含
+对象ID、Revision ID、Aggregate Version、状态和影响域。Evidence失效同一Tenant
+事务写失效事件、唯一Active Issue、ReviewTask及Fact重评事件。第一轮审查将
+同一原子治理边界扩展到迟到`CONTRADICTS` Evidence与Evidence Revision取代：
+新建Issue/Task时同时写Audit、EntityRevision和Outbox，复用Active记录时不重复
+附属记录；受影响Fact的Aggregate Version递增。完整Fact值、Document/Anchor内容
+和Reviewer Reason均不进入Outbox。
 
 ## 8. 明确延后范围
 

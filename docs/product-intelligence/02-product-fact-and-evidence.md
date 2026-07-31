@@ -148,10 +148,24 @@ Document来源。CW-004F把Verified Facts和Evidence投影到Product Intelligenc
 - 并发审核只有一个成功，其余返回`409 CONCURRENCY_CONFLICT`；
 - AI Output Candidate不能绕过Review写入Fact。
 
-### OPEN IMPLEMENTATION DETAIL
+### CW-004D IMPLEMENTATION
 
-Typed Value的物理列组合、Evidence到期扫描频率、冲突展示排序和事实继承策略的参数
-由CW-004D固定；不得采用最后写入覆盖、原地修改Verified Revision或自动晋升。
+CW-004D已将12种Typed Value固定为互斥物理列及数据库Check，使用
+`NUMERIC(24,8)`数值精度；数据库从物理值重建canonical表示并以`pgcrypto`
+校验SHA-256 `valueHash`。Root/current Revision同Tenant同Root归属、严格状态矩阵、
+Root与Revision身份冻结、Link创建窗口和每Root单一Verified均由数据库保护。
+Evidence按`validUntil`建立PostgreSQL durable Job；失效、迟到反证和Evidence
+取代会创建或复用Issue与ReviewTask并发布Fact重评事件，但不修改Fact值。
+Expiry对`EXPIRED`、`SUPERSEDED`和`REJECTED`终态执行幂等无副作用成功；只有
+`VERIFIED`可进入`EXPIRED`。Evidence Verify先锁定Evidence Root，同一Root的
+不同Revision并发Verify只有一个成功。传播到Fact时先锁定Fact Root，再复用
+Active Issue/ReviewTask并以连续Aggregate Version发布重评事件。
+REFERENCE v0.1只允许当前已实现的十类Tenant目标。冲突使用`CONFLICTED`候选、
+稳定Active Issue和显式解决Command，不采用最后写入覆盖。当前实现状态为
+`ACCEPTED — HUMAN VALIDATED 2026-07-31`。
+
+事实继承策略、冲突展示排序、Market Claim影响和Readiness投影仍为后续工作包；
+不得原地修改Verified Revision或自动晋升。
 
 ## 11. 相关文档链接
 

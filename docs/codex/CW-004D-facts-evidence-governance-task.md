@@ -1,6 +1,6 @@
 # CW-004D Product Fact、Evidence 与治理任务合同
 
-Status: LOCKED
+Status: ACCEPTED — HUMAN VALIDATED 2026-07-31
 Version: Product Intelligence Model v0.1
 Decision Date: 2026-07-24
 Implementation Milestone: CW-004D
@@ -95,6 +95,29 @@ Implementation Milestone: CW-004D
 - [CW-004 总实施边界](../product-intelligence/12-cw-004-master-implementation-boundary.md)
 - [CW-004C 合同](CW-004C-assets-import-task.md)
 
-### OPEN IMPLEMENTATION DETAIL
+## 11. 实施落印
 
-Typed Value 的物理列组合、Evidence 过期调度频率、审核抢占策略和重评估优先级在实施前固定。
+- Typed Value使用12组互斥物理列，数值为`NUMERIC(24,8)`，并保存确定性
+  SHA-256 `valueHash`。
+- Evidence验证时按`validUntil`写入PostgreSQL权威
+  `knowledge.evidence.expire` Job；Worker幂等地产生失效和Fact重评事件。
+- Review使用Active Task部分唯一约束、append-only Decision及强`If-Match`；
+  `PARTIAL_APPROVE`不验证Revision，最终批准只允许专用Verify Command。
+- 四条独立前向Migration建立10表、RLS、Check、Trigger、多态引用、删除保护，
+  并将Tenant Policy统一到CW-004A的`platform_current_tenant_id()`。
+- 第一轮审查前向Migration绑定Root与其current Revision，冻结Root、Revision与
+  治理身份，执行严格状态矩阵、Link创建窗口和每Root单一Verified约束。
+- Verify要求ACTIVE Tenant Actor及带版本的Active ReviewTask，在同一事务追加
+  `APPROVE` Decision；Verify、Reject与Request Changes并发仅一个成功。
+- 数据库从物理Typed Value重建canonical表示并校验SHA-256，实施REFERENCE v0.1
+  目标白名单、Stewardship排他有效期，以及Evidence反证、取代和过期的治理传播。
+- Evidence Expiry先执行Kernel Replay校验；`EXPIRED`、`SUPERSEDED`和`REJECTED`
+  对新Job安全无副作用成功，`DRAFT`与`PENDING_REVIEW`稳定返回状态冲突，同Key
+  不同Payload继续返回`IDEMPOTENCY_KEY_REUSED`。
+- Evidence Verify以Root `FOR UPDATE`锁串行化同一Root的不同Revision；Fact重评
+  以Fact Root锁串行化Issue、ReviewTask、Aggregate Version、EntityRevision和
+  Outbox，关闭并发唯一约束窗口。
+- 长期开发库在仓库外保留custom-format备份后，仅通过21个正式Migration重建；
+  01500文件与数据库Checksum一致，`LEASE_EXPIRED`残留已消失，长期库与Fresh
+  21/21结构无差异。
+- CW-004D已于2026-07-31完成人工验收；CW-004E与CW-004F仍明确排除且尚未开始。

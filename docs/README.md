@@ -55,12 +55,18 @@
 - [ADR-016 CW-004B Product Core、Party与Schema Registry](adr/ADR-016-cw004b-product-core.md)
 - [CW-004C Assets、Documents与Import验收](acceptance/CW-004C-acceptance.md)
 - [ADR-017 CW-004C Assets、Documents与Import](adr/ADR-017-cw004c-assets-documents-import.md)
+- [CW-004D Facts、Evidence与Governance验收](acceptance/CW-004D-acceptance.md)
+- [ADR-018 CW-004D Facts、Evidence与Governance](adr/ADR-018-cw004d-facts-evidence-governance.md)
 
 ## 2. 开工状态
 
-CW-001至CW-004C已完成人工验收，其中CW-004B Product Core与CW-004C
-Assets、Documents和Import Foundation均为已接受状态。CW-004D尚未开始，
-CW-004整体尚未完成；后续仍须按CW-004D至CW-004F顺序独立实施和验收。
+- CW-004B：`ACCEPTED`。
+- CW-004C：`ACCEPTED`。
+- CW-004D：`ACCEPTED — HUMAN VALIDATED 2026-07-31`。
+- CW-004E：未开始。
+- CW-004F：未开始。
+
+CW-004整体尚未完成。
 
 ## 3. 重要边界
 

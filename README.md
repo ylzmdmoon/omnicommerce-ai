@@ -1,12 +1,13 @@
 # OmniCommerce AI
 
-CW-001 through CW-004C establish the accepted reproducible engineering,
+CW-001 through CW-004D establish the accepted reproducible engineering,
 multi-tenant database, authentication, transaction kernel, RLS, reliable event,
 durable job, Party, product identity, Schema Registry, private versioned
-asset/document, and synthetic import-candidate foundations. CW-004B and
-CW-004C are human-accepted; CW-004D has not started. The repository still intentionally
-contains no Product Fact governance, market workflows, food-compliance
-decisions, AI content generation, or real platform integration.
+asset/document, synthetic import-candidate, Fact, Evidence, Review, and Data
+Quality foundations. CW-004B, CW-004C, and CW-004D are human-accepted;
+CW-004E and CW-004F have not started. The repository still intentionally contains no Market Claim,
+market workflows, food-compliance decisions, AI content generation, Readiness
+projection, or real platform integration.
 
 CW-004C was human validated on 2026-07-30: exact
 object-version bindings are immutable, reconciliation is tenant-owned and
@@ -14,6 +15,12 @@ version-specific, upload URLs cannot outlive the immutable prepare session,
 PARSING is durably observable before external work, import results are
 append-only, permanent failures are durable, and OOXML validation uses fixed
 archive safety limits.
+
+CW-004D was human validated on 2026-07-31: ten tenant-scoped Fact, Evidence,
+Review, Stewardship, and Data Quality models are accepted with idempotent
+Evidence expiry, serialized Evidence verification, deduplicated concurrent Fact
+reevaluation, and a verified 21-migration database baseline. CW-004E has not
+started.
 
 ## Prerequisites
 
@@ -65,6 +72,8 @@ Endpoints:
 - Operation status: `GET http://localhost:3001/api/v1/operations/{operationId}`
 - Product Core API: tenant-authenticated `/api/v1/parties`,
   `/api/v1/product-*`, `/api/v1/trade-items`, and `/api/v1/schema-*`
+- Knowledge API: tenant-authenticated `/api/v1/facts`, `/api/v1/evidence`,
+  `/api/v1/review-tasks`, and `/api/v1/data-quality-issues`
 - Node worker readiness: <http://localhost:3002/health/ready>
 - AI worker readiness: <http://localhost:8000/health/ready>
 - MinIO console: <http://localhost:9001>
@@ -132,6 +141,8 @@ Recorded evidence:
 - [`docs/acceptance/CW-004B-acceptance.md`](docs/acceptance/CW-004B-acceptance.md)
 - [`docs/acceptance/CW-004C-acceptance.md`](docs/acceptance/CW-004C-acceptance.md)
 - [`docs/adr/ADR-017-cw004c-assets-documents-import.md`](docs/adr/ADR-017-cw004c-assets-documents-import.md)
+- [`docs/acceptance/CW-004D-acceptance.md`](docs/acceptance/CW-004D-acceptance.md)
+- [`docs/adr/ADR-018-cw004d-facts-evidence-governance.md`](docs/adr/ADR-018-cw004d-facts-evidence-governance.md)
 
 ## Configuration and security
 

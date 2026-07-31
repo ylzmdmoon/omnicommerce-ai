@@ -5,10 +5,22 @@
 ### Accepted
 
 - CW-004C Assets, Documents, and Import Foundation was human validated and
-  accepted on 2026-07-30; CW-004D has not started.
+  accepted on 2026-07-30. CW-004D Facts, Evidence, and Governance Foundation
+  was human validated and accepted on 2026-07-31; CW-004E has not started.
 
 ### Added
 
+- CW-004D Fact Record/Revision, Evidence/Revision, exact Evidence links,
+  Stewardship, Review, and Data Quality foundations with 12 database-enforced
+  typed values and strict tenant-scoped APIs.
+- Idempotent Fact conflict resolution, partial-review history, Evidence expiry
+  durable Worker handling, reevaluation events, ADR-018, and CW-004D automated
+  acceptance coverage.
+- CW-004D first-review hardening for Root/current ownership, strict immutable
+  Revision state machines, final Review commands, canonical database hashes,
+  REFERENCE targets, Evidence propagation, governance atomicity, Stewardship
+  overlap and Data Quality actors/reasons. CW-004D is human-accepted;
+  CW-004E/F are excluded and have not started.
 - CW-004C private/versioned Storage Object, immutable Digital Asset and Document
   versions, closed same-tenant Asset Subject Links, Source Anchors, and
   synthetic XLSX Import Row/Candidate/Issue foundations.
@@ -31,6 +43,19 @@
 
 ### Fixed
 
+- Close CW-004D Evidence expiry replay and terminal-state gaps, serialize
+  competing Evidence verification at the Root, and serialize Fact
+  reevaluation governance records with continuous aggregate versions.
+- Rebuild the synthetic long-term development database from the 21 formal
+  migrations after an external custom-format backup; remove the stale
+  `LEASE_EXPIRED` enum value and confirm the formal 01500 checksum and
+  Fresh/long-term schema equivalence.
+- Protect verified knowledge and append-only governance history at the database
+  layer; validate polymorphic subjects and block deletion of referenced
+  Product/Facility subjects for Owner and Runtime roles.
+- Preserve the current verified Fact during value conflicts, return replayable
+  `409 FACT_CONFLICT`, and require an explicit atomic resolution instead of
+  last-write-wins replacement.
 - Preserve Finalize idempotency HTTP semantics: successful replays remain 202,
   while hash, MIME, and missing-object failures replay their original stable
   422 without MinIO access or duplicate Kernel side effects.

@@ -1,12 +1,13 @@
 # OmniCommerce AI
 
-CW-001 through CW-004C establish the accepted reproducible engineering,
+CW-001 through CW-004D establish the accepted reproducible engineering,
 multi-tenant database, authentication, transaction kernel, RLS, reliable event,
 durable job, Party, product identity, Schema Registry, private versioned
-asset/document, and synthetic import-candidate foundations. CW-004B and
-CW-004C are human-accepted; CW-004D has not started. The repository still intentionally
-contains no Product Fact governance, market workflows, food-compliance
-decisions, AI content generation, or real platform integration.
+asset/document, synthetic import-candidate, Product Fact, Evidence and governance
+foundations. CW-004B, CW-004C and CW-004D are human-accepted. CW-004E is in a
+documentation-only phase; CW-004F has not started. The repository still
+intentionally contains no Market Intelligence implementation, AI execution,
+Commerce execution, food-compliance decisions or real platform integration.
 
 CW-004C was human validated on 2026-07-30: exact
 object-version bindings are immutable, reconciliation is tenant-owned and
@@ -14,6 +15,16 @@ version-specific, upload URLs cannot outlive the immutable prepare session,
 PARSING is durably observable before external work, import results are
 append-only, permanent failures are durable, and OOXML validation uses fixed
 archive safety limits.
+
+CW-004E documentation foundation locks Market Intelligence, Opportunity,
+Experiment, AI Governance and Commerce Adapter boundaries. It creates no
+Schema, Migration, API, Worker or business logic:
+
+- [`ADR-019`](docs/adr/ADR-019-market-intelligence-ai-governance.md)
+- [`CW-004E Master Contract`](docs/codex/CW-004E-master-implementation-boundary.md)
+- [`Market Intelligence Model`](docs/product-intelligence/13-market-intelligence-model.md)
+- [`AI Governance Model`](docs/product-intelligence/14-ai-governance-model.md)
+- [`Commerce Adapter Boundary`](docs/product-intelligence/15-commerce-adapter-boundary.md)
 
 ## Prerequisites
 

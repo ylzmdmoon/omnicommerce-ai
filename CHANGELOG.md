@@ -5,7 +5,19 @@
 ### Accepted
 
 - CW-004C Assets, Documents, and Import Foundation was human validated and
-  accepted on 2026-07-30; CW-004D has not started.
+  accepted on 2026-07-30. CW-004D Facts, Evidence, and Governance Foundation is
+  accepted; CW-004E is in its documentation phase and CW-004F has not started.
+
+### Documentation
+
+- Add ADR-019 and the CW-004E Master implementation boundary, splitting Market
+  Intelligence and AI Governance into five independently implementable
+  contracts without creating implementation code.
+- Add Market Intelligence, AI Governance, and Commerce Adapter domain models;
+  lock `Fact != Observation != Learning`, human-reviewed AI Candidates, and the
+  separation of Commerce Adapter registration from CW-004F execution.
+- Assign Listing, Offer, Order, Inventory, Pricing, Payment, Advertisement and
+  Marketplace execution to CW-004F; real AI and platform APIs remain prohibited.
 
 ### Added
 

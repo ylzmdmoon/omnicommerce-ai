@@ -584,6 +584,300 @@ paths:
         '200': {$ref: '#/components/responses/AssetCommandChanged'}
         '409': {$ref: '#/components/responses/ConcurrencyConflict'}
         '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/facts:
+    post:
+      operationId: createFact
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateFactRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/KnowledgeCommandCreated'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/facts/{id}:
+    get:
+      operationId: getFact
+      parameters: [{$ref: '#/components/parameters/ResourceId'}]
+      responses:
+        '200':
+          description: Tenant-scoped Fact with immutable revision metadata.
+          content:
+            application/json:
+              schema: {type: object}
+        '404': {$ref: '#/components/responses/ResourceNotFound'}
+  /api/v1/facts/{id}/revisions:
+    post:
+      operationId: appendFactRevision
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateFactRevisionRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/KnowledgeCommandCreated'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/fact-revisions/{id}/submit:
+    post:
+      operationId: submitFactRevision
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}
+      responses:
+        '200': {$ref: '#/components/responses/KnowledgeCommandOk'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/facts/{id}/verify:
+    post:
+      operationId: verifyFact
+      description: Dedicated state command; PATCH cannot set VERIFIED.
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/VerifyRevisionRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/KnowledgeCommandOk'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/facts/{id}/resolve-conflict:
+    post:
+      operationId: resolveFactConflict
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ResolveFactConflictRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/KnowledgeCommandOk'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/evidence:
+    post:
+      operationId: createEvidence
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateEvidenceRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/KnowledgeCommandCreated'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/evidence/{id}:
+    get:
+      operationId: getEvidence
+      parameters: [{$ref: '#/components/parameters/ResourceId'}]
+      responses:
+        '200':
+          description: Tenant-scoped Evidence and immutable revisions.
+          content:
+            application/json:
+              schema: {type: object}
+        '404': {$ref: '#/components/responses/ResourceNotFound'}
+  /api/v1/evidence/{id}/revisions:
+    post:
+      operationId: appendEvidenceRevision
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateEvidenceRevisionRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/KnowledgeCommandCreated'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/evidence-revisions/{id}/document-links:
+    post:
+      operationId: addEvidenceDocumentLink
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateEvidenceDocumentLinkRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/KnowledgeCommandCreated'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/evidence-revisions/{id}/submit:
+    post:
+      operationId: submitEvidenceRevision
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}
+      responses:
+        '200': {$ref: '#/components/responses/KnowledgeCommandOk'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/evidence-revisions/{id}/verify:
+    post:
+      operationId: verifyEvidenceRevision
+      description: Requires an exact DocumentVersion and matching SourceAnchor.
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/VerifyRevisionRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/KnowledgeCommandOk'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/evidence-revisions/{id}/expire:
+    post:
+      operationId: expireEvidenceRevision
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}
+      responses:
+        '200': {$ref: '#/components/responses/KnowledgeCommandOk'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/fact-revisions/{id}/evidence-links:
+    post:
+      operationId: addFactEvidenceLink
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateFactEvidenceLinkRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/KnowledgeCommandCreated'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/stewardship-assignments:
+    post:
+      operationId: createStewardshipAssignment
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateStewardshipAssignmentRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/KnowledgeCommandCreated'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/stewardship-assignments/{id}/revoke:
+    post:
+      operationId: revokeStewardshipAssignment
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}
+      responses:
+        '200': {$ref: '#/components/responses/KnowledgeCommandOk'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/review-tasks:
+    get:
+      operationId: listReviewTasks
+      responses:
+        '200':
+          description: Tenant-scoped review tasks.
+          content:
+            application/json:
+              schema: {type: object}
+  /api/v1/review-tasks/{id}:
+    get:
+      operationId: getReviewTask
+      parameters: [{$ref: '#/components/parameters/ResourceId'}]
+      responses:
+        '200':
+          description: Review task and append-only decisions.
+          content:
+            application/json:
+              schema: {type: object}
+        '404': {$ref: '#/components/responses/ResourceNotFound'}
+  /api/v1/review-tasks/{id}/decisions:
+    post:
+      operationId: recordReviewDecision
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateReviewDecisionRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/KnowledgeCommandOk'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/data-quality-issues:
+    get:
+      operationId: listDataQualityIssues
+      responses:
+        '200':
+          description: Tenant-scoped data quality issues.
+          content:
+            application/json:
+              schema: {type: object}
+  /api/v1/data-quality-issues/{id}/acknowledge:
+    post:
+      operationId: acknowledgeDataQualityIssue
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}
+      responses:
+        '200': {$ref: '#/components/responses/KnowledgeCommandOk'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/data-quality-issues/{id}/resolve:
+    post:
+      operationId: resolveDataQualityIssue
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ResolveDataQualityIssueRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/KnowledgeCommandOk'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
 components:
   parameters:
     ResourceId:
@@ -609,7 +903,40 @@ components:
       schema:
         type: string
         pattern: '^"v[1-9][0-9]*"$'
+  requestBodies:
+    EmptyCommand:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
   responses:
+    KnowledgeCommandCreated:
+      description: Knowledge or governance resource created in the tenant transaction.
+      headers:
+        ETag:
+          schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}
+        Cache-Control:
+          schema: {type: string, const: no-store}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/KnowledgeCommandResponse'}
+    KnowledgeCommandOk:
+      description: Versioned knowledge or governance command completed.
+      headers:
+        ETag:
+          schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}
+        Cache-Control:
+          schema: {type: string, const: no-store}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/KnowledgeCommandResponse'}
+    Conflict:
+      description: Resource state, optimistic concurrency, or idempotency conflict.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
     StorageObjectPrepared:
       description: Immutable upload session and exact-key presigned PUT URL
       headers:
@@ -763,6 +1090,236 @@ components:
       in: cookie
       name: omnicommerce_refresh
   schemas:
+    FactTypedValue:
+      description: Exactly one of the twelve locked typed-value representations.
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [valueType, textValue]
+          properties:
+            valueType: {type: string, const: TEXT}
+            textValue: {type: string, minLength: 1, maxLength: 10000}
+        - type: object
+          additionalProperties: false
+          required: [valueType, integerValue]
+          properties:
+            valueType: {type: string, const: INTEGER}
+            integerValue: {type: string, pattern: '^-?[0-9]+$'}
+        - type: object
+          additionalProperties: false
+          required: [valueType, decimalValue]
+          properties:
+            valueType: {type: string, const: DECIMAL}
+            decimalValue: {type: string, pattern: '^-?[0-9]{1,16}(\.[0-9]{1,8})?$'}
+        - type: object
+          additionalProperties: false
+          required: [valueType, booleanValue]
+          properties:
+            valueType: {type: string, const: BOOLEAN}
+            booleanValue: {type: boolean}
+        - type: object
+          additionalProperties: false
+          required: [valueType, dateValue]
+          properties:
+            valueType: {type: string, const: DATE}
+            dateValue: {type: string, format: date}
+        - type: object
+          additionalProperties: false
+          required: [valueType, durationSeconds]
+          properties:
+            valueType: {type: string, const: DURATION}
+            durationSeconds: {type: string, pattern: '^[0-9]+$'}
+        - type: object
+          additionalProperties: false
+          required: [valueType, enumValue]
+          properties:
+            valueType: {type: string, const: ENUM}
+            enumValue: {type: string, minLength: 1, maxLength: 200}
+        - type: object
+          additionalProperties: false
+          required: [valueType, measurementValue, unitCode]
+          properties:
+            valueType: {type: string, const: MEASUREMENT}
+            measurementValue: {type: string, pattern: '^-?[0-9]{1,16}(\.[0-9]{1,8})?$'}
+            unitCode: {type: string, minLength: 1, maxLength: 32}
+        - type: object
+          additionalProperties: false
+          required: [valueType, rangeMin, rangeMax, unitCode]
+          properties:
+            valueType: {type: string, const: RANGE}
+            rangeMin: {type: string, pattern: '^-?[0-9]{1,16}(\.[0-9]{1,8})?$'}
+            rangeMax: {type: string, pattern: '^-?[0-9]{1,16}(\.[0-9]{1,8})?$'}
+            unitCode: {type: string, minLength: 1, maxLength: 32}
+        - type: object
+          additionalProperties: false
+          required: [valueType, jsonValue]
+          properties:
+            valueType: {type: string, const: LIST}
+            jsonValue: {type: array, maxItems: 1000, items: {}}
+        - type: object
+          additionalProperties: false
+          required: [valueType, jsonValue]
+          properties:
+            valueType: {type: string, const: STRUCTURED_JSON}
+            jsonValue: {type: object}
+        - type: object
+          additionalProperties: false
+          required: [valueType, referenceType, referenceId]
+          properties:
+            valueType: {type: string, const: REFERENCE}
+            referenceType: {type: string, minLength: 1, maxLength: 64}
+            referenceId: {type: string, format: uuid}
+      discriminator:
+        propertyName: valueType
+    FactRevisionFields:
+      type: object
+      additionalProperties: false
+      required: [value, sourceType]
+      properties:
+        value: {$ref: '#/components/schemas/FactTypedValue'}
+        sourceType: {type: string, enum: [MANUAL, IMPORT_CANDIDATE]}
+        sourceReference: {type: string, minLength: 1, maxLength: 200}
+        validFrom: {type: string, format: date-time}
+        validUntil: {type: string, format: date-time}
+    CreateFactRequest:
+      type: object
+      additionalProperties: false
+      required:
+        [subjectType, subjectId, attributeDefinitionId, attributeScope, value, sourceType]
+      properties:
+        subjectType:
+          type: string
+          enum: [PRODUCT_FAMILY, PRODUCT_MODEL, PRODUCT_VARIANT, TRADE_ITEM, FACILITY]
+        subjectId: {type: string, format: uuid}
+        attributeDefinitionId: {type: string, format: uuid}
+        attributeScope: {type: string, enum: [GLOBAL, TENANT]}
+        value: {$ref: '#/components/schemas/FactTypedValue'}
+        sourceType: {type: string, enum: [MANUAL, IMPORT_CANDIDATE]}
+        sourceReference: {type: string, minLength: 1, maxLength: 200}
+        validFrom: {type: string, format: date-time}
+        validUntil: {type: string, format: date-time}
+    CreateFactRevisionRequest:
+      $ref: '#/components/schemas/FactRevisionFields'
+    CreateEvidenceRequest:
+      type: object
+      additionalProperties: false
+      required: [code, evidenceType, scope]
+      properties:
+        code: {type: string, minLength: 1, maxLength: 64}
+        evidenceType:
+          type: string
+          enum: [DOCUMENT, CERTIFICATE, LAB_REPORT, TEST_REPORT, REGISTRATION, DECLARATION, OTHER]
+        scope:
+          type: string
+          enum: [GENERAL, FACILITY, PRODUCT_FAMILY, PRODUCT_MODEL, PRODUCT_VARIANT, TRADE_ITEM]
+        scopeSubjectId: {type: string, format: uuid}
+        summary: {type: string, minLength: 1, maxLength: 2000}
+        validFrom: {type: string, format: date-time}
+        validUntil: {type: string, format: date-time}
+    CreateEvidenceRevisionRequest:
+      type: object
+      additionalProperties: false
+      required: [scope]
+      properties:
+        scope:
+          type: string
+          enum: [GENERAL, FACILITY, PRODUCT_FAMILY, PRODUCT_MODEL, PRODUCT_VARIANT, TRADE_ITEM]
+        scopeSubjectId: {type: string, format: uuid}
+        summary: {type: string, minLength: 1, maxLength: 2000}
+        validFrom: {type: string, format: date-time}
+        validUntil: {type: string, format: date-time}
+    CreateEvidenceDocumentLinkRequest:
+      type: object
+      additionalProperties: false
+      required: [documentVersionId, sourceAnchorId]
+      properties:
+        documentVersionId: {type: string, format: uuid}
+        sourceAnchorId: {type: string, format: uuid}
+    CreateFactEvidenceLinkRequest:
+      type: object
+      additionalProperties: false
+      required: [evidenceRevisionId, relation]
+      properties:
+        evidenceRevisionId: {type: string, format: uuid}
+        relation:
+          type: string
+          enum: [SUPPORTS, PARTIALLY_SUPPORTS, CONTRADICTS, SUPERSEDES, CONTEXT_ONLY]
+    CreateStewardshipAssignmentRequest:
+      type: object
+      additionalProperties: false
+      required: [subjectType, subjectId, memberId, role, validFrom]
+      properties:
+        subjectType: {type: string, enum: [FACT_RECORD, EVIDENCE]}
+        subjectId: {type: string, format: uuid}
+        memberId: {type: string, format: uuid}
+        role: {type: string, enum: [OWNER, STEWARD, REVIEWER]}
+        validFrom: {type: string, format: date-time}
+        validUntil: {type: string, format: date-time}
+    CreateReviewDecisionRequest:
+      type: object
+      additionalProperties: false
+      required: [decision, reason]
+      properties:
+        decision:
+          type: string
+          enum: [PARTIAL_APPROVE, APPROVE, REJECT, REQUEST_CHANGES]
+        reason: {type: string, minLength: 1, maxLength: 2000}
+        fieldPaths:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items: {type: string, minLength: 1, maxLength: 500, pattern: '^/'}
+    ResolveFactConflictRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - candidateRevisionId
+        - resolution
+        - reviewTaskId
+        - reviewTaskVersion
+        - issueId
+        - issueVersion
+        - reason
+      properties:
+        candidateRevisionId: {type: string, format: uuid}
+        resolution:
+          type: string
+          enum: [KEEP_CURRENT, SUPERSEDE_WITH_CANDIDATE, REJECT_CANDIDATE]
+        reviewTaskId: {type: string, format: uuid}
+        reviewTaskVersion: {type: integer, minimum: 1}
+        issueId: {type: string, format: uuid}
+        issueVersion: {type: integer, minimum: 1}
+        reason: {type: string, minLength: 1, maxLength: 2000}
+    VerifyRevisionRequest:
+      type: object
+      additionalProperties: false
+      required: [reviewTaskId, reviewTaskVersion, reason]
+      properties:
+        reviewTaskId: {type: string, format: uuid}
+        reviewTaskVersion: {type: integer, minimum: 1}
+        reason: {type: string, minLength: 1, maxLength: 2000}
+    ResolveDataQualityIssueRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: {type: string, minLength: 1, maxLength: 2000}
+    KnowledgeCommandResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [id, resourceType, version, status]
+          properties:
+            id: {type: string, format: uuid}
+            resourceType: {type: string}
+            version: {type: integer, minimum: 1}
+            status: {type: string}
+            revisionId: {type: string, format: uuid}
+        meta: {$ref: '#/components/schemas/ResponseMeta'}
     PrepareStorageObjectRequest:
       type: object
       additionalProperties: false

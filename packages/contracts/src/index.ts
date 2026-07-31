@@ -392,6 +392,163 @@ export interface ImportCandidatePromotionResponse {
   meta: ResponseMeta;
 }
 
+export type FactSubjectType =
+  | "PRODUCT_FAMILY"
+  | "PRODUCT_MODEL"
+  | "PRODUCT_VARIANT"
+  | "TRADE_ITEM"
+  | "FACILITY";
+export type FactRevisionStatus =
+  | "DRAFT"
+  | "CANDIDATE"
+  | "PENDING_REVIEW"
+  | "VERIFIED"
+  | "REJECTED"
+  | "CONFLICTED"
+  | "EXPIRED"
+  | "SUPERSEDED";
+export type EvidenceType =
+  | "DOCUMENT"
+  | "CERTIFICATE"
+  | "LAB_REPORT"
+  | "TEST_REPORT"
+  | "REGISTRATION"
+  | "DECLARATION"
+  | "OTHER";
+export type EvidenceScope =
+  | "GENERAL"
+  | FactSubjectType;
+export type EvidenceRelation =
+  | "SUPPORTS"
+  | "PARTIALLY_SUPPORTS"
+  | "CONTRADICTS"
+  | "SUPERSEDES"
+  | "CONTEXT_ONLY";
+
+export type FactTypedValue =
+  | { valueType: "TEXT"; textValue: string }
+  | { valueType: "INTEGER"; integerValue: string }
+  | { valueType: "DECIMAL"; decimalValue: string }
+  | { valueType: "BOOLEAN"; booleanValue: boolean }
+  | { valueType: "DATE"; dateValue: string }
+  | { valueType: "DURATION"; durationSeconds: string }
+  | { valueType: "ENUM"; enumValue: string }
+  | {
+      valueType: "MEASUREMENT";
+      measurementValue: string;
+      unitCode: string;
+    }
+  | {
+      valueType: "RANGE";
+      rangeMin: string;
+      rangeMax: string;
+      unitCode: string;
+    }
+  | { valueType: "LIST"; jsonValue: unknown[] }
+  | { valueType: "STRUCTURED_JSON"; jsonValue: Record<string, unknown> }
+  | {
+      valueType: "REFERENCE";
+      referenceType: string;
+      referenceId: string;
+    };
+
+export interface CreateFactInput {
+  subjectType: FactSubjectType;
+  subjectId: string;
+  attributeDefinitionId: string;
+  attributeScope: AttributeScope;
+  value: FactTypedValue;
+  sourceType: "MANUAL" | "IMPORT_CANDIDATE";
+  sourceReference?: string;
+  validFrom?: string;
+  validUntil?: string;
+}
+
+export interface CreateFactRevisionInput {
+  value: FactTypedValue;
+  sourceType: "MANUAL" | "IMPORT_CANDIDATE";
+  sourceReference?: string;
+  validFrom?: string;
+  validUntil?: string;
+}
+
+export interface CreateEvidenceInput {
+  code: string;
+  evidenceType: EvidenceType;
+  scope: EvidenceScope;
+  scopeSubjectId?: string;
+  summary?: string;
+  validFrom?: string;
+  validUntil?: string;
+}
+
+export interface CreateEvidenceRevisionInput {
+  scope: EvidenceScope;
+  scopeSubjectId?: string;
+  summary?: string;
+  validFrom?: string;
+  validUntil?: string;
+}
+
+export interface CreateEvidenceDocumentLinkInput {
+  documentVersionId: string;
+  sourceAnchorId: string;
+}
+
+export interface CreateFactEvidenceLinkInput {
+  evidenceRevisionId: string;
+  relation: EvidenceRelation;
+}
+
+export interface CreateStewardshipAssignmentInput {
+  subjectType: "FACT_RECORD" | "EVIDENCE";
+  subjectId: string;
+  memberId: string;
+  role: "OWNER" | "STEWARD" | "REVIEWER";
+  validFrom: string;
+  validUntil?: string;
+}
+
+export interface CreateReviewDecisionInput {
+  decision: "PARTIAL_APPROVE" | "APPROVE" | "REJECT" | "REQUEST_CHANGES";
+  reason: string;
+  fieldPaths?: string[];
+}
+
+export interface ResolveFactConflictInput {
+  candidateRevisionId: string;
+  resolution:
+    | "KEEP_CURRENT"
+    | "SUPERSEDE_WITH_CANDIDATE"
+    | "REJECT_CANDIDATE";
+  reviewTaskId: string;
+  reviewTaskVersion: number;
+  issueId: string;
+  issueVersion: number;
+  reason: string;
+}
+
+export interface VerifyRevisionInput {
+  reviewTaskId: string;
+  reviewTaskVersion: number;
+  reason: string;
+}
+
+export interface ResolveDataQualityIssueInput {
+  reason: string;
+}
+
+export interface KnowledgeCommandResponse {
+  data: {
+    id: string;
+    resourceType: string;
+    version: number;
+    status: string;
+    revisionId?: string;
+  };
+  meta: ResponseMeta;
+}
+
 export interface SystemInfoResponse {
   data: {
     version: string;

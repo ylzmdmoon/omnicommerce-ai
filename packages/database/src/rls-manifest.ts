@@ -238,5 +238,55 @@ export const RLS_MANIFEST: readonly RlsManifestEntry[] = [
     table: "ingestion_import_issue",
     tenantColumn: "organization_id",
     policy: "tenant_isolation_ingestion_import_issue"
+  },
+  {
+    table: "knowledge_fact_record",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_knowledge_fact_record"
+  },
+  {
+    table: "knowledge_fact_revision",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_knowledge_fact_revision"
+  },
+  {
+    table: "knowledge_evidence",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_knowledge_evidence"
+  },
+  {
+    table: "knowledge_evidence_revision",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_knowledge_evidence_revision"
+  },
+  {
+    table: "knowledge_fact_evidence_link",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_knowledge_fact_evidence_link"
+  },
+  {
+    table: "knowledge_evidence_document_link",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_knowledge_evidence_document_link"
+  },
+  {
+    table: "governance_stewardship_assignment",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_governance_stewardship_assignment"
+  },
+  {
+    table: "governance_review_task",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_governance_review_task"
+  },
+  {
+    table: "governance_review_decision",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_governance_review_decision"
+  },
+  {
+    table: "governance_data_quality_issue",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_governance_data_quality_issue"
   }
 ];

@@ -109,3 +109,32 @@ export {
   type ObservedStorageObject,
   type ParsedImportRow
 } from "./assets-import.js";
+export {
+  addEvidenceDocumentLink,
+  addFactEvidenceLink,
+  appendEvidenceRevision,
+  appendFactRevision,
+  changeDataQualityIssueStatus,
+  createEvidence,
+  createFact,
+  createStewardshipAssignment,
+  expireEvidenceRevision,
+  factValueData,
+  FactConflictError,
+  getEvidence,
+  getFact,
+  getReviewTask,
+  KnowledgeInvalidReferenceError,
+  KnowledgeNotFoundError,
+  KnowledgeStateConflictError,
+  KnowledgeValidationError,
+  listDataQualityIssues,
+  listReviewTasks,
+  recordReviewDecision,
+  resolveFactConflict,
+  revokeStewardshipAssignment,
+  submitEvidenceRevision,
+  submitFactRevision,
+  verifyEvidenceRevision,
+  verifyFact
+} from "./knowledge-governance.js";

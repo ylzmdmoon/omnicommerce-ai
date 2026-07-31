@@ -31,6 +31,7 @@ import {
   failImportBatchAfterDeadLetter,
   PermanentAssetJobError,
 } from "./asset-job-handlers.js";
+import { KnowledgeJobHandlers } from "./knowledge-job-handlers.js";
 
 export interface WorkerChecks extends Record<string, string> {
   process: string;
@@ -45,6 +46,7 @@ export class WorkerService implements OnModuleInit, OnModuleDestroy {
   private readonly redis: Redis;
   private readonly prisma: PrismaClient;
   private readonly assetJobs: AssetJobHandlers;
+  private readonly knowledgeJobs: KnowledgeJobHandlers;
   private readonly workerId = `${hostname()}:${process.pid}:${randomUUID()}`;
   private pollTimer: NodeJS.Timeout | undefined;
   private pollPromise: Promise<void> | undefined;
@@ -67,6 +69,7 @@ export class WorkerService implements OnModuleInit, OnModuleDestroy {
         secretKey: config.MINIO_APP_SECRET_KEY
       })
     );
+    this.knowledgeJobs = new KnowledgeJobHandlers(this.prisma);
   }
 
   async onModuleInit(): Promise<void> {
@@ -175,7 +178,10 @@ export class WorkerService implements OnModuleInit, OnModuleDestroy {
         }, this.config.PLATFORM_JOB_HEARTBEAT_SECONDS * 1000);
         heartbeat.unref();
 
-        const reconciliation = await this.assetJobs.execute(job, tenant);
+        const reconciliation =
+          job.jobType === "knowledge.evidence.expire"
+            ? await this.knowledgeJobs.execute(job, tenant).then(() => undefined)
+            : await this.assetJobs.execute(job, tenant);
         if (reconciliation !== undefined) {
           this.logger.info(
             {

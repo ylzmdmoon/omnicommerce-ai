@@ -103,6 +103,25 @@ export function resourceStateConflict(detail: string): ConflictException {
   );
 }
 
+export function codedConflict(
+  code: string,
+  title: string,
+  detail: string
+): ConflictException {
+  return new ConflictException(problem(409, code, title, detail));
+}
+
+export function codedUnprocessable(
+  code: string,
+  title: string,
+  detail: string
+): HttpException {
+  return new HttpException(
+    problem(422, code, title, detail),
+    HttpStatus.UNPROCESSABLE_ENTITY
+  );
+}
+
 export function invalidReference(detail: string): HttpException {
   return new HttpException(
     problem(

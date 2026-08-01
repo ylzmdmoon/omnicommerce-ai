@@ -1,6 +1,6 @@
 # CW-004E-A AI Governance 实施合同
 
-Status: LOCKED — DOCUMENTATION PHASE  
+Status: ACCEPTED
 Parent: [CW-004E Master](CW-004E-master-implementation-boundary.md)  
 Decision Date: 2026-07-31
 
@@ -77,3 +77,25 @@ Evaluation、自动Candidate晋升和Prompt内容管理界面均不在本包。
 - [AI Governance Model](../product-intelligence/14-ai-governance-model.md)
 - [ADR-019](../adr/ADR-019-market-intelligence-ai-governance.md)
 - [CW-004D Facts与Evidence合同](CW-004D-facts-evidence-governance-task.md)
+
+## Acceptance
+
+- Status: ACCEPTED
+- Accepted date: 2026-08-01
+- Accepted baseline implementation commit: `ddda892064709d92d52553ef712a4c00d3d43cd1`
+- A.1 Database Foundation: ACCEPTED
+- A.2 Kernel Integration: ACCEPTED
+- A.3 Command API Surface: ACCEPTED
+- A.4 Synthetic Execution Boundary: ACCEPTED
+- AI Governance models: 7
+- Prisma migrations: 25
+- Full unit tests: 115/115
+- Full integration tests: 195/195
+- RLS checks: 8/8
+- `pnpm ci:check`: exit code 0
+- Fresh database migration replay: 25/25
+- Prisma drift: No difference detected
+- Prisma Schema unchanged
+- Synthetic execution is deterministic, local, zero-cost and network-disabled
+- AI Output Candidate remains separate from Fact, Evidence, Opportunity, Learning and Commerce objects
+- Real model Providers, SDKs, RAG, Agents, Tools and autonomous promotion remain deferred

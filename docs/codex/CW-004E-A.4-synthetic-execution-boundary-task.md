@@ -1,6 +1,6 @@
 # CW-004E-A.4 Synthetic Execution Boundary
 
-Status: IMPLEMENTATION CONTRACT
+Status: ACCEPTED
 Base: CW-004E-A.3 ACCEPTED (`f667b536fa369ab1d43c88465f3b74a42cede29d`)
 Implementation Milestone: CW-004E-A.4
 Decision Date: 2026-08-01
@@ -278,3 +278,23 @@ A.4最初只授权一个数据Migration。由于Synthetic Seed Migration已应�
 CW-004A的Default Privileges仍属于平台级后续硬化事项。未来新增Global或只读表时必须
 单独审查运行角色权限；是否调整全局Default Privileges应通过独立平台安全任务完成，
 不得在A.4内扩大修改范围。
+
+## Acceptance
+
+- Status: ACCEPTED
+- Accepted date: 2026-08-01
+- Accepted implementation commit: `ddda892064709d92d52553ef712a4c00d3d43cd1`
+- Synthetic focused unit tests: 12/12
+- Synthetic database focused tests: 33/33
+- Synthetic API and OpenAPI focused tests: 25/25
+- Full unit tests: 115/115
+- Full integration tests: 195/195
+- RLS checks: 8/8
+- `pnpm ci:check`: exit code 0
+- Prisma migrations: 25
+- Fresh database migration replay: 25/25
+- Prisma drift: No difference detected
+- Prisma Schema unchanged
+- `omnicommerce_app` has read-only access to `ai_model_registry`
+- The second A.4 security Migration was retrospectively approved during human acceptance
+- No real AI Provider, SDK, network, RAG, Agent, Tool or Worker execution was introduced

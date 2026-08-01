@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: OmniCommerce AI Internal API
-  version: 0.5.0
+  version: 0.6.0
   description: Contract baseline for the modular monolith. Business endpoints are expanded sprint by sprint.
 servers:
   - url: /
@@ -878,6 +878,101 @@ paths:
         '200': {$ref: '#/components/responses/KnowledgeCommandOk'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/ai/task-definitions:
+    post:
+      operationId: createAITaskDefinition
+      description: Creates a governed tenant AI Task Definition without executing a model.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateAITaskDefinitionRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/AICommandCreated'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/ai/task-definitions/{id}/prompt-versions:
+    post:
+      operationId: createAIPromptVersion
+      description: Creates the next immutable Prompt Version for a tenant Task Definition.
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateAIPromptVersionRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/AICommandCreated'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/ai/output-candidates/{id}/submit:
+    post:
+      operationId: submitAIOutputCandidate
+      description: Dedicated GENERATED to REVIEW_REQUIRED command; no Candidate content is returned.
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}
+      responses:
+        '200': {$ref: '#/components/responses/AICommandOk'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/ai/output-candidates/{id}/accept:
+    post:
+      operationId: acceptAIOutputCandidate
+      description: Dedicated human-review acceptance command; does not create an accepted business object.
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}
+      responses:
+        '200': {$ref: '#/components/responses/AICommandOk'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/ai/output-candidates/{id}/reject:
+    post:
+      operationId: rejectAIOutputCandidate
+      description: Dedicated human-review rejection command.
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}
+      responses:
+        '200': {$ref: '#/components/responses/AICommandOk'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/ai/output-candidates/{id}/archive:
+    post:
+      operationId: archiveAIOutputCandidate
+      description: Dedicated ACCEPTED to ARCHIVED command using the accepted A.2 actor rules.
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}
+      responses:
+        '200': {$ref: '#/components/responses/AICommandOk'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
 components:
   parameters:
     ResourceId:
@@ -912,6 +1007,26 @@ components:
             type: object
             additionalProperties: false
   responses:
+    AICommandCreated:
+      description: AI Governance resource created atomically by an accepted A.2 Kernel Command.
+      headers:
+        ETag:
+          schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}
+        Cache-Control:
+          schema: {type: string, const: no-store}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/AICommandResponse'}
+    AICommandOk:
+      description: Versioned AI Output Candidate state command completed atomically.
+      headers:
+        ETag:
+          schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}
+        Cache-Control:
+          schema: {type: string, const: no-store}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/AIOutputCandidateCommandResponse'}
     KnowledgeCommandCreated:
       description: Knowledge or governance resource created in the tenant transaction.
       headers:
@@ -1090,6 +1205,91 @@ components:
       in: cookie
       name: omnicommerce_refresh
   schemas:
+    CreateAITaskDefinitionRequest:
+      type: object
+      additionalProperties: false
+      required: [key, name, inputSchema, outputSchema, riskLevel, allowedPurposes]
+      properties:
+        key:
+          type: string
+          minLength: 2
+          maxLength: 64
+          pattern: '^[a-z][a-z0-9._-]{1,63}$'
+          description: NFKC-normalized, trimmed and lowercased stable machine identifier.
+        name: {type: string, minLength: 1, maxLength: 200}
+        inputSchema:
+          type: object
+          additionalProperties: true
+        outputSchema:
+          type: object
+          additionalProperties: true
+        riskLevel: {type: string, enum: [LOW, MEDIUM, HIGH, CRITICAL]}
+        allowedPurposes:
+          type: array
+          minItems: 1
+          maxItems: 100
+          uniqueItems: true
+          items: {type: string, minLength: 1, maxLength: 100}
+    CreateAIPromptVersionRequest:
+      type: object
+      additionalProperties: false
+      required: [templateContent, variableSchema]
+      properties:
+        templateContent:
+          type: string
+          minLength: 1
+          maxLength: 100000
+          writeOnly: true
+        variableSchema:
+          type: object
+          additionalProperties: true
+          writeOnly: true
+    AICommandResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          oneOf:
+            - type: object
+              additionalProperties: false
+              required: [id, resourceType, key, version, status]
+              properties:
+                id: {type: string, format: uuid}
+                resourceType: {type: string, const: AI_TASK_DEFINITION}
+                key: {type: string}
+                version: {type: integer, minimum: 1}
+                status: {type: string, const: DRAFT}
+            - type: object
+              additionalProperties: false
+              required: [id, resourceType, taskDefinitionId, version, status]
+              properties:
+                id: {type: string, format: uuid}
+                resourceType: {type: string, const: AI_PROMPT_VERSION}
+                taskDefinitionId: {type: string, format: uuid}
+                version: {type: integer, minimum: 1}
+                status: {type: string, const: DRAFT}
+        meta: {$ref: '#/components/schemas/ResponseMeta'}
+    AIOutputCandidateCommandResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [id, resourceType, previousStatus, status, version]
+          properties:
+            id: {type: string, format: uuid}
+            resourceType: {type: string, const: AI_OUTPUT_CANDIDATE}
+            previousStatus:
+              type: string
+              enum: [GENERATED, REVIEW_REQUIRED, ACCEPTED]
+            status:
+              type: string
+              enum: [REVIEW_REQUIRED, ACCEPTED, REJECTED, ARCHIVED]
+            version: {type: integer, minimum: 2}
+        meta: {$ref: '#/components/schemas/ResponseMeta'}
     FactTypedValue:
       description: Exactly one of the twelve locked typed-value representations.
       oneOf:

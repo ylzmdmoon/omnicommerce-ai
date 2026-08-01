@@ -57,6 +57,17 @@ export function idempotencyConflict(): ConflictException {
   );
 }
 
+export function idempotencyInProgress(): ConflictException {
+  return new ConflictException(
+    problem(
+      409,
+      "IDEMPOTENCY_IN_PROGRESS",
+      "Idempotent command is still processing",
+      "The idempotent command has not completed yet."
+    )
+  );
+}
+
 export function operationNotFound(): HttpException {
   return new HttpException(
     problem(

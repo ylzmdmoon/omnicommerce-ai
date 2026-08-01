@@ -549,6 +549,59 @@ export interface KnowledgeCommandResponse {
   meta: ResponseMeta;
 }
 
+export type AIRiskLevel = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+
+export interface CreateAITaskDefinitionRequest {
+  key: string;
+  name: string;
+  inputSchema: Record<string, unknown>;
+  outputSchema: Record<string, unknown>;
+  riskLevel: AIRiskLevel;
+  allowedPurposes: string[];
+}
+
+export interface CreateAIPromptVersionRequest {
+  templateContent: string;
+  variableSchema: Record<string, unknown>;
+}
+
+export type AICommandResponse = {
+  data:
+    | {
+        id: string;
+        resourceType: "AI_TASK_DEFINITION";
+        key: string;
+        version: number;
+        status: "DRAFT";
+      }
+    | {
+        id: string;
+        resourceType: "AI_PROMPT_VERSION";
+        taskDefinitionId: string;
+        version: number;
+        status: "DRAFT";
+      };
+  meta: ResponseMeta;
+};
+
+export interface AIOutputCandidateCommandResponse {
+  data: {
+    id: string;
+    resourceType: "AI_OUTPUT_CANDIDATE";
+    previousStatus:
+      | "GENERATED"
+      | "REVIEW_REQUIRED"
+      | "ACCEPTED";
+    status:
+      | "REVIEW_REQUIRED"
+      | "ACCEPTED"
+      | "REJECTED"
+      | "ARCHIVED";
+    version: number;
+  };
+  meta: ResponseMeta;
+}
+
 export interface SystemInfoResponse {
   data: {
     version: string;

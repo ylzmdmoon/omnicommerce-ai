@@ -2,6 +2,7 @@ import { MiddlewareConsumer, Module, type NestModule } from "@nestjs/common";
 import { APP_FILTER } from "@nestjs/core";
 
 import { AuthModule } from "./auth/auth.module.js";
+import { AIGovernanceModule } from "./ai-governance/ai-governance.module.js";
 import { AssetsModule } from "./assets/assets.module.js";
 import { apiConfigFactory, API_CONFIG } from "./config.js";
 import { CorrelationMiddleware } from "./correlation.middleware.js";
@@ -17,6 +18,7 @@ import { SystemController } from "./system.controller.js";
 @Module({
   imports: [
     AuthModule,
+    AIGovernanceModule,
     PlatformModule,
     ProductCoreModule,
     AssetsModule,

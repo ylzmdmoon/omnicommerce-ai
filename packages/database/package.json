@@ -11,7 +11,7 @@
     "lint": "eslint src test --max-warnings=0",
     "typecheck": "tsc --noEmit",
     "test": "vitest run src",
-    "test:integration": "vitest run test/database.integration.test.ts test/platform-kernel.integration.test.ts test/product-core.integration.test.ts test/assets-import.integration.test.ts test/knowledge-governance.integration.test.ts test/ai-governance-commands.integration.test.ts",
+    "test:integration": "vitest run test/database.integration.test.ts test/platform-kernel.integration.test.ts test/product-core.integration.test.ts test/assets-import.integration.test.ts test/knowledge-governance.integration.test.ts test/ai-governance-commands.integration.test.ts test/ai-governance-permissions.integration.test.ts",
     "rls:check": "vitest run test/rls-manifest.integration.test.ts",
     "build": "tsc -p tsconfig.build.json",
     "db:generate": "prisma generate --schema ../../prisma/schema.prisma",

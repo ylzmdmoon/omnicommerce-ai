@@ -1,6 +1,6 @@
 # CW-004E-A.3 AI Governance Command API Surface
 
-Status: IMPLEMENTATION CONTRACT
+Status: ACCEPTED
 Base: CW-004E-A.2 ACCEPTED (`f5aaeb148a7f32265297e290eccf0c0d9ecf1bf2`)
 Implementation Milestone: CW-004E-A.3
 Decision Date: 2026-08-01
@@ -143,3 +143,24 @@ Push、创建PR或Tag。
 - [AI Governance Model](../product-intelligence/14-ai-governance-model.md)
 - [ADR-019](../adr/ADR-019-market-intelligence-ai-governance.md)
 - [OpenAPI v1](../specs/openapi-v1.yaml)
+
+## Acceptance
+
+- Status: ACCEPTED
+- Accepted date: 2026-08-01
+- Accepted implementation commit: `7472220acf5cc6e87f0e4af61f8cd9c9f9b29b25`
+- Dedicated permissions:
+  - `ai-governance:manage`
+  - `ai-governance:review`
+- AI HTTP integration tests: 12/12
+- AI OpenAPI contract tests: 4/4
+- Permission Migration tests: 2/2
+- Full unit tests: 100/100
+- Full integration tests: 162/162
+- RLS checks: 8/8
+- `pnpm ci:check`: exit code 0
+- Prisma migrations: 23
+- Fresh database migration replay: 23/23
+- Prisma drift: No difference detected
+- Prisma Schema unchanged
+- No real AI Provider, SDK, Worker or external-network execution was added

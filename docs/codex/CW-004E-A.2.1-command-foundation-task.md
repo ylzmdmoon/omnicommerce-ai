@@ -1,6 +1,6 @@
 # CW-004E-A.2.1 AI Governance Command Foundation
 
-Status: IMPLEMENTATION CONTRACT
+Status: ACCEPTED
 Base: CW-004E-A.1 Database Foundation
 Parent: [CW-004E-A.2 Kernel Integration](CW-004E-A.2-kernel-integration-task.md)
 Implementation Milestone: CW-004E-A.2.1
@@ -323,3 +323,17 @@ A.2.1只建立Command Foundation。以下能力尚未开始：
 - [CW-004A Kernel合同](CW-004A-kernel-events-task.md)
 - [AI Governance Model](../product-intelligence/14-ai-governance-model.md)
 - [Domain Events and Consistency](../product-intelligence/10-domain-events-and-consistency.md)
+
+## Acceptance
+
+- Status: ACCEPTED
+- Accepted date: 2026-08-01
+- Accepted implementation commit: `bcc5ad38fd6c9d19572e970d5499a3579c9559cb`
+- AI Command unit tests: 6/6
+- AI Command database integration tests: 20/20
+- Database integration tests: 75/75
+- Full unit tests: 96/96
+- Full integration tests: 144/144
+- RLS checks: 8/8
+- `pnpm ci:check`: exit code 0
+- Prisma migrations: 22, database schema up to date

@@ -1,6 +1,6 @@
 # CW-004E-A.2 AI Governance Kernel Integration
 
-Status: IMPLEMENTATION CONTRACT
+Status: ACCEPTED
 Base: CW-004E-A.1 Database Foundation
 Implementation Milestone: CW-004E-A.2
 
@@ -272,3 +272,14 @@ Migration, configuration or any CW-004E-B through CW-004F domain.
 - [CW-004A Kernel contract](CW-004A-kernel-events-task.md)
 - [AI Governance model](../product-intelligence/14-ai-governance-model.md)
 - [Domain events and consistency](../product-intelligence/10-domain-events-and-consistency.md)
+
+## Acceptance
+
+- Status: ACCEPTED
+- Accepted date: 2026-08-01
+- Accepted implementation commit: `bcc5ad38fd6c9d19572e970d5499a3579c9559cb`
+- Command, Audit, EntityRevision, Outbox and Idempotency integration completed atomically.
+- A.2.2 Audit and Revision requirements were completed inside A.2.1.
+- A.2.3 Outbox requirements were completed inside A.2.1.
+- A.2.4 integration-test requirements were completed inside A.2.1.
+- No additional A.2 implementation subphase is required.

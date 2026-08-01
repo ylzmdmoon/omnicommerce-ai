@@ -11,8 +11,12 @@ import {
 import type {
   AICommandResponse,
   AIOutputCandidateCommandResponse,
+  ActivateAITaskDefinitionResponse,
+  ApproveAIPromptVersionResponse,
   CreateAIPromptVersionRequest,
-  CreateAITaskDefinitionRequest
+  CreateAITaskDefinitionRequest,
+  ExecuteSyntheticAIRunRequest,
+  ExecuteSyntheticAIRunResponse
 } from "@omnicommerce/contracts";
 import { formatAggregateEtag } from "@omnicommerce/database";
 import type { Response } from "express";
@@ -31,7 +35,8 @@ import { validationFailed } from "../platform/platform.problem.js";
 import {
   createAIPromptVersionSchema,
   createAITaskDefinitionSchema,
-  emptyAICommandSchema
+  emptyAICommandSchema,
+  executeSyntheticAIRunSchema
 } from "./ai-governance.schemas.js";
 import { AIGovernanceService } from "./ai-governance.service.js";
 
@@ -64,6 +69,11 @@ function versioned<T extends AICommandResponse | AIOutputCandidateCommandRespons
   response.setHeader("ETag", formatAggregateEtag(value.data.version));
   response.setHeader("Cache-Control", "no-store");
   return value;
+}
+
+function setVersionHeaders(response: Response, version: number): void {
+  response.setHeader("ETag", formatAggregateEtag(version));
+  response.setHeader("Cache-Control", "no-store");
 }
 
 @Controller("api/v1/ai")
@@ -114,6 +124,72 @@ export class AIGovernanceController {
         parse(createAIPromptVersionSchema, body) as CreateAIPromptVersionRequest
       )
     );
+  }
+
+  @Post("task-definitions/:id/activate")
+  @HttpCode(200)
+  @RequirePermissions("ai-governance:manage")
+  async activateTaskDefinition(
+    @Param("id") id: string,
+    @Body() body: unknown,
+    @Headers("idempotency-key") key: string | undefined,
+    @Headers("if-match") ifMatch: string | undefined,
+    @CurrentAuthentication() authentication: AuthenticationContext,
+    @Res({ passthrough: true }) response: Response
+  ): Promise<ActivateAITaskDefinitionResponse> {
+    parse(emptyAICommandSchema, body);
+    const result = await this.aiGovernance.activateTaskDefinition(
+      authentication.tenant,
+      requireIdempotencyKey(key),
+      requireUuid(id),
+      requireExpectedVersion(ifMatch)
+    );
+    setVersionHeaders(response, result.data.version);
+    return result;
+  }
+
+  @Post("task-definitions/:taskId/prompt-versions/:promptId/approve")
+  @HttpCode(200)
+  @RequirePermissions("ai-governance:manage")
+  async approvePromptVersion(
+    @Param("taskId") taskId: string,
+    @Param("promptId") promptId: string,
+    @Body() body: unknown,
+    @Headers("idempotency-key") key: string | undefined,
+    @Headers("if-match") ifMatch: string | undefined,
+    @CurrentAuthentication() authentication: AuthenticationContext,
+    @Res({ passthrough: true }) response: Response
+  ): Promise<ApproveAIPromptVersionResponse> {
+    parse(emptyAICommandSchema, body);
+    const result = await this.aiGovernance.approvePromptVersion(
+      authentication.tenant,
+      requireIdempotencyKey(key),
+      requireUuid(taskId),
+      requireUuid(promptId),
+      requireExpectedVersion(ifMatch)
+    );
+    setVersionHeaders(response, result.data.version);
+    return result;
+  }
+
+  @Post("task-definitions/:id/synthetic-runs")
+  @HttpCode(201)
+  @RequirePermissions("ai-governance:execute")
+  async executeSyntheticRun(
+    @Param("id") id: string,
+    @Body() body: unknown,
+    @Headers("idempotency-key") key: string | undefined,
+    @CurrentAuthentication() authentication: AuthenticationContext,
+    @Res({ passthrough: true }) response: Response
+  ): Promise<ExecuteSyntheticAIRunResponse> {
+    const result = await this.aiGovernance.executeSyntheticRun(
+      authentication.tenant,
+      requireIdempotencyKey(key),
+      requireUuid(id),
+      parse(executeSyntheticAIRunSchema, body) as ExecuteSyntheticAIRunRequest
+    );
+    setVersionHeaders(response, result.data.runVersion);
+    return result;
   }
 
   @Post("output-candidates/:id/submit")

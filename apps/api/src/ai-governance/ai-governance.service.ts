@@ -2,14 +2,21 @@ import { Inject, Injectable } from "@nestjs/common";
 import type {
   AICommandResponse,
   AIOutputCandidateCommandResponse,
+  ActivateAITaskDefinitionResponse,
+  ApproveAIPromptVersionResponse,
   CreateAIPromptVersionRequest,
   CreateAITaskDefinitionRequest,
+  ExecuteSyntheticAIRunRequest,
+  ExecuteSyntheticAIRunResponse,
   TenantContext
 } from "@omnicommerce/contracts";
 import {
+  activateAITaskDefinition,
+  AIGovernanceExecutionError,
   AIGovernanceInvalidReferenceError,
   AIGovernanceValidationError,
   AITaskDefinitionKeyConflictError,
+  approveAIPromptVersion,
   createAIPromptVersion,
   createAITaskDefinition,
   type CreateAIPromptVersionInput,
@@ -17,6 +24,7 @@ import {
   IdempotencyConflictError,
   IdempotencyInProgressError,
   OptimisticConcurrencyError,
+  executeSyntheticAITask,
   transitionAIOutputCandidate,
   type TransitionAIOutputCandidateStatus
 } from "@omnicommerce/database";
@@ -24,6 +32,7 @@ import {
 import { AuthPrismaService } from "../auth/auth-prisma.service.js";
 import {
   codedConflict,
+  codedUnprocessable,
   concurrencyConflict,
   idempotencyConflict,
   idempotencyInProgress,
@@ -119,6 +128,82 @@ export class AIGovernanceService {
     };
   }
 
+  async activateTaskDefinition(
+    tenant: TenantContext,
+    idempotencyKey: string,
+    taskDefinitionId: string,
+    expectedVersion: number
+  ): Promise<ActivateAITaskDefinitionResponse> {
+    const result = await this.run(() =>
+      activateAITaskDefinition(this.prisma, tenant, idempotencyKey, {
+        taskDefinitionId,
+        expectedVersion
+      })
+    );
+    return {
+      data: {
+        id: result.id,
+        resourceType: "AI_TASK_DEFINITION",
+        previousStatus: result.previousStatus,
+        status: result.status,
+        version: result.aggregateVersion
+      },
+      meta: { correlationId: result.correlationId }
+    };
+  }
+
+  async approvePromptVersion(
+    tenant: TenantContext,
+    idempotencyKey: string,
+    taskDefinitionId: string,
+    promptVersionId: string,
+    expectedVersion: number
+  ): Promise<ApproveAIPromptVersionResponse> {
+    const result = await this.run(() =>
+      approveAIPromptVersion(this.prisma, tenant, idempotencyKey, {
+        taskDefinitionId,
+        promptVersionId,
+        expectedVersion
+      })
+    );
+    return {
+      data: {
+        id: result.id,
+        taskDefinitionId: result.taskDefinitionId,
+        resourceType: "AI_PROMPT_VERSION",
+        previousStatus: result.previousStatus,
+        status: result.status,
+        version: result.aggregateVersion
+      },
+      meta: { correlationId: result.correlationId }
+    };
+  }
+
+  async executeSyntheticRun(
+    tenant: TenantContext,
+    idempotencyKey: string,
+    taskDefinitionId: string,
+    input: ExecuteSyntheticAIRunRequest
+  ): Promise<ExecuteSyntheticAIRunResponse> {
+    const result = await this.run(() =>
+      executeSyntheticAITask(this.prisma, tenant, idempotencyKey, {
+        taskDefinitionId,
+        ...input
+      })
+    );
+    return {
+      data: {
+        runId: result.runId,
+        runStatus: result.runStatus,
+        runVersion: result.runVersion,
+        contextSnapshotId: result.contextSnapshotId,
+        candidate: result.candidate,
+        usage: result.usage
+      },
+      meta: { correlationId: result.correlationId }
+    };
+  }
+
   private async run<T>(operation: () => Promise<T>): Promise<T> {
     try {
       return await operation();
@@ -128,6 +213,20 @@ export class AIGovernanceService {
       }
       if (error instanceof AIGovernanceInvalidReferenceError) {
         throw invalidReference(error.message);
+      }
+      if (error instanceof AIGovernanceExecutionError) {
+        if (
+          error.code === "AI_TASK_NOT_ACTIVE" ||
+          error.code === "AI_PROMPT_NOT_APPROVED" ||
+          error.code === "AI_MODEL_NOT_ACTIVE"
+        ) {
+          throw codedConflict(error.code, "AI execution state conflict", error.message);
+        }
+        throw codedUnprocessable(
+          error.code,
+          "AI synthetic execution rejected",
+          error.message
+        );
       }
       if (error instanceof AITaskDefinitionKeyConflictError) {
         throw codedConflict(

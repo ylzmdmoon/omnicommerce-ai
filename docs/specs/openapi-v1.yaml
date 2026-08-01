@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: OmniCommerce AI Internal API
-  version: 0.6.0
+  version: 0.7.0
   description: Contract baseline for the modular monolith. Business endpoints are expanded sprint by sprint.
 servers:
   - url: /
@@ -913,6 +913,61 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/ai/task-definitions/{id}/activate:
+    post:
+      operationId: activateAITaskDefinition
+      description: Activates one DRAFT tenant AI Task Definition without executing a model.
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}
+      responses:
+        '200': {$ref: '#/components/responses/AIStateCommandOk'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/ai/task-definitions/{taskId}/prompt-versions/{promptId}/approve:
+    post:
+      operationId: approveAIPromptVersion
+      description: Approves a DRAFT immutable Prompt Version without changing its content.
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - name: promptId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}
+      responses:
+        '200': {$ref: '#/components/responses/AIStateCommandOk'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/ai/task-definitions/{id}/synthetic-runs:
+    post:
+      operationId: executeSyntheticAIRun
+      description: Executes the fixed deterministic in-process Synthetic Stub without network access.
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExecuteSyntheticAIRunRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/AISyntheticRunCreated'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
   /api/v1/ai/output-candidates/{id}/submit:
     post:
       operationId: submitAIOutputCandidate
@@ -1027,6 +1082,29 @@ components:
       content:
         application/json:
           schema: {$ref: '#/components/schemas/AIOutputCandidateCommandResponse'}
+    AIStateCommandOk:
+      description: Versioned AI Task or Prompt state command completed atomically.
+      headers:
+        ETag:
+          schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}
+        Cache-Control:
+          schema: {type: string, const: no-store}
+      content:
+        application/json:
+          schema:
+            oneOf:
+              - $ref: '#/components/schemas/ActivateAITaskDefinitionResponse'
+              - $ref: '#/components/schemas/ApproveAIPromptVersionResponse'
+    AISyntheticRunCreated:
+      description: Deterministic Synthetic Run completed synchronously without external access.
+      headers:
+        ETag:
+          schema: {type: string, const: '"v3"'}
+        Cache-Control:
+          schema: {type: string, const: no-store}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ExecuteSyntheticAIRunResponse'}
     KnowledgeCommandCreated:
       description: Knowledge or governance resource created in the tenant transaction.
       headers:
@@ -1289,6 +1367,96 @@ components:
               type: string
               enum: [REVIEW_REQUIRED, ACCEPTED, REJECTED, ARCHIVED]
             version: {type: integer, minimum: 2}
+        meta: {$ref: '#/components/schemas/ResponseMeta'}
+    ActivateAITaskDefinitionResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [id, resourceType, previousStatus, status, version]
+          properties:
+            id: {type: string, format: uuid}
+            resourceType: {type: string, const: AI_TASK_DEFINITION}
+            previousStatus: {type: string, const: DRAFT}
+            status: {type: string, const: ACTIVE}
+            version: {type: integer, minimum: 2}
+        meta: {$ref: '#/components/schemas/ResponseMeta'}
+    ApproveAIPromptVersionResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [id, taskDefinitionId, resourceType, previousStatus, status, version]
+          properties:
+            id: {type: string, format: uuid}
+            taskDefinitionId: {type: string, format: uuid}
+            resourceType: {type: string, const: AI_PROMPT_VERSION}
+            previousStatus: {type: string, const: DRAFT}
+            status: {type: string, const: APPROVED}
+            version: {type: integer, minimum: 2}
+        meta: {$ref: '#/components/schemas/ResponseMeta'}
+    ExecuteSyntheticAIRunRequest:
+      type: object
+      additionalProperties: false
+      required: [promptVersionId, purpose, sourceType, sourceId]
+      properties:
+        promptVersionId: {type: string, format: uuid}
+        purpose:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: NFKC-normalized and trimmed before Task purpose authorization.
+        sourceType:
+          type: string
+          enum: [BRAND, FACILITY, PRODUCT_FAMILY, PRODUCT_MODEL, PRODUCT_VARIANT, TRADE_ITEM]
+        sourceId: {type: string, format: uuid}
+    ExecuteSyntheticAIRunResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [runId, runStatus, runVersion, contextSnapshotId, candidate, usage]
+          properties:
+            runId: {type: string, format: uuid}
+            runStatus: {type: string, const: COMPLETED}
+            runVersion: {type: integer, const: 3}
+            contextSnapshotId: {type: string, format: uuid}
+            candidate:
+              type: object
+              additionalProperties: false
+              required: [id, type, status, version]
+              properties:
+                id: {type: string, format: uuid}
+                type: {type: string, const: SYNTHETIC_RESULT}
+                status: {type: string, const: GENERATED}
+                version: {type: integer, const: 1}
+            usage:
+              type: object
+              additionalProperties: false
+              required: [id, executorType, inputUnits, outputUnits, latencyMs, estimatedCost, currency]
+              properties:
+                id: {type: string, format: uuid}
+                executorType: {type: string, const: SYNTHETIC_STUB}
+                inputUnits:
+                  type: integer
+                  minimum: 0
+                  description: Deterministic canonical-JSON UTF-8 byte units, not provider tokens.
+                outputUnits:
+                  type: integer
+                  minimum: 0
+                  description: Deterministic canonical-JSON UTF-8 byte units, not provider tokens.
+                latencyMs: {type: integer, const: 0}
+                estimatedCost: {type: string, const: '0.000000'}
+                currency: {type: string, const: USD}
         meta: {$ref: '#/components/schemas/ResponseMeta'}
     FactTypedValue:
       description: Exactly one of the twelve locked typed-value representations.

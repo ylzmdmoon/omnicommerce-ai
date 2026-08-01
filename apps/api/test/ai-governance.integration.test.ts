@@ -6,6 +6,7 @@ import type {
   AICommandResponse,
   AuthTokenResponse,
   CreateAITaskDefinitionRequest,
+  ExecuteSyntheticAIRunResponse,
   TenantContext
 } from "@omnicommerce/contracts";
 import {
@@ -37,6 +38,7 @@ describe("CW-004E-A.3 AI Governance HTTP command surface", () => {
   let roleId: string;
   let runId: string;
   let otherTaskId: string;
+  let productFamilyId: string;
 
   const auth = (): { Authorization: string } => ({
     Authorization: `Bearer ${accessToken}`
@@ -90,6 +92,53 @@ describe("CW-004E-A.3 AI Governance HTTP command surface", () => {
         expectedVersion: 1
       }
     );
+  }
+
+  async function createApprovedTaskViaHttp(
+    overrides: Partial<CreateAITaskDefinitionRequest> = {}
+  ): Promise<{
+    taskId: string;
+    promptId: string;
+  }> {
+    const createdTask = await request(server)
+      .post("/api/v1/ai/task-definitions")
+      .set(auth())
+      .set("Idempotency-Key", randomUUID())
+      .send({
+        ...taskBody(),
+        inputSchema: { type: "object" },
+        outputSchema: { type: "object" },
+        ...overrides
+      })
+      .expect(201);
+    const taskId = (createdTask.body as AICommandResponse).data.id;
+    await request(server)
+      .post(`/api/v1/ai/task-definitions/${taskId}/activate`)
+      .set(auth())
+      .set("Idempotency-Key", randomUUID())
+      .set("If-Match", '"v1"')
+      .send({})
+      .expect(200);
+    const createdPrompt = await request(server)
+      .post(`/api/v1/ai/task-definitions/${taskId}/prompt-versions`)
+      .set(auth())
+      .set("Idempotency-Key", randomUUID())
+      .send({
+        templateContent: "Deterministic HTTP synthetic prompt.",
+        variableSchema: { type: "object" }
+      })
+      .expect(201);
+    const promptId = (createdPrompt.body as AICommandResponse).data.id;
+    await request(server)
+      .post(
+        `/api/v1/ai/task-definitions/${taskId}/prompt-versions/${promptId}/approve`
+      )
+      .set(auth())
+      .set("Idempotency-Key", randomUUID())
+      .set("If-Match", '"v1"')
+      .send({})
+      .expect(200);
+    return { taskId, promptId };
   }
 
   async function kernelCounts(candidateId: string): Promise<number[]> {
@@ -245,6 +294,14 @@ describe("CW-004E-A.3 AI Governance HTTP command surface", () => {
       }
     });
     otherTaskId = otherTask.id;
+    const family = await prisma.productFamily.create({
+      data: {
+        organizationId,
+        code: `CW004E_A4_${randomUUID().replaceAll("-", "").toUpperCase()}`,
+        name: "CW-004E-A.4 HTTP source"
+      }
+    });
+    productFamilyId = family.id;
 
     const login = await request(server)
       .post("/api/v1/auth/login")
@@ -418,6 +475,61 @@ describe("CW-004E-A.3 AI Governance HTTP command surface", () => {
     ).toBe(1);
   });
 
+  it("activates Tasks and approves Prompts with strong version headers", async () => {
+    const task = await request(server)
+      .post("/api/v1/ai/task-definitions")
+      .set(auth())
+      .set("Idempotency-Key", randomUUID())
+      .send(taskBody())
+      .expect(201);
+    const taskId = (task.body as AICommandResponse).data.id;
+    const activated = await request(server)
+      .post(`/api/v1/ai/task-definitions/${taskId}/activate`)
+      .set(auth())
+      .set("Idempotency-Key", randomUUID())
+      .set("If-Match", '"v1"')
+      .send({})
+      .expect(200);
+    expect(activated.headers.etag).toBe('"v2"');
+    expect(activated.headers["cache-control"]).toBe("no-store");
+    const prompt = await request(server)
+      .post(`/api/v1/ai/task-definitions/${taskId}/prompt-versions`)
+      .set(auth())
+      .set("Idempotency-Key", randomUUID())
+      .send({
+        templateContent: "Synthetic approval prompt.",
+        variableSchema: { type: "object" }
+      })
+      .expect(201);
+    const promptId = (prompt.body as AICommandResponse).data.id;
+    const approved = await request(server)
+      .post(
+        `/api/v1/ai/task-definitions/${taskId}/prompt-versions/${promptId}/approve`
+      )
+      .set(auth())
+      .set("Idempotency-Key", randomUUID())
+      .set("If-Match", '"v1"')
+      .send({})
+      .expect(200);
+    expect(approved.headers.etag).toBe('"v2"');
+    expect(approved.headers["cache-control"]).toBe("no-store");
+    expect(approved.body).not.toHaveProperty("data.templateContent");
+    expect(approved.body).not.toHaveProperty("data.templateHash");
+  });
+
+  it("rejects invalid activation headers before database command access", async () => {
+    const spy = vi.spyOn(service, "activateTaskDefinition");
+    await request(server)
+      .post(`/api/v1/ai/task-definitions/${randomUUID()}/activate`)
+      .set(auth())
+      .set("Idempotency-Key", randomUUID())
+      .set("If-Match", 'W/"v1"')
+      .send({})
+      .expect(422);
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
   it("rejects Prompt Task injection and cross-tenant Task references", async () => {
     const injected = await request(server)
       .post(`/api/v1/ai/task-definitions/${otherTaskId}/prompt-versions`)
@@ -459,6 +571,217 @@ describe("CW-004E-A.3 AI Governance HTTP command surface", () => {
         permissionKey: "ai-governance:review"
       }
     });
+  });
+
+  it("requires the dedicated execute permission for Synthetic Runs", async () => {
+    const task = await createApprovedTaskViaHttp();
+    const body = {
+      promptVersionId: task.promptId,
+      purpose: "SYNTHETIC_TEST",
+      sourceType: "PRODUCT_FAMILY",
+      sourceId: productFamilyId
+    };
+    await request(server)
+      .post(`/api/v1/ai/task-definitions/${task.taskId}/synthetic-runs`)
+      .set("Idempotency-Key", randomUUID())
+      .send(body)
+      .expect(401);
+    await request(server)
+      .post(`/api/v1/ai/task-definitions/${task.taskId}/synthetic-runs`)
+      .set(auth())
+      .set("Idempotency-Key", randomUUID())
+      .send(body)
+      .expect(403);
+    await prisma.rolePermission.create({
+      data: {
+        organizationId,
+        roleId,
+        permissionKey: "ai-governance:execute"
+      }
+    });
+  });
+
+  it("executes and replays a redacted deterministic Synthetic Run", async () => {
+    const task = await createApprovedTaskViaHttp();
+    const body = {
+      promptVersionId: task.promptId,
+      purpose: "  SYNTHETIC_TEST  ",
+      sourceType: "PRODUCT_FAMILY",
+      sourceId: productFamilyId
+    };
+    const key = randomUUID();
+    const first = await request(server)
+      .post(`/api/v1/ai/task-definitions/${task.taskId}/synthetic-runs`)
+      .set(auth())
+      .set("Idempotency-Key", key)
+      .send(body)
+      .expect(201);
+    const replay = await request(server)
+      .post(`/api/v1/ai/task-definitions/${task.taskId}/synthetic-runs`)
+      .set(auth())
+      .set("Idempotency-Key", key)
+      .send(body)
+      .expect(201);
+    expect(first.headers.etag).toBe('"v3"');
+    expect(first.headers["cache-control"]).toBe("no-store");
+    expect(replay.body).toEqual(first.body);
+    expect((first.body as ExecuteSyntheticAIRunResponse).data).toMatchObject({
+      runStatus: "COMPLETED",
+      runVersion: 3,
+      candidate: {
+        type: "SYNTHETIC_RESULT",
+        status: "GENERATED",
+        version: 1
+      },
+      usage: {
+        executorType: "SYNTHETIC_STUB",
+        latencyMs: 0,
+        estimatedCost: "0.000000",
+        currency: "USD"
+      }
+    });
+    const serialized = JSON.stringify(first.body);
+    expect(serialized).not.toContain("payloadHash");
+    expect(serialized).not.toContain("templateContent");
+    expect(serialized).not.toContain("inputSchema");
+    expect(serialized).not.toContain("modelRegistryId");
+
+    const conflict = await request(server)
+      .post(`/api/v1/ai/task-definitions/${task.taskId}/synthetic-runs`)
+      .set(auth())
+      .set("Idempotency-Key", key)
+      .send({ ...body, purpose: "DIFFERENT_PURPOSE" })
+      .expect(409);
+    expect(conflict.body).toMatchObject({ code: "IDEMPOTENCY_KEY_REUSED" });
+  });
+
+  it("maps Synthetic execution preconditions to stable Problems", async () => {
+    const inactiveTask = await request(server)
+      .post("/api/v1/ai/task-definitions")
+      .set(auth())
+      .set("Idempotency-Key", randomUUID())
+      .send({
+        ...taskBody(),
+        inputSchema: { type: "object" },
+        outputSchema: { type: "object" }
+      })
+      .expect(201);
+    const inactiveTaskId = (inactiveTask.body as AICommandResponse).data.id;
+    const inactivePrompt = await request(server)
+      .post(`/api/v1/ai/task-definitions/${inactiveTaskId}/prompt-versions`)
+      .set(auth())
+      .set("Idempotency-Key", randomUUID())
+      .send({
+        templateContent: "Inactive Task synthetic prompt.",
+        variableSchema: { type: "object" }
+      })
+      .expect(201);
+    const inactivePromptId = (inactivePrompt.body as AICommandResponse).data.id;
+    await request(server)
+      .post(
+        `/api/v1/ai/task-definitions/${inactiveTaskId}/prompt-versions/${inactivePromptId}/approve`
+      )
+      .set(auth())
+      .set("Idempotency-Key", randomUUID())
+      .set("If-Match", '"v1"')
+      .send({})
+      .expect(200);
+    const inactive = await request(server)
+      .post(`/api/v1/ai/task-definitions/${inactiveTaskId}/synthetic-runs`)
+      .set(auth())
+      .set("Idempotency-Key", randomUUID())
+      .send({
+        promptVersionId: inactivePromptId,
+        purpose: "SYNTHETIC_TEST",
+        sourceType: "PRODUCT_FAMILY",
+        sourceId: productFamilyId
+      })
+      .expect(409);
+    expect(inactive.body).toMatchObject({ code: "AI_TASK_NOT_ACTIVE" });
+
+    const governedTask = await createApprovedTaskViaHttp();
+    const disallowed = await request(server)
+      .post(`/api/v1/ai/task-definitions/${governedTask.taskId}/synthetic-runs`)
+      .set(auth())
+      .set("Idempotency-Key", randomUUID())
+      .send({
+        promptVersionId: governedTask.promptId,
+        purpose: "NOT_ALLOWED",
+        sourceType: "PRODUCT_FAMILY",
+        sourceId: productFamilyId
+      })
+      .expect(422);
+    expect(disallowed.body).toMatchObject({ code: "AI_PURPOSE_NOT_ALLOWED" });
+
+    const otherSource = await prisma.productFamily.create({
+      data: {
+        organizationId: otherOrganizationId,
+        code: `CW004E_A4_OTHER_${randomUUID()
+          .replaceAll("-", "")
+          .toUpperCase()}`,
+        name: "Other Tenant Synthetic Source"
+      }
+    });
+    const crossTenant = await request(server)
+      .post(`/api/v1/ai/task-definitions/${governedTask.taskId}/synthetic-runs`)
+      .set(auth())
+      .set("Idempotency-Key", randomUUID())
+      .send({
+        promptVersionId: governedTask.promptId,
+        purpose: "SYNTHETIC_TEST",
+        sourceType: "PRODUCT_FAMILY",
+        sourceId: otherSource.id
+      })
+      .expect(422);
+    expect(crossTenant.body).toMatchObject({ code: "INVALID_REFERENCE" });
+
+    const invalidOutputTask = await createApprovedTaskViaHttp({
+      outputSchema: {
+        type: "object",
+        required: ["fieldSyntheticExecutorDoesNotProduce"]
+      }
+    });
+    const invalidOutput = await request(server)
+      .post(
+        `/api/v1/ai/task-definitions/${invalidOutputTask.taskId}/synthetic-runs`
+      )
+      .set(auth())
+      .set("Idempotency-Key", randomUUID())
+      .send({
+        promptVersionId: invalidOutputTask.promptId,
+        purpose: "SYNTHETIC_TEST",
+        sourceType: "PRODUCT_FAMILY",
+        sourceId: productFamilyId
+      })
+      .expect(422);
+    expect(invalidOutput.body).toMatchObject({
+      code: "AI_OUTPUT_SCHEMA_VALIDATION_FAILED"
+    });
+  });
+
+  it("rejects client-owned model, context, payload, and dynamic source fields", async () => {
+    const task = await createApprovedTaskViaHttp();
+    for (const forbidden of [
+      { modelRegistryId: randomUUID() },
+      { context: { arbitrary: true } },
+      { payload: { automatic: true } },
+      { organizationId },
+      { sourceType: "pg_catalog" }
+    ]) {
+      const response = await request(server)
+        .post(`/api/v1/ai/task-definitions/${task.taskId}/synthetic-runs`)
+        .set(auth())
+        .set("Idempotency-Key", randomUUID())
+        .send({
+          promptVersionId: task.promptId,
+          purpose: "SYNTHETIC_TEST",
+          sourceType: "PRODUCT_FAMILY",
+          sourceId: productFamilyId,
+          ...forbidden
+        })
+        .expect(422);
+      expect(response.body).toMatchObject({ code: "VALIDATION_FAILED" });
+    }
   });
 
   it("submits, accepts, and idempotently replays without content leakage", async () => {
@@ -617,7 +940,7 @@ describe("CW-004E-A.3 AI Governance HTTP command surface", () => {
     expect(await kernelCounts(reviewerCandidate.id)).toEqual(before);
   });
 
-  it("does not create Run, Context, Candidate, Usage, Fact, or Evidence records", async () => {
+  it("blocks external network and never mutates Fact or Evidence", async () => {
     const candidate = await createCandidate();
     const before = await Promise.all([
       prisma.aIRun.count({ where: { organizationId } }),
@@ -631,6 +954,7 @@ describe("CW-004E-A.3 AI Governance HTTP command surface", () => {
       new Error("External network access is prohibited in CW-004E-A.3 tests.")
     );
     try {
+      const syntheticTask = await createApprovedTaskViaHttp();
       await request(server)
         .post("/api/v1/ai/task-definitions")
         .set(auth())
@@ -644,19 +968,36 @@ describe("CW-004E-A.3 AI Governance HTTP command surface", () => {
         .set("If-Match", '"v1"')
         .send({})
         .expect(200);
+      await request(server)
+        .post(
+          `/api/v1/ai/task-definitions/${syntheticTask.taskId}/synthetic-runs`
+        )
+        .set(auth())
+        .set("Idempotency-Key", randomUUID())
+        .send({
+          promptVersionId: syntheticTask.promptId,
+          purpose: "SYNTHETIC_TEST",
+          sourceType: "PRODUCT_FAMILY",
+          sourceId: productFamilyId
+        })
+        .expect(201);
       expect(fetchSpy).not.toHaveBeenCalled();
     } finally {
       fetchSpy.mockRestore();
     }
-    expect(
-      await Promise.all([
-        prisma.aIRun.count({ where: { organizationId } }),
-        prisma.aIContextSnapshot.count({ where: { organizationId } }),
-        prisma.aIOutputCandidate.count({ where: { organizationId } }),
-        prisma.aIUsageRecord.count({ where: { organizationId } }),
-        prisma.factRecord.count({ where: { organizationId } }),
-        prisma.evidence.count({ where: { organizationId } })
-      ])
-    ).toEqual(before);
+    const after = await Promise.all([
+      prisma.aIRun.count({ where: { organizationId } }),
+      prisma.aIContextSnapshot.count({ where: { organizationId } }),
+      prisma.aIOutputCandidate.count({ where: { organizationId } }),
+      prisma.aIUsageRecord.count({ where: { organizationId } }),
+      prisma.factRecord.count({ where: { organizationId } }),
+      prisma.evidence.count({ where: { organizationId } })
+    ]);
+    expect(after.slice(4)).toEqual(before.slice(4));
+    expect(after[0]).toBe(before[0] + 1);
+    expect(after[1]).toBeGreaterThanOrEqual(before[1]);
+    expect(after[1]).toBeLessThanOrEqual(before[1] + 1);
+    expect(after[2]).toBe(before[2] + 1);
+    expect(after[3]).toBe(before[3] + 1);
   });
 });

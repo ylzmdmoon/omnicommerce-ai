@@ -206,6 +206,96 @@ describe("CW-004A transactional kernel", () => {
     ).resolves.toEqual([0, 0, 0, 0]);
   });
 
+  it("rolls back multiple kernel records when a later record fails", async () => {
+    const organizationId = await createOrganization();
+    const context = tenant(organizationId);
+    const duplicateEventId = randomUUID();
+
+    await expect(
+      executeIdempotentKernelCommand(prisma, {
+        tenant: context,
+        scope: "organization.multi-record-rollback",
+        idempotencyKey: randomUUID(),
+        request: { name: "Must roll back multiple records" },
+        responseStatus: 200,
+        audit: [
+          {
+            action: "organization.multi.first",
+            resourceType: "organization",
+            resourceId: organizationId
+          },
+          {
+            action: "organization.multi.second",
+            resourceType: "organization",
+            resourceId: organizationId
+          }
+        ],
+        revision: [
+          {
+            entityType: "organization",
+            entityId: organizationId,
+            entityVersion: 2,
+            payloadHash: canonicalJsonHash({ step: 1 })
+          },
+          {
+            entityType: "organization",
+            entityId: organizationId,
+            entityVersion: 3,
+            payloadHash: canonicalJsonHash({ step: 2 })
+          }
+        ],
+        event: [
+          {
+            id: duplicateEventId,
+            source: "/omnicommerce/platform",
+            type: "com.omnicommerce.organization.multi.first.v1",
+            subject: `organization/${organizationId}`,
+            aggregateType: "organization",
+            aggregateId: organizationId,
+            aggregateVersion: 2,
+            classification: "INTERNAL",
+            payload: { organizationId, step: 1 }
+          },
+          {
+            id: duplicateEventId,
+            source: "/omnicommerce/platform",
+            type: "com.omnicommerce.organization.multi.second.v1",
+            subject: `organization/${organizationId}`,
+            aggregateType: "organization",
+            aggregateId: organizationId,
+            aggregateVersion: 3,
+            classification: "INTERNAL",
+            payload: { organizationId, step: 2 }
+          }
+        ],
+        execute: async (transaction) => {
+          await transaction.organization.update({
+            where: { id: organizationId },
+            data: {
+              name: "Must roll back multiple records",
+              rowVersion: { increment: 1 }
+            }
+          });
+          return { organizationId, version: 2 };
+        }
+      })
+    ).rejects.toMatchObject({ code: "P2002" });
+
+    await expect(
+      prisma.organization.findUniqueOrThrow({ where: { id: organizationId } })
+    ).resolves.not.toMatchObject({
+      name: "Must roll back multiple records"
+    });
+    await expect(
+      Promise.all([
+        prisma.auditEvent.count({ where: { organizationId } }),
+        prisma.entityRevision.count({ where: { organizationId } }),
+        prisma.outboxEvent.count({ where: { organizationId } }),
+        prisma.idempotencyRecord.count({ where: { organizationId } })
+      ])
+    ).resolves.toEqual([0, 0, 0, 0]);
+  });
+
   it("deduplicates inbox delivery and rejects payload conflicts", async () => {
     const organizationId = await createOrganization();
     const context = tenant(organizationId);

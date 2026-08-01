@@ -43,7 +43,10 @@ interface EventInput {
   payload: Prisma.InputJsonValue;
 }
 
-type CommandRecord<T, TRecord> = TRecord | ((response: T) => TRecord);
+type CommandRecord<T, TRecord> =
+  | TRecord
+  | TRecord[]
+  | ((response: T) => TRecord | TRecord[]);
 
 export interface IdempotentKernelCommand<T extends Prisma.InputJsonValue> {
   tenant: TenantContext;
@@ -60,13 +63,14 @@ export interface IdempotentKernelCommand<T extends Prisma.InputJsonValue> {
   ) => Promise<T>;
 }
 
-function commandRecord<T, TRecord>(
+function commandRecords<T, TRecord>(
   record: CommandRecord<T, TRecord>,
   response: T
-): TRecord {
-  return typeof record === "function"
-    ? (record as (value: T) => TRecord)(response)
+): TRecord[] {
+  const resolved = typeof record === "function"
+    ? (record as (value: T) => TRecord | TRecord[])(response)
     : record;
+  return Array.isArray(resolved) ? resolved : [resolved];
 }
 
 function isUniqueConstraint(error: unknown): boolean {
@@ -185,61 +189,63 @@ export async function executeIdempotentKernelCommand<
           }
         });
         const response = await command.execute(transaction);
-        const audit = commandRecord(command.audit, response);
-
-        await transaction.auditEvent.create({
-          data: {
-            organizationId: command.tenant.organizationId,
-            actorId: command.tenant.actorId,
-            action: audit.action,
-            resourceType: audit.resourceType,
-            resourceId: audit.resourceId,
-            correlationId: command.tenant.correlationId,
-            ...(audit.summary === undefined
-              ? {}
-              : { summary: audit.summary })
-          }
-        });
-        if (command.revision !== undefined) {
-          const revision = commandRecord(command.revision, response);
-          await transaction.entityRevision.create({
+        for (const audit of commandRecords(command.audit, response)) {
+          await transaction.auditEvent.create({
             data: {
               organizationId: command.tenant.organizationId,
-              entityType: revision.entityType,
-              entityId: revision.entityId,
-              entityVersion: revision.entityVersion,
-              payloadHash: revision.payloadHash,
               actorId: command.tenant.actorId,
+              action: audit.action,
+              resourceType: audit.resourceType,
+              resourceId: audit.resourceId,
               correlationId: command.tenant.correlationId,
-              ...(command.causationId === undefined
+              ...(audit.summary === undefined
                 ? {}
-                : { causationId: command.causationId }),
-              ...(revision.changeSummary === undefined
-                ? {}
-                : { changeSummary: revision.changeSummary })
+                : { summary: audit.summary })
             }
           });
         }
-        const event = commandRecord(command.event, response);
-        await transaction.outboxEvent.create({
-          data: {
-            id: event.id ?? randomUUID(),
-            organizationId: command.tenant.organizationId,
-            source: event.source,
-            eventType: event.type,
-            eventVersion: event.eventVersion ?? 1,
-            subject: event.subject,
-            aggregateType: event.aggregateType,
-            aggregateId: event.aggregateId,
-            aggregateVersion: event.aggregateVersion,
-            payload: event.payload,
-            classification: event.classification,
-            correlationId: command.tenant.correlationId,
-            ...(command.causationId === undefined
-              ? {}
-              : { causationId: command.causationId })
+        if (command.revision !== undefined) {
+          for (const revision of commandRecords(command.revision, response)) {
+            await transaction.entityRevision.create({
+              data: {
+                organizationId: command.tenant.organizationId,
+                entityType: revision.entityType,
+                entityId: revision.entityId,
+                entityVersion: revision.entityVersion,
+                payloadHash: revision.payloadHash,
+                actorId: command.tenant.actorId,
+                correlationId: command.tenant.correlationId,
+                ...(command.causationId === undefined
+                  ? {}
+                  : { causationId: command.causationId }),
+                ...(revision.changeSummary === undefined
+                  ? {}
+                  : { changeSummary: revision.changeSummary })
+              }
+            });
           }
-        });
+        }
+        for (const event of commandRecords(command.event, response)) {
+          await transaction.outboxEvent.create({
+            data: {
+              id: event.id ?? randomUUID(),
+              organizationId: command.tenant.organizationId,
+              source: event.source,
+              eventType: event.type,
+              eventVersion: event.eventVersion ?? 1,
+              subject: event.subject,
+              aggregateType: event.aggregateType,
+              aggregateId: event.aggregateId,
+              aggregateVersion: event.aggregateVersion,
+              payload: event.payload,
+              classification: event.classification,
+              correlationId: command.tenant.correlationId,
+              ...(command.causationId === undefined
+                ? {}
+                : { causationId: command.causationId })
+            }
+          });
+        }
         await transaction.idempotencyRecord.update({
           where: { id: record.id },
           data: {

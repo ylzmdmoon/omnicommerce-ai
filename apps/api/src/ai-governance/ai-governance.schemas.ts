@@ -54,3 +54,22 @@ export const createAIPromptVersionSchema = z
   .strict();
 
 export const emptyAICommandSchema = z.object({}).strict();
+
+export const executeSyntheticAIRunSchema = z
+  .object({
+    promptVersionId: z.string().uuid(),
+    purpose: z
+      .string()
+      .transform((value) => value.normalize("NFKC").trim())
+      .pipe(z.string().min(1).max(100)),
+    sourceType: z.enum([
+      "BRAND",
+      "FACILITY",
+      "PRODUCT_FAMILY",
+      "PRODUCT_MODEL",
+      "PRODUCT_VARIANT",
+      "TRADE_ITEM"
+    ]),
+    sourceId: z.string().uuid()
+  })
+  .strict();

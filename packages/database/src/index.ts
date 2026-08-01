@@ -2,6 +2,7 @@ export { Prisma, PrismaClient, type BackgroundJob } from "@prisma/client";
 export {
   assertExpectedAggregateVersion,
   canonicalJsonHash,
+  canonicalJsonString,
   formatAggregateEtag,
   IdempotencyConflictError,
   IdempotencyInProgressError,
@@ -154,3 +155,26 @@ export {
   type TransitionAIOutputCandidateResult,
   type TransitionAIOutputCandidateStatus
 } from "./ai-governance-commands.js";
+export {
+  activateAITaskDefinition,
+  AIGovernanceExecutionError,
+  approveAIPromptVersion,
+  executeSyntheticAITask,
+  type ActivateAITaskDefinitionInput,
+  type ActivateAITaskDefinitionResult,
+  type AIGovernanceExecutionErrorCode,
+  type ApproveAIPromptVersionInput,
+  type ApproveAIPromptVersionResult,
+  type ExecuteSyntheticAITaskInput,
+  type ExecuteSyntheticAITaskResult
+} from "./ai-synthetic-execution.js";
+export {
+  executeDeterministicSyntheticTask,
+  SYNTHETIC_MODEL_ID,
+  SYNTHETIC_MODEL_KEY,
+  SYNTHETIC_MODEL_VERSION,
+  SYNTHETIC_PROVIDER_KEY,
+  type SyntheticExecutorInput,
+  type SyntheticExecutorResult,
+  type SyntheticWhitelistedContext
+} from "./ai-synthetic-executor.js";

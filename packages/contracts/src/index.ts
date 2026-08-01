@@ -602,6 +602,69 @@ export interface AIOutputCandidateCommandResponse {
   meta: ResponseMeta;
 }
 
+export type AISyntheticSourceType =
+  | "BRAND"
+  | "FACILITY"
+  | "PRODUCT_FAMILY"
+  | "PRODUCT_MODEL"
+  | "PRODUCT_VARIANT"
+  | "TRADE_ITEM";
+
+export interface ExecuteSyntheticAIRunRequest {
+  promptVersionId: string;
+  purpose: string;
+  sourceType: AISyntheticSourceType;
+  sourceId: string;
+}
+
+export interface ActivateAITaskDefinitionResponse {
+  data: {
+    id: string;
+    resourceType: "AI_TASK_DEFINITION";
+    previousStatus: "DRAFT";
+    status: "ACTIVE";
+    version: number;
+  };
+  meta: ResponseMeta;
+}
+
+export interface ApproveAIPromptVersionResponse {
+  data: {
+    id: string;
+    taskDefinitionId: string;
+    resourceType: "AI_PROMPT_VERSION";
+    previousStatus: "DRAFT";
+    status: "APPROVED";
+    version: number;
+  };
+  meta: ResponseMeta;
+}
+
+export interface ExecuteSyntheticAIRunResponse {
+  data: {
+    runId: string;
+    runStatus: "COMPLETED";
+    runVersion: 3;
+    contextSnapshotId: string;
+    candidate: {
+      id: string;
+      type: "SYNTHETIC_RESULT";
+      status: "GENERATED";
+      version: 1;
+    };
+    usage: {
+      id: string;
+      executorType: "SYNTHETIC_STUB";
+      inputUnits: number;
+      outputUnits: number;
+      latencyMs: 0;
+      estimatedCost: "0.000000";
+      currency: "USD";
+    };
+  };
+  meta: ResponseMeta;
+}
+
 export interface SystemInfoResponse {
   data: {
     version: string;

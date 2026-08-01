@@ -43,19 +43,30 @@ interface EventInput {
   payload: Prisma.InputJsonValue;
 }
 
+type CommandRecord<T, TRecord> = TRecord | ((response: T) => TRecord);
+
 export interface IdempotentKernelCommand<T extends Prisma.InputJsonValue> {
   tenant: TenantContext;
   scope: string;
   idempotencyKey: string;
   request: unknown;
   responseStatus: number;
-  audit: AuditInput;
-  revision: RevisionInput;
-  event: EventInput;
+  audit: CommandRecord<T, AuditInput>;
+  revision?: CommandRecord<T, RevisionInput>;
+  event: CommandRecord<T, EventInput>;
   causationId?: string | null;
   execute: (
     transaction: Prisma.TransactionClient
   ) => Promise<T>;
+}
+
+function commandRecord<T, TRecord>(
+  record: CommandRecord<T, TRecord>,
+  response: T
+): TRecord {
+  return typeof record === "function"
+    ? (record as (value: T) => TRecord)(response)
+    : record;
 }
 
 function isUniqueConstraint(error: unknown): boolean {
@@ -174,50 +185,55 @@ export async function executeIdempotentKernelCommand<
           }
         });
         const response = await command.execute(transaction);
+        const audit = commandRecord(command.audit, response);
 
         await transaction.auditEvent.create({
           data: {
             organizationId: command.tenant.organizationId,
             actorId: command.tenant.actorId,
-            action: command.audit.action,
-            resourceType: command.audit.resourceType,
-            resourceId: command.audit.resourceId,
+            action: audit.action,
+            resourceType: audit.resourceType,
+            resourceId: audit.resourceId,
             correlationId: command.tenant.correlationId,
-            ...(command.audit.summary === undefined
+            ...(audit.summary === undefined
               ? {}
-              : { summary: command.audit.summary })
+              : { summary: audit.summary })
           }
         });
-        await transaction.entityRevision.create({
-          data: {
-            organizationId: command.tenant.organizationId,
-            entityType: command.revision.entityType,
-            entityId: command.revision.entityId,
-            entityVersion: command.revision.entityVersion,
-            payloadHash: command.revision.payloadHash,
-            actorId: command.tenant.actorId,
-            correlationId: command.tenant.correlationId,
-            ...(command.causationId === undefined
-              ? {}
-              : { causationId: command.causationId }),
-            ...(command.revision.changeSummary === undefined
-              ? {}
-              : { changeSummary: command.revision.changeSummary })
-          }
-        });
+        if (command.revision !== undefined) {
+          const revision = commandRecord(command.revision, response);
+          await transaction.entityRevision.create({
+            data: {
+              organizationId: command.tenant.organizationId,
+              entityType: revision.entityType,
+              entityId: revision.entityId,
+              entityVersion: revision.entityVersion,
+              payloadHash: revision.payloadHash,
+              actorId: command.tenant.actorId,
+              correlationId: command.tenant.correlationId,
+              ...(command.causationId === undefined
+                ? {}
+                : { causationId: command.causationId }),
+              ...(revision.changeSummary === undefined
+                ? {}
+                : { changeSummary: revision.changeSummary })
+            }
+          });
+        }
+        const event = commandRecord(command.event, response);
         await transaction.outboxEvent.create({
           data: {
-            id: command.event.id ?? randomUUID(),
+            id: event.id ?? randomUUID(),
             organizationId: command.tenant.organizationId,
-            source: command.event.source,
-            eventType: command.event.type,
-            eventVersion: command.event.eventVersion ?? 1,
-            subject: command.event.subject,
-            aggregateType: command.event.aggregateType,
-            aggregateId: command.event.aggregateId,
-            aggregateVersion: command.event.aggregateVersion,
-            payload: command.event.payload,
-            classification: command.event.classification,
+            source: event.source,
+            eventType: event.type,
+            eventVersion: event.eventVersion ?? 1,
+            subject: event.subject,
+            aggregateType: event.aggregateType,
+            aggregateId: event.aggregateId,
+            aggregateVersion: event.aggregateVersion,
+            payload: event.payload,
+            classification: event.classification,
             correlationId: command.tenant.correlationId,
             ...(command.causationId === undefined
               ? {}

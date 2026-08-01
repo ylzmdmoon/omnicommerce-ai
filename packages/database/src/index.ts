@@ -138,3 +138,19 @@ export {
   verifyEvidenceRevision,
   verifyFact
 } from "./knowledge-governance.js";
+export {
+  AIGovernanceInvalidReferenceError,
+  AIGovernanceValidationError,
+  AITaskDefinitionKeyConflictError,
+  createAIPromptVersion,
+  createAITaskDefinition,
+  transitionAIOutputCandidate,
+  type AICommandOptions,
+  type CreateAIPromptVersionInput,
+  type CreateAIPromptVersionResult,
+  type CreateAITaskDefinitionInput,
+  type CreateAITaskDefinitionResult,
+  type TransitionAIOutputCandidateInput,
+  type TransitionAIOutputCandidateResult,
+  type TransitionAIOutputCandidateStatus
+} from "./ai-governance-commands.js";

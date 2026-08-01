@@ -70,7 +70,26 @@ A.2.1只设计和约束：
 
 ## 5. CreateAITaskDefinitionCommand
 
-### 5.1 事务合同
+### 5.1 输入裁决
+
+Command业务输入严格映射已验收的CW-004E-A.1 Schema：
+
+```text
+key
+name
+inputSchema
+outputSchema
+riskLevel
+allowedPurposes
+```
+
+不增加或接受`task_type`、`type`、`description`或`organizationId`。`key`是稳定且机器
+可识别的任务类型标识，`name`是人类可读名称；任务行为和治理边界由输入/输出Schema、
+风险等级和允许用途共同定义。`organizationId`只取自Tenant Context，初始`status`和
+`rowVersion`分别为`DRAFT`和1。创建者追踪由同事务`AuditEvent.actorId`承载，不为
+`AITaskDefinition`增加Schema中不存在的`createdBy`列。
+
+### 5.2 事务合同
 
 一次成功Command在同一事务创建：
 
@@ -83,12 +102,15 @@ A.2.1只设计和约束：
 
 Task初始`rowVersion`与Entity Revision、Outbox的`aggregateVersion`必须一致为1。
 同Tenant稳定Task Key的唯一性错误必须映射为稳定领域错误，不得向调用方暴露Prisma
-或数据库约束细节。
+或数据库约束细节。初始Entity Revision的`payloadHash`绑定规范化后的完整Command
+Request：`key`、`name`、`inputSchema`、`outputSchema`、`riskLevel`和
+`allowedPurposes`。
 
-### 5.2 事件与审计
+### 5.3 事件与审计
 
-Audit和Outbox只记录Task ID、版本、初始状态、领域和Correlation信息，不得复制输入
-或输出Schema正文及其他可能包含企业内容的字段。
+Audit、Revision Change Summary和Outbox只记录Task ID、版本、初始状态、操作、领域和
+Correlation信息，不得复制Task Key、输入/输出Schema、允许用途正文或其他可能包含
+企业内容的字段。
 
 ## 6. CreateAIPromptVersionCommand
 
@@ -131,6 +153,10 @@ ACCEPTED → ARCHIVED
 Command必须要求`expectedVersion`，并以强乐观并发控制同时匹配Candidate ID、当前
 Tenant和`rowVersion`。状态转换成功时`rowVersion`只递增1。
 
+`REVIEW_REQUIRED → ACCEPTED/REJECTED`还必须在同一Kernel事务确认`actorId`非空，且
+该User在当前Organization下具有`ACTIVE OrganizationMember`；验证后把`actorId`写入
+`reviewedBy`。失败不得改变Candidate或留下任何Kernel附属记录。
+
 ### 7.2 事务合同
 
 一次成功Command在同一事务执行：
@@ -142,7 +168,13 @@ Tenant和`rowVersion`。状态转换成功时`rowVersion`只递增1。
 - 完成状态的`IdempotencyRecord`及首次响应结果。
 
 Entity Revision和Outbox的Aggregate Version必须等于更新后的Candidate
-`rowVersion`。Audit与事件只保存状态变化摘要，不保存Candidate Payload。
+`rowVersion`。Entity Revision的`payloadHash`绑定Candidate ID、数据库中实际的
+Candidate Payload Hash、前后状态和Aggregate Version；实际Payload Hash仅作为事务内
+Revision计算上下文，不进入Command/Idempotency响应、Audit、Change Summary或Outbox。
+Audit与事件只保存状态变化摘要，不保存Candidate Payload。
+
+CW-004E-A.1未锁定Candidate内容字段的数据库级不可变Trigger；这项能力不在A.2.1
+Command Foundation范围内，不得借本任务新增Migration。
 
 ### 7.3 ACCEPTED边界
 

@@ -1,6 +1,6 @@
 # CW-004E-B Market Foundation 验收记录
 
-Status: IMPLEMENTED — AWAITING HUMAN RE-REVIEW
+Status: ACCEPTED
 Branch: `codex/cw-004e-market-foundation`
 Base: `3932e1c30c5ffbd3ddd1ae48afaf5d1daa64d2c8`
 Date: 2026-08-02
@@ -81,3 +81,18 @@ Worker采集任务、CW-004E-C/D/E或CW-004F。
 - [实施合同](../codex/CW-004E-B-market-foundation-task.md)
 - [ADR-019](../adr/ADR-019-market-intelligence-ai-governance.md)
 - [Market Intelligence Model](../product-intelligence/13-market-intelligence-model.md)
+
+## Final Human Acceptance
+
+- Accepted date: 2026-08-02
+- Accepted implementation commit: `2bdc8fcb705f4743c555125e0364c622f75cad25`
+- Decision: ACCEPTED
+- Formal Migration count: 26
+- Full unit tests: 130/130
+- Full integration tests: 234/234
+- RLS: 8/8
+- Full CI: exit code 0
+- Fresh Replay: 26/26
+- Drift: No difference detected
+- Historical backup absence is recorded and was not used as acceptance evidence
+- Existing historical test fixtures require a separate controlled cleanup task

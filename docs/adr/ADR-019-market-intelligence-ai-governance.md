@@ -1,6 +1,6 @@
 # ADR-019：Market Intelligence 与 AI Governance 边界
 
-Status: LOCKED — CW-004E-A ACCEPTED; CW-004E-B IMPLEMENTED, AWAITING HUMAN RE-REVIEW
+Status: LOCKED — CW-004E-A AND CW-004E-B ACCEPTED
 Date: 2026-07-31  
 Implementation Milestone: CW-004E
 

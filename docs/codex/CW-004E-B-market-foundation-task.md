@@ -1,7 +1,7 @@
 # CW-004E-B Market Foundation 实施合同
 
-Status: IMPLEMENTATION CONTRACT
-Implementation Status: IMPLEMENTED — AWAITING HUMAN RE-REVIEW
+Status: ACCEPTED
+Implementation Status: ACCEPTED
 Parent: [CW-004E Master](CW-004E-master-implementation-boundary.md)  
 Base: `cw-004e-a-accepted-20260801` / `3932e1c30c5ffbd3ddd1ae48afaf5d1daa64d2c8`
 Decision Date: 2026-08-01
@@ -183,3 +183,31 @@ CW-004E-C/D/E与CW-004F均未开始。
 - [Physical Data Model](../product-intelligence/11-physical-data-model.md)
 - [ADR-019](../adr/ADR-019-market-intelligence-ai-governance.md)
 - [CW-004E-B Acceptance](../acceptance/CW-004E-B-acceptance.md)
+
+## 15. Acceptance
+
+- Status: ACCEPTED
+- Accepted date: 2026-08-02
+- Accepted implementation commit: `2bdc8fcb705f4743c555125e0364c622f75cad25`
+- Formal Prisma migrations: 26
+- Market Database focused tests: 16/16, two consecutive passes
+- Market API, Schema and OpenAPI focused tests: 23/23, two consecutive passes
+- Full unit tests: 130/130
+- Full integration tests: 234/234
+- RLS checks: 8/8
+- `pnpm ci:check`: exit code 0
+- Prisma Generate: exit code 0
+- Prisma Validate: exit code 0
+- Prisma Migrate Status: exit code 0
+- Fresh database migration replay: 26/26
+- Prisma drift: No difference detected
+- Country runtime access: SELECT only
+- Four Tenant Market tables: ENABLE/FORCE RLS
+- Market Database and HTTP tests use isolated temporary databases and remove them after execution
+- Country and collection responses use deterministic strong SHA-256 representation ETags
+- Market Outbox payloads use exact locked field allowlists
+- Market timezone is validated at both HTTP and Database Command boundaries
+- No Observation-to-Fact, Evidence, Opportunity or Catalog write path was introduced
+- No real external data collection, Provider, Marketplace execution or network access was introduced
+- The historical pre-rebuild dump is unavailable and is not claimed as acceptance evidence
+- Existing historical long-term database fixtures are deferred to a separate controlled maintenance task

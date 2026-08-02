@@ -226,7 +226,7 @@ Exclusion Constraint及Data Quality Actor/Reason。正式Migration总数为21。
 CW-004E-A已经人工接受。CW-004E-B通过唯一前向Migration
 `20260801000400_cw004e_market_foundation`实现本表中的五个Market Foundation模型；
 四张Tenant表强制RLS，Country明确只读，Observation采用数据库保护的行即Revision
-历史。正式Migration总数为26，当前状态等待人工验收。CW-004E-C/D/E与CW-004F仍未
+历史。正式Migration总数为26，已于2026-08-02完成人工验收。CW-004E-C/D/E与CW-004F仍未
 实施。
 
 ## 11. 相关文档链接

@@ -12,6 +12,7 @@ import { HttpProblemFilter } from "./http-problem.filter.js";
 import { KnowledgeModule } from "./knowledge/knowledge.module.js";
 import { MarketIntelligenceModule } from "./market-intelligence/market-intelligence.module.js";
 import { OpportunityModule } from "./opportunity/opportunity.module.js";
+import { ExperimentLearningModule } from "./experiment-learning/experiment-learning.module.js";
 import { PlatformModule } from "./platform/platform.module.js";
 import { ProductCoreModule } from "./product-core/product-core.module.js";
 import { StructuredLogger } from "./structured-logger.service.js";
@@ -26,7 +27,8 @@ import { SystemController } from "./system.controller.js";
     AssetsModule,
     KnowledgeModule,
     MarketIntelligenceModule,
-    OpportunityModule
+    OpportunityModule,
+    ExperimentLearningModule
   ],
   controllers: [HealthController, SystemController],
   providers: [

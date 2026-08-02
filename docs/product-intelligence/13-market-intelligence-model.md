@@ -113,14 +113,12 @@ Experiment Result和Learning引用明确Opportunity与Experiment Revision。失�
 - CW-004E-B：Country、Market、MarketSegment、Channel、MarketObservation。
 - CW-004E-C：OpportunityHypothesis、OpportunitySupportLink、
   OpportunityAssessment、OpportunityCandidate。
-- CW-004E-D：Experiment、ExperimentVariable、ExperimentArm、ExperimentMetric、
-  ExperimentResult、LearningRecord。
+- CW-004E-D：Experiment、ExperimentRun、ExperimentMeasurement、
+  ExperimentLearning。Variable、Arm、Assignment、Exposure、统计Result引擎继续延后。
 
-CW-004E-B已经实现上述五个Market Foundation模型、Kernel Command与HTTP API，状态为
-`IMPLEMENTED — AWAITING HUMAN RE-REVIEW`。第一轮审查修复将Database与HTTP测试隔离到
-完整Migration初始化的一次性数据库，并锁定确定性表示ETag、事件精确字段白名单及
-HTTP/Database双层IANA Timezone验证。
-等待人工复审。CW-004E-C/D/E与CW-004F尚未开始。
+CW-004E-B和CW-004E-C已经接受。CW-004E-D已经实现四个最小实验治理模型、Kernel
+Command、23个HTTP操作、规范Snapshot/Hash、数据库跨表不变量和统一父行锁序，状态为
+`IMPLEMENTED — AWAITING HUMAN RE-REVIEW`。CW-004E-E与CW-004F尚未开始。
 
 ## 8. 明确延后范围
 

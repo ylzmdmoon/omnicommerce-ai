@@ -195,13 +195,15 @@ Evidence失效只触发重评，不改Fact值。Market Claim、Readiness、OCR�
 
 ## ADR-019 Market Intelligence与AI Governance边界
 
-**状态：** Locked — Documentation Phase
+**状态：** Locked — CW-004E-A/B/C Accepted；CW-004E-D Implemented，等待人工复审
 
 **决定：** Market Intelligence Layer与Product Knowledge Layer分离；Fact、
 Observation和Learning使用不同语义且不能自动转换。Opportunity是可证伪商业假设，
 不是Fact或Verified Knowledge。AI输出必须经过`AIRun → AIOutputCandidate → Human
 Review → Accepted Object`，不得直接修改Fact。Commerce Adapter注册与Commerce
 Execution分离，CW-004E只定义Provider、Adapter和Channel Account边界。
+CW-004E-D进一步锁定Experiment Ready冻结ACTIVE Hypothesis/Support快照、Measurement
+追加不可变、Learning独立人工审核且不自动回写任何上游领域对象。
 
 **理由：** 外部市场信号、实验学习和AI生成候选的可信度低于经Evidence治理的企业
 产品事实；将它们混合会破坏审计、证据、Tenant和人工批准边界。

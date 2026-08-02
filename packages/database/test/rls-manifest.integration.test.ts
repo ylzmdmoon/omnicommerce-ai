@@ -169,7 +169,10 @@ describe("CW-004A RLS manifest", () => {
             candidate.policy === manifest.policy
         );
         expect(policy?.command).toBe("ALL");
-        if (manifest.table.startsWith("market_")) {
+        if (
+          manifest.table.startsWith("market_") ||
+          manifest.table.startsWith("experiment_")
+        ) {
           expect(policy?.roles).toContain(RLS_POLICY_ROLE);
         }
         expect(policy?.using).toContain("platform_current_tenant_id");

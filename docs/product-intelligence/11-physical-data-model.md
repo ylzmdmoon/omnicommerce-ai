@@ -226,8 +226,16 @@ Exclusion Constraint及Data Quality Actor/Reason。正式Migration总数为21。
 CW-004E-A已经人工接受。CW-004E-B通过唯一前向Migration
 `20260801000400_cw004e_market_foundation`实现本表中的五个Market Foundation模型；
 四张Tenant表强制RLS，Country明确只读，Observation采用数据库保护的行即Revision
-历史。正式Migration总数为26，已于2026-08-02完成人工验收。CW-004E-C/D/E与CW-004F仍未
-实施。
+历史。正式Migration总数为26，已于2026-08-02完成人工验收。CW-004E-C已接受。
+CW-004E-D通过唯一前向Migration
+`20260802000200_cw004e_experiment_learning_foundation`实现
+`experiment_experiment`、`experiment_run`、`experiment_measurement`和
+`experiment_learning`。四表强制RLS并使用Tenant复合外键；Snapshot和Measurement
+Payload使用规范JSON/SHA-256，编号以父行锁分配，Check与Trigger保护状态、历史、
+Reason、时间和禁止删除。四个跨表Trigger额外验证Ready/Complete条件及Run、Measurement、
+Learning父状态和Tenant/父对象关系；Hypothesis与Experiment父行锁序关闭Snapshot和
+Create Run并发窗口。正式Migration总数为28；CW-004E-D等待人工复审，CW-004E-E与
+CW-004F仍未实施。
 
 ## 11. 相关文档链接
 

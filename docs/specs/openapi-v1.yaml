@@ -1496,6 +1496,136 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/experiments:
+    post:
+      operationId: createExperiment
+      description: Creates a DRAFT governed experiment; If-Match binds the referenced Hypothesis version.
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/CreateExperimentRequest'}}}}
+      responses: {'201': {$ref: '#/components/responses/ExperimentCommandCreated'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+    get:
+      operationId: listExperiments
+      parameters: [{$ref: '#/components/parameters/PageLimit'}, {$ref: '#/components/parameters/PageCursor'}]
+      responses: {'200': {$ref: '#/components/responses/ExperimentCollection'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/experiments/{id}:
+    get:
+      operationId: getExperiment
+      parameters: [{$ref: '#/components/parameters/ResourceId'}]
+      responses: {'200': {$ref: '#/components/responses/ExperimentFound'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+    patch:
+      operationId: updateExperiment
+      description: Replaces selected mutable DRAFT fields without exposing their contents to Audit summaries or Outbox payloads.
+      parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/UpdateExperimentRequest'}}}}
+      responses: {'200': {$ref: '#/components/responses/ExperimentCommandOk'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/experiments/{id}/ready:
+    post:
+      operationId: markExperimentReady
+      description: Freezes the current ACTIVE Hypothesis and valid SUPPORTS snapshot.
+      parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}
+      responses: {'200': {$ref: '#/components/responses/ExperimentCommandOk'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/experiments/{id}/start:
+    post:
+      operationId: startExperiment
+      parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}
+      responses: {'200': {$ref: '#/components/responses/ExperimentCommandOk'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/experiments/{id}/complete:
+    post:
+      operationId: completeExperiment
+      parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}
+      responses: {'200': {$ref: '#/components/responses/ExperimentCommandOk'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/experiments/{id}/cancel:
+    post:
+      operationId: cancelExperiment
+      parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {$ref: '#/components/requestBodies/ExperimentReason'}
+      responses: {'200': {$ref: '#/components/responses/ExperimentCommandOk'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/experiments/{id}/runs:
+    post:
+      operationId: createExperimentRun
+      parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/CreateExperimentRunRequest'}}}}
+      responses: {'201': {$ref: '#/components/responses/ExperimentCommandCreated'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+    get:
+      operationId: listExperimentRuns
+      parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/PageLimit'}, {$ref: '#/components/parameters/PageCursor'}]
+      responses: {'200': {$ref: '#/components/responses/ExperimentRunCollection'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/experiment-runs/{runId}:
+    get:
+      operationId: getExperimentRun
+      parameters: [{name: runId, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses: {'200': {$ref: '#/components/responses/ExperimentRunFound'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/experiment-runs/{runId}/start:
+    post:
+      operationId: startExperimentRun
+      parameters: [{name: runId, in: path, required: true, schema: {type: string, format: uuid}}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}
+      responses: {'200': {$ref: '#/components/responses/ExperimentCommandOk'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/experiment-runs/{runId}/succeed:
+    post:
+      operationId: succeedExperimentRun
+      parameters: [{name: runId, in: path, required: true, schema: {type: string, format: uuid}}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}
+      responses: {'200': {$ref: '#/components/responses/ExperimentCommandOk'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/experiment-runs/{runId}/fail:
+    post:
+      operationId: failExperimentRun
+      parameters: [{name: runId, in: path, required: true, schema: {type: string, format: uuid}}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {$ref: '#/components/requestBodies/ExperimentReason'}
+      responses: {'200': {$ref: '#/components/responses/ExperimentCommandOk'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/experiment-runs/{runId}/cancel:
+    post:
+      operationId: cancelExperimentRun
+      parameters: [{name: runId, in: path, required: true, schema: {type: string, format: uuid}}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {$ref: '#/components/requestBodies/ExperimentReason'}
+      responses: {'200': {$ref: '#/components/responses/ExperimentCommandOk'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/experiment-runs/{runId}/measurements:
+    post:
+      operationId: recordExperimentMeasurement
+      parameters: [{name: runId, in: path, required: true, schema: {type: string, format: uuid}}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/RecordExperimentMeasurementRequest'}}}}
+      responses: {'201': {$ref: '#/components/responses/ExperimentCommandCreated'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+    get:
+      operationId: listExperimentMeasurements
+      parameters: [{name: runId, in: path, required: true, schema: {type: string, format: uuid}}, {$ref: '#/components/parameters/PageLimit'}, {$ref: '#/components/parameters/PageCursor'}]
+      responses: {'200': {$ref: '#/components/responses/ExperimentMeasurementCollection'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/experiments/{id}/learnings:
+    post:
+      operationId: proposeExperimentLearning
+      parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/CreateExperimentLearningRequest'}}}}
+      responses: {'201': {$ref: '#/components/responses/ExperimentCommandCreated'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+    get:
+      operationId: listExperimentLearnings
+      parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/PageLimit'}, {$ref: '#/components/parameters/PageCursor'}]
+      responses: {'200': {$ref: '#/components/responses/ExperimentLearningCollection'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/experiment-learnings/{learningId}:
+    get:
+      operationId: getExperimentLearning
+      parameters: [{name: learningId, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses: {'200': {$ref: '#/components/responses/ExperimentLearningFound'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/experiment-learnings/{learningId}/submit:
+    post:
+      operationId: submitExperimentLearning
+      parameters: [{name: learningId, in: path, required: true, schema: {type: string, format: uuid}}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}
+      responses: {'200': {$ref: '#/components/responses/ExperimentCommandOk'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/experiment-learnings/{learningId}/accept:
+    post:
+      operationId: acceptExperimentLearning
+      description: Human governance acceptance only; it never mutates Hypothesis, Fact, Evidence, Observation or Commerce.
+      parameters: [{name: learningId, in: path, required: true, schema: {type: string, format: uuid}}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {$ref: '#/components/requestBodies/ExperimentReason'}
+      responses: {'200': {$ref: '#/components/responses/ExperimentCommandOk'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/experiment-learnings/{learningId}/reject:
+    post:
+      operationId: rejectExperimentLearning
+      parameters: [{name: learningId, in: path, required: true, schema: {type: string, format: uuid}}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {$ref: '#/components/requestBodies/ExperimentReason'}
+      responses: {'200': {$ref: '#/components/responses/ExperimentCommandOk'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
 components:
   parameters:
     ResourceId:
@@ -1544,7 +1674,48 @@ components:
       content:
         application/json:
           schema: {$ref: '#/components/schemas/OpportunityReasonRequest'}
+    ExperimentReason:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ExperimentReasonRequest'}
   responses:
+    ExperimentCommandCreated:
+      description: Experiment resource created atomically with Audit, Revision, Outbox and Idempotency.
+      headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/ExperimentCommandResponse'}}}
+    ExperimentCommandOk:
+      description: Versioned Experiment command completed atomically.
+      headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/ExperimentCommandResponse'}}}
+    ExperimentCollection:
+      description: Redacted cursor-paginated Experiment collection.
+      headers: {ETag: {schema: {type: string, pattern: '^"sha256-[0-9a-f]{64}"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/ExperimentListResponse'}}}
+    ExperimentFound:
+      description: Full governed Experiment detail.
+      headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/ExperimentResponse'}}}
+    ExperimentRunCollection:
+      description: Redacted Experiment Run collection.
+      headers: {ETag: {schema: {type: string, pattern: '^"sha256-[0-9a-f]{64}"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/ExperimentRunListResponse'}}}
+    ExperimentRunFound:
+      description: Full governed Experiment Run detail.
+      headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/ExperimentRunResponse'}}}
+    ExperimentMeasurementCollection:
+      description: Immutable Measurement collection.
+      headers: {ETag: {schema: {type: string, pattern: '^"sha256-[0-9a-f]{64}"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/ExperimentMeasurementListResponse'}}}
+    ExperimentLearningCollection:
+      description: Redacted governed Learning collection.
+      headers: {ETag: {schema: {type: string, pattern: '^"sha256-[0-9a-f]{64}"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/ExperimentLearningListResponse'}}}
+    ExperimentLearningFound:
+      description: Full governed Learning detail.
+      headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/ExperimentLearningResponse'}}}
     OpportunityCommandCreated:
       description: Opportunity resource created atomically with Audit, Revision, Outbox and Idempotency.
       headers:
@@ -2139,6 +2310,254 @@ components:
       properties:
         data: {type: array, items: {$ref: '#/components/schemas/OpportunityAssessmentResource'}}
         meta: {$ref: '#/components/schemas/MarketPageMeta'}
+    CreateExperimentRequest:
+      type: object
+      additionalProperties: false
+      required: [hypothesisId, ownerMemberId, title, objective, method, successCriteria, failureCriteria, measurementPlan]
+      properties:
+        hypothesisId: {type: string, format: uuid}
+        ownerMemberId: {type: string, format: uuid}
+        title: {type: string, minLength: 1, maxLength: 200, description: NFKC-normalized and trimmed.}
+        objective: {type: string, minLength: 20, maxLength: 4000, description: NFKC-normalized and trimmed.}
+        method: {type: string, minLength: 20, maxLength: 8000, description: NFKC-normalized and trimmed.}
+        successCriteria: {type: string, minLength: 20, maxLength: 4000, description: NFKC-normalized and trimmed.}
+        failureCriteria: {type: string, minLength: 20, maxLength: 4000, description: NFKC-normalized and trimmed.}
+        measurementPlan: {type: object, additionalProperties: true}
+    UpdateExperimentRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        ownerMemberId: {type: string, format: uuid}
+        title: {type: string, minLength: 1, maxLength: 200, description: NFKC-normalized and trimmed.}
+        objective: {type: string, minLength: 20, maxLength: 4000, description: NFKC-normalized and trimmed.}
+        method: {type: string, minLength: 20, maxLength: 8000, description: NFKC-normalized and trimmed.}
+        successCriteria: {type: string, minLength: 20, maxLength: 4000, description: NFKC-normalized and trimmed.}
+        failureCriteria: {type: string, minLength: 20, maxLength: 4000, description: NFKC-normalized and trimmed.}
+        measurementPlan: {type: object, additionalProperties: true}
+    CreateExperimentRunRequest:
+      type: object
+      additionalProperties: false
+      required: [operatorMemberId, executionContext]
+      properties:
+        operatorMemberId: {type: string, format: uuid}
+        executionContext: {type: object, additionalProperties: true}
+    RecordExperimentMeasurementRequest:
+      type: object
+      additionalProperties: false
+      required: [metricKey, metricLabel, value, observedAt]
+      properties:
+        metricKey: {type: string, minLength: 1, maxLength: 100, pattern: '^[a-z][a-z0-9._-]{0,99}$', description: NFKC, trim and lowercase are applied before validation.}
+        metricLabel: {type: string, minLength: 1, maxLength: 200}
+        value: {}
+        unit: {type: [string, 'null'], minLength: 1, maxLength: 100}
+        observedAt: {type: string, format: date-time}
+    CreateExperimentLearningRequest:
+      type: object
+      additionalProperties: false
+      required: [outcome, statement, implication]
+      properties:
+        outcome: {type: string, enum: [SUPPORTS_HYPOTHESIS, WEAKENS_HYPOTHESIS, INCONCLUSIVE, OPERATIONAL_ONLY]}
+        statement: {type: string, minLength: 20, maxLength: 5000}
+        implication: {type: string, minLength: 20, maxLength: 5000}
+    ExperimentReasonRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: {type: string, minLength: 1, maxLength: 2000, description: NFKC-normalized and trimmed; never included in Audit summary or Outbox payload.}
+    ExperimentCommandResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [id, resourceType, status, version]
+          properties:
+            id: {type: string, format: uuid}
+            resourceType: {type: string, enum: [EXPERIMENT, EXPERIMENT_RUN, EXPERIMENT_MEASUREMENT, EXPERIMENT_LEARNING]}
+            status: {type: string}
+            version: {type: integer, minimum: 1}
+            experimentId: {type: string, format: uuid}
+            runId: {type: string, format: uuid}
+            runNo: {type: integer, minimum: 1}
+            measurementNo: {type: integer, minimum: 1}
+            learningNo: {type: integer, minimum: 1}
+            payloadHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+        meta: {$ref: '#/components/schemas/ResponseMeta'}
+    ExperimentResource:
+      type: object
+      additionalProperties: false
+      required: [id, hypothesisId, ownerMemberId, title, status, version, hypothesisVersion, hypothesisSnapshotHash, startedAt, completedAt, cancelledAt, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        hypothesisId: {type: string, format: uuid}
+        ownerMemberId: {type: string, format: uuid}
+        title: {type: string}
+        status: {type: string, enum: [DRAFT, READY, ACTIVE, COMPLETED, CANCELLED]}
+        version: {type: integer, minimum: 1}
+        hypothesisVersion: {type: [integer, 'null'], minimum: 1}
+        hypothesisSnapshotHash: {type: [string, 'null'], pattern: '^[0-9a-f]{64}$'}
+        startedAt: {type: [string, 'null'], format: date-time}
+        completedAt: {type: [string, 'null'], format: date-time}
+        cancelledAt: {type: [string, 'null'], format: date-time}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    ExperimentDetailResource:
+      type: object
+      additionalProperties: false
+      required: [id, hypothesisId, ownerMemberId, title, objective, method, successCriteria, failureCriteria, measurementPlan, status, version, hypothesisVersion, hypothesisSnapshot, hypothesisSnapshotHash, startedAt, completedAt, cancelledAt, cancellationReason, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        hypothesisId: {type: string, format: uuid}
+        ownerMemberId: {type: string, format: uuid}
+        title: {type: string}
+        objective: {type: string}
+        method: {type: string}
+        successCriteria: {type: string}
+        failureCriteria: {type: string}
+        measurementPlan: {type: object, additionalProperties: true}
+        status: {type: string, enum: [DRAFT, READY, ACTIVE, COMPLETED, CANCELLED]}
+        version: {type: integer, minimum: 1}
+        hypothesisVersion: {type: [integer, 'null'], minimum: 1}
+        hypothesisSnapshot: {type: [object, 'null'], additionalProperties: true}
+        hypothesisSnapshotHash: {type: [string, 'null'], pattern: '^[0-9a-f]{64}$'}
+        startedAt: {type: [string, 'null'], format: date-time}
+        completedAt: {type: [string, 'null'], format: date-time}
+        cancelledAt: {type: [string, 'null'], format: date-time}
+        cancellationReason: {type: [string, 'null'], minLength: 1, maxLength: 2000}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    ExperimentRunResource:
+      type: object
+      additionalProperties: false
+      required: [id, experimentId, runNo, operatorMemberId, status, version, startedAt, finishedAt, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        experimentId: {type: string, format: uuid}
+        runNo: {type: integer, minimum: 1}
+        operatorMemberId: {type: string, format: uuid}
+        status: {type: string, enum: [PLANNED, RUNNING, SUCCEEDED, FAILED, CANCELLED]}
+        version: {type: integer, minimum: 1}
+        startedAt: {type: [string, 'null'], format: date-time}
+        finishedAt: {type: [string, 'null'], format: date-time}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    ExperimentRunDetailResource:
+      type: object
+      additionalProperties: false
+      required: [id, experimentId, runNo, operatorMemberId, status, version, executionContext, startedAt, finishedAt, failureReason, cancellationReason, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        experimentId: {type: string, format: uuid}
+        runNo: {type: integer, minimum: 1}
+        operatorMemberId: {type: string, format: uuid}
+        status: {type: string, enum: [PLANNED, RUNNING, SUCCEEDED, FAILED, CANCELLED]}
+        version: {type: integer, minimum: 1}
+        executionContext: {type: object, additionalProperties: true}
+        startedAt: {type: [string, 'null'], format: date-time}
+        finishedAt: {type: [string, 'null'], format: date-time}
+        failureReason: {type: [string, 'null'], minLength: 1, maxLength: 2000}
+        cancellationReason: {type: [string, 'null'], minLength: 1, maxLength: 2000}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    ExperimentMeasurementResource:
+      type: object
+      additionalProperties: false
+      required: [id, experimentId, runId, measurementNo, metricKey, metricLabel, value, unit, observedAt, recordedByMemberId, payloadHash, createdAt, version]
+      properties:
+        id: {type: string, format: uuid}
+        experimentId: {type: string, format: uuid}
+        runId: {type: string, format: uuid}
+        measurementNo: {type: integer, minimum: 1}
+        metricKey: {type: string}
+        metricLabel: {type: string}
+        value: {}
+        unit: {type: [string, 'null']}
+        observedAt: {type: string, format: date-time}
+        recordedByMemberId: {type: string, format: uuid}
+        payloadHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+        createdAt: {type: string, format: date-time}
+        version: {type: integer, const: 1}
+    ExperimentLearningResource:
+      type: object
+      additionalProperties: false
+      required: [id, experimentId, hypothesisId, learningNo, proposedByMemberId, outcome, status, version, experimentSnapshotHash, submittedAt, reviewedAt, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        experimentId: {type: string, format: uuid}
+        hypothesisId: {type: string, format: uuid}
+        learningNo: {type: integer, minimum: 1}
+        proposedByMemberId: {type: string, format: uuid}
+        outcome: {type: string, enum: [SUPPORTS_HYPOTHESIS, WEAKENS_HYPOTHESIS, INCONCLUSIVE, OPERATIONAL_ONLY]}
+        status: {type: string, enum: [PROPOSED, PENDING_REVIEW, ACCEPTED, REJECTED]}
+        version: {type: integer, minimum: 1}
+        experimentSnapshotHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+        submittedAt: {type: [string, 'null'], format: date-time}
+        reviewedAt: {type: [string, 'null'], format: date-time}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    ExperimentLearningDetailResource:
+      type: object
+      additionalProperties: false
+      required: [id, experimentId, hypothesisId, learningNo, proposedByMemberId, reviewedByMemberId, outcome, statement, implication, status, version, submittedAt, reviewedAt, acceptanceReason, rejectionReason, experimentSnapshot, experimentSnapshotHash, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        experimentId: {type: string, format: uuid}
+        hypothesisId: {type: string, format: uuid}
+        learningNo: {type: integer, minimum: 1}
+        proposedByMemberId: {type: string, format: uuid}
+        reviewedByMemberId: {type: [string, 'null'], format: uuid}
+        outcome: {type: string, enum: [SUPPORTS_HYPOTHESIS, WEAKENS_HYPOTHESIS, INCONCLUSIVE, OPERATIONAL_ONLY]}
+        statement: {type: string}
+        implication: {type: string}
+        status: {type: string, enum: [PROPOSED, PENDING_REVIEW, ACCEPTED, REJECTED]}
+        version: {type: integer, minimum: 1}
+        submittedAt: {type: [string, 'null'], format: date-time}
+        reviewedAt: {type: [string, 'null'], format: date-time}
+        acceptanceReason: {type: [string, 'null'], minLength: 1, maxLength: 2000}
+        rejectionReason: {type: [string, 'null'], minLength: 1, maxLength: 2000}
+        experimentSnapshot: {type: object, additionalProperties: true}
+        experimentSnapshotHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    ExperimentResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties: {data: {$ref: '#/components/schemas/ExperimentDetailResource'}, meta: {$ref: '#/components/schemas/ResponseMeta'}}
+    ExperimentListResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties: {data: {type: array, items: {$ref: '#/components/schemas/ExperimentResource'}}, meta: {$ref: '#/components/schemas/MarketPageMeta'}}
+    ExperimentRunResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties: {data: {$ref: '#/components/schemas/ExperimentRunDetailResource'}, meta: {$ref: '#/components/schemas/ResponseMeta'}}
+    ExperimentRunListResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties: {data: {type: array, items: {$ref: '#/components/schemas/ExperimentRunResource'}}, meta: {$ref: '#/components/schemas/MarketPageMeta'}}
+    ExperimentMeasurementListResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties: {data: {type: array, items: {$ref: '#/components/schemas/ExperimentMeasurementResource'}}, meta: {$ref: '#/components/schemas/MarketPageMeta'}}
+    ExperimentLearningResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties: {data: {$ref: '#/components/schemas/ExperimentLearningDetailResource'}, meta: {$ref: '#/components/schemas/ResponseMeta'}}
+    ExperimentLearningListResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties: {data: {type: array, items: {$ref: '#/components/schemas/ExperimentLearningResource'}}, meta: {$ref: '#/components/schemas/MarketPageMeta'}}
     CreateMarketRequest:
       type: object
       additionalProperties: false

@@ -847,6 +847,7 @@ export async function addOpportunitySupportLink(
       revision: () => ({ entityType: "OPPORTUNITY_HYPOTHESIS", entityId: input.id, entityVersion: response.aggregateVersion, payloadHash: hypothesisHash, changeSummary: { operation: "SUPPORT_ADDED", status: "UNCHANGED" } }),
       event: { source: EVENT_SOURCE, type: "opportunity.support.added.v1", subject: `opportunity-support/${id}`, aggregateType: "OPPORTUNITY_HYPOTHESIS", aggregateId: input.id, aggregateVersion: response.aggregateVersion, classification: "CONFIDENTIAL", payload: { supportLinkId: id, hypothesisId: input.id, sourceType: support.sourceType, sourceId: support.sourceId, sourceVersion: support.sourceVersion, relation: support.relation, aggregateVersion: response.aggregateVersion, domain: DOMAIN } },
       execute: async (transaction) => {
+        await transaction.$queryRaw`SELECT id FROM opportunity_hypothesis WHERE organization_id = ${tenant.organizationId}::uuid AND id = ${input.id}::uuid FOR UPDATE`;
         const hypothesis = await transaction.opportunityHypothesis.findFirst({ where: { id: input.id, organizationId: tenant.organizationId } });
         if (hypothesis === null) throw new OpportunityNotFoundError("Opportunity Hypothesis");
         if (!["DRAFT", "READY_FOR_ASSESSMENT", "ACTIVE"].includes(hypothesis.status)) throw new OpportunityStateConflictError("OPPORTUNITY_CANDIDATE_NOT_PROMOTABLE", "Support can only be added to a mutable Hypothesis state.");

@@ -5,8 +5,9 @@ multi-tenant database, authentication, transaction kernel, RLS, reliable event,
 durable job, Party, product identity, Schema Registry, private versioned
 asset/document, synthetic import-candidate, Product Fact, Evidence and governance
 foundations. CW-004B, CW-004C, CW-004D and CW-004E-A are human-accepted.
-CW-004E-B Market Foundation is implemented and awaiting human re-review;
-CW-004E-C/D/E and CW-004F have not started. The repository still intentionally
+CW-004E-B and CW-004E-C are accepted. CW-004E-D Experiment and Learning
+Foundation is implemented and awaiting human re-review; CW-004E-E and CW-004F
+have not started. The repository still intentionally
 contains no real market-data collection, Commerce execution, food-compliance
 decisions or real platform integration.
 
@@ -24,8 +25,9 @@ reevaluation, and a verified 21-migration database baseline.
 
 CW-004E documentation foundation locks Market Intelligence, Opportunity,
 Experiment, AI Governance and Commerce Adapter boundaries. CW-004E-A is accepted;
-CW-004E-B now implements the Country, Market, Segment, Channel and immutable
-Observation foundation with one forward Migration, Kernel Commands and strict APIs:
+CW-004E-D now implements governed Experiment, Run, immutable Measurement and
+human-reviewed Learning foundations with one forward Migration, Kernel Commands,
+database cross-table guards, serialized parent locks and 23 strict APIs:
 
 - [`ADR-019`](docs/adr/ADR-019-market-intelligence-ai-governance.md)
 - [`CW-004E Master Contract`](docs/codex/CW-004E-master-implementation-boundary.md)
@@ -33,6 +35,7 @@ Observation foundation with one forward Migration, Kernel Commands and strict AP
 - [`AI Governance Model`](docs/product-intelligence/14-ai-governance-model.md)
 - [`Commerce Adapter Boundary`](docs/product-intelligence/15-commerce-adapter-boundary.md)
 - [`CW-004E-B Acceptance`](docs/acceptance/CW-004E-B-acceptance.md)
+- [`CW-004E-D Acceptance`](docs/acceptance/CW-004E-D-acceptance.md)
 
 ## Prerequisites
 
@@ -86,6 +89,8 @@ Endpoints:
   `/api/v1/product-*`, `/api/v1/trade-items`, and `/api/v1/schema-*`
 - Knowledge API: tenant-authenticated `/api/v1/facts`, `/api/v1/evidence`,
   `/api/v1/review-tasks`, and `/api/v1/data-quality-issues`
+- Experiment API: tenant-authenticated `/api/v1/experiments`,
+  `/api/v1/experiment-runs`, and `/api/v1/experiment-learnings`
 - Node worker readiness: <http://localhost:3002/health/ready>
 - AI worker readiness: <http://localhost:8000/health/ready>
 - MinIO console: <http://localhost:9001>

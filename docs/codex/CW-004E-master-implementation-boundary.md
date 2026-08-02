@@ -1,6 +1,6 @@
 # CW-004E Market Intelligence & AI Governance Foundation 总实施合同
 
-Status: LOCKED — DOCUMENTATION PHASE  
+Status: LOCKED — A/B/C ACCEPTED; D IMPLEMENTED, AWAITING HUMAN RE-REVIEW
 Base Commit: `cc6427fc53fb569e75b483f94a10be1c533c4103`  
 Base Status: CW-004D ACCEPTED  
 Decision Date: 2026-07-31
@@ -14,7 +14,8 @@ Opportunity、Experiment、AI Governance与Commerce Adapter的正式合同。本
 ## 2. 权威范围与优先级
 
 本合同和[ADR-019](../adr/ADR-019-market-intelligence-ai-governance.md)是CW-004E
-实施的权威边界。旧`CW-004E-peripheral-skeletons-task.md`保留为PI-DOC历史基线；
+实施的权威边界。当前实施状态不改变本合同的锁定依赖和范围。旧
+`CW-004E-peripheral-skeletons-task.md`保留为PI-DOC历史基线；
 其中Offer、Listing和Commercial对象不再属于CW-004E，统一由CW-004F承接。
 
 以下是实施依赖顺序，不是业务领域流程：

@@ -634,4 +634,35 @@ MarketObservation每行表示一个Revision，使用`NUMERIC(24,8)`保存Metric 
 Source、Hash、Metric、Unit、Geography、Method、License、Allowed Usage及两个时间均受
 Check约束。`market_observation_revision_insert_guard`验证连续前驱；
 `market_observation_history_guard`禁止正文修改和物理删除，只允许受控Publish与
-Supersede状态变化。正式Migration总数为26；CW-004E-C/D/E与CW-004F未实施。
+Supersede状态变化。正式Migration总数为26；CW-004E-B已于2026-08-02完成人工验收。
+
+## 20. CW-004E-D Experiment and Learning物理基线
+
+基于已接受的CW-004E-C Opportunity基线，唯一前向Migration
+`20260802000200_cw004e_experiment_learning_foundation`新增：
+
+```text
+experiment_experiment
+experiment_run
+experiment_measurement
+experiment_learning
+```
+
+四表Tenant ID非空，全部`ENABLE/FORCE RLS`并绑定`omnicommerce_app`。Experiment到
+OpportunityHypothesis、Run到Experiment、Measurement到Experiment/Run、Learning到
+Experiment/Hypothesis，以及全部Member引用均使用Tenant复合外键。
+
+Experiment只允许`DRAFT → READY → ACTIVE → COMPLETED`及非终态取消；DRAFT内容可由
+乐观并发、幂等Command更新，离开DRAFT后冻结。Ready冻结规范Hypothesis与SUPPORTS
+快照。Run只允许PLANNED、RUNNING和三个终态的锁定转换。Measurement是append-only；
+Learning只从COMPLETED Experiment产生并使用独立人工审核状态机。四类历史均禁止物理
+删除，生命周期时间、Reason和`rowVersion + 1`由Check与Trigger保护。
+
+`experiment_experiment_cross_table_guard`、`experiment_run_parent_guard`、
+`experiment_measurement_parent_guard`和`experiment_learning_parent_guard`在数据库层
+验证Ready/Complete条件、父状态、Tenant与父对象关系。Ready与Support追加均先锁定
+Hypothesis；所有Experiment状态转换与Create Run先以相同顺序锁定Experiment，Complete
+还要求不存在非终态Run。Run、Measurement和Learning分别以父Experiment或Run行
+`FOR UPDATE`锁分配严格递增编号。Measurement Payload、Hypothesis Snapshot和
+Experiment Snapshot使用规范JSON及SHA-256。当前正式Migration总数为28；CW-004E-D
+等待人工复审，CW-004E-E与CW-004F未开始。

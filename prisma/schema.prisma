@@ -357,6 +357,36 @@ enum OpportunityHypothesisStatus {
   RETIRED
 }
 
+enum ExperimentStatus {
+  DRAFT
+  READY
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum ExperimentRunStatus {
+  PLANNED
+  RUNNING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+}
+
+enum ExperimentLearningOutcome {
+  SUPPORTS_HYPOTHESIS
+  WEAKENS_HYPOTHESIS
+  INCONCLUSIVE
+  OPERATIONAL_ONLY
+}
+
+enum ExperimentLearningStatus {
+  PROPOSED
+  PENDING_REVIEW
+  ACCEPTED
+  REJECTED
+}
+
 enum FactSubjectType {
   PRODUCT_FAMILY
   PRODUCT_MODEL
@@ -592,6 +622,10 @@ model Organization {
   opportunityHypotheses   OpportunityHypothesis[]
   opportunitySupportLinks OpportunitySupportLink[]
   opportunityAssessments  OpportunityAssessment[]
+  experiments             Experiment[]
+  experimentRuns          ExperimentRun[]
+  experimentMeasurements  ExperimentMeasurement[]
+  experimentLearnings     ExperimentLearning[]
 
   @@map("organization")
 }
@@ -618,6 +652,11 @@ model OrganizationMember {
   ownedHypotheses         OpportunityHypothesis[]  @relation("OpportunityHypothesisOwner")
   createdOpportunityLinks OpportunitySupportLink[] @relation("OpportunitySupportCreatedBy")
   opportunityAssessments  OpportunityAssessment[]  @relation("OpportunityAssessmentAssessor")
+  ownedExperiments        Experiment[]             @relation("ExperimentOwner")
+  operatedExperimentRuns  ExperimentRun[]          @relation("ExperimentRunOperator")
+  recordedMeasurements    ExperimentMeasurement[]  @relation("ExperimentMeasurementRecorder")
+  proposedLearnings       ExperimentLearning[]     @relation("ExperimentLearningProposer")
+  reviewedLearnings       ExperimentLearning[]     @relation("ExperimentLearningReviewer")
 
   @@unique([organizationId, userId])
   @@unique([organizationId, id])
@@ -2017,6 +2056,8 @@ model OpportunityHypothesis {
   ownerMember           OrganizationMember          @relation("OpportunityHypothesisOwner", fields: [organizationId, ownerMemberId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "opportunity_hypothesis_org_owner_fkey")
   supportLinks          OpportunitySupportLink[]
   assessments           OpportunityAssessment[]
+  experiments           Experiment[]
+  experimentLearnings   ExperimentLearning[]
 
   @@unique([organizationId, id], map: "opportunity_hypothesis_org_id_key")
   @@unique([organizationId, candidateId], map: "opportunity_hypothesis_org_candidate_key")
@@ -2072,4 +2113,123 @@ model OpportunityAssessment {
   @@unique([organizationId, hypothesisId, assessmentNo], map: "opportunity_assessment_org_hypothesis_no_key")
   @@index([organizationId, hypothesisId, createdAt, id], map: "opportunity_assessment_org_hypothesis_created_id_idx")
   @@map("opportunity_assessment")
+}
+
+model Experiment {
+  id                     String                  @id @default(uuid()) @db.Uuid
+  organizationId         String                  @map("organization_id") @db.Uuid
+  hypothesisId           String                  @map("hypothesis_id") @db.Uuid
+  ownerMemberId          String                  @map("owner_member_id") @db.Uuid
+  title                  String
+  objective              String
+  method                 String
+  successCriteria        String                  @map("success_criteria")
+  failureCriteria        String                  @map("failure_criteria")
+  measurementPlan        Json                    @map("measurement_plan")
+  status                 ExperimentStatus        @default(DRAFT)
+  rowVersion             Int                     @default(1) @map("row_version")
+  hypothesisVersion      Int?                    @map("hypothesis_version")
+  hypothesisSnapshot     Json?                   @map("hypothesis_snapshot")
+  hypothesisSnapshotHash String?                 @map("hypothesis_snapshot_hash")
+  startedAt              DateTime?               @map("started_at") @db.Timestamptz(6)
+  completedAt            DateTime?               @map("completed_at") @db.Timestamptz(6)
+  cancelledAt            DateTime?               @map("cancelled_at") @db.Timestamptz(6)
+  cancellationReason     String?                 @map("cancellation_reason")
+  createdAt              DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization           Organization            @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "experiment_experiment_organization_id_fkey")
+  hypothesis             OpportunityHypothesis   @relation(fields: [organizationId, hypothesisId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "experiment_experiment_org_hypothesis_fkey")
+  ownerMember            OrganizationMember      @relation("ExperimentOwner", fields: [organizationId, ownerMemberId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "experiment_experiment_org_owner_fkey")
+  runs                   ExperimentRun[]
+  measurements           ExperimentMeasurement[]
+  learnings              ExperimentLearning[]
+
+  @@unique([organizationId, id], map: "experiment_experiment_org_id_key")
+  @@index([organizationId, hypothesisId, status, createdAt, id], map: "experiment_experiment_org_hypothesis_status_idx")
+  @@map("experiment_experiment")
+}
+
+model ExperimentRun {
+  id                 String                  @id @default(uuid()) @db.Uuid
+  organizationId     String                  @map("organization_id") @db.Uuid
+  experimentId       String                  @map("experiment_id") @db.Uuid
+  runNo              Int                     @map("run_no")
+  operatorMemberId   String                  @map("operator_member_id") @db.Uuid
+  status             ExperimentRunStatus     @default(PLANNED)
+  rowVersion         Int                     @default(1) @map("row_version")
+  executionContext   Json                    @map("execution_context")
+  startedAt          DateTime?               @map("started_at") @db.Timestamptz(6)
+  finishedAt         DateTime?               @map("finished_at") @db.Timestamptz(6)
+  failureReason      String?                 @map("failure_reason")
+  cancellationReason String?                 @map("cancellation_reason")
+  createdAt          DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization       Organization            @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "experiment_run_organization_id_fkey")
+  experiment         Experiment              @relation(fields: [organizationId, experimentId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "experiment_run_org_experiment_fkey")
+  operatorMember     OrganizationMember      @relation("ExperimentRunOperator", fields: [organizationId, operatorMemberId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "experiment_run_org_operator_fkey")
+  measurements       ExperimentMeasurement[]
+
+  @@unique([organizationId, id], map: "experiment_run_org_id_key")
+  @@unique([organizationId, experimentId, runNo], map: "experiment_run_org_experiment_no_key")
+  @@unique([organizationId, experimentId, id], map: "experiment_run_org_experiment_id_key")
+  @@index([organizationId, experimentId, status, runNo], map: "experiment_run_org_experiment_status_idx")
+  @@map("experiment_run")
+}
+
+model ExperimentMeasurement {
+  id                 String             @id @default(uuid()) @db.Uuid
+  organizationId     String             @map("organization_id") @db.Uuid
+  experimentId       String             @map("experiment_id") @db.Uuid
+  runId              String             @map("run_id") @db.Uuid
+  measurementNo      Int                @map("measurement_no")
+  metricKey          String             @map("metric_key")
+  metricLabel        String             @map("metric_label")
+  value              Json
+  unit               String?
+  observedAt         DateTime           @map("observed_at") @db.Timestamptz(6)
+  recordedByMemberId String             @map("recorded_by_member_id") @db.Uuid
+  payloadHash        String             @map("payload_hash")
+  createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  organization       Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "experiment_measurement_organization_id_fkey")
+  experiment         Experiment         @relation(fields: [organizationId, experimentId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "experiment_measurement_org_experiment_fkey")
+  run                ExperimentRun      @relation(fields: [organizationId, experimentId, runId], references: [organizationId, experimentId, id], onDelete: Restrict, onUpdate: NoAction, map: "experiment_measurement_org_run_fkey")
+  recordedByMember   OrganizationMember @relation("ExperimentMeasurementRecorder", fields: [organizationId, recordedByMemberId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "experiment_measurement_org_recorder_fkey")
+
+  @@unique([organizationId, id], map: "experiment_measurement_org_id_key")
+  @@unique([organizationId, runId, measurementNo], map: "experiment_measurement_org_run_no_key")
+  @@index([organizationId, experimentId, runId, measurementNo], map: "experiment_measurement_org_experiment_run_idx")
+  @@map("experiment_measurement")
+}
+
+model ExperimentLearning {
+  id                     String                    @id @default(uuid()) @db.Uuid
+  organizationId         String                    @map("organization_id") @db.Uuid
+  experimentId           String                    @map("experiment_id") @db.Uuid
+  hypothesisId           String                    @map("hypothesis_id") @db.Uuid
+  learningNo             Int                       @map("learning_no")
+  proposedByMemberId     String                    @map("proposed_by_member_id") @db.Uuid
+  reviewedByMemberId     String?                   @map("reviewed_by_member_id") @db.Uuid
+  outcome                ExperimentLearningOutcome
+  statement              String
+  implication            String
+  status                 ExperimentLearningStatus  @default(PROPOSED)
+  rowVersion             Int                       @default(1) @map("row_version")
+  submittedAt            DateTime?                 @map("submitted_at") @db.Timestamptz(6)
+  reviewedAt             DateTime?                 @map("reviewed_at") @db.Timestamptz(6)
+  acceptanceReason       String?                   @map("acceptance_reason")
+  rejectionReason        String?                   @map("rejection_reason")
+  experimentSnapshot     Json                      @map("experiment_snapshot")
+  experimentSnapshotHash String                    @map("experiment_snapshot_hash")
+  createdAt              DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization           Organization              @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "experiment_learning_organization_id_fkey")
+  experiment             Experiment                @relation(fields: [organizationId, experimentId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "experiment_learning_org_experiment_fkey")
+  hypothesis             OpportunityHypothesis     @relation(fields: [organizationId, hypothesisId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "experiment_learning_org_hypothesis_fkey")
+  proposedByMember       OrganizationMember        @relation("ExperimentLearningProposer", fields: [organizationId, proposedByMemberId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "experiment_learning_org_proposer_fkey")
+  reviewedByMember       OrganizationMember?       @relation("ExperimentLearningReviewer", fields: [organizationId, reviewedByMemberId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "experiment_learning_org_reviewer_fkey")
+
+  @@unique([organizationId, id], map: "experiment_learning_org_id_key")
+  @@unique([organizationId, experimentId, learningNo], map: "experiment_learning_org_experiment_no_key")
+  @@index([organizationId, experimentId, status, learningNo], map: "experiment_learning_org_experiment_status_idx")
+  @@map("experiment_learning")
 }

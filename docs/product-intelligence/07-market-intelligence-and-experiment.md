@@ -81,7 +81,9 @@ OBSERVATIONAL
 
 - Hypothesis：`DRAFT → READY_FOR_ASSESSMENT → ACTIVE → SUPPORTED /
   NOT_SUPPORTED / INCONCLUSIVE / RETIRED`。
-- Experiment：`DRAFT → READY → RUNNING → STOPPED → ANALYZED → DECIDED`。
+- CW-004E-D治理状态：`DRAFT → READY → ACTIVE → COMPLETED`，非终态可进入
+  `CANCELLED`。远期统计Experiment Revision、STOPPED、ANALYZED和DECIDED状态继续
+  延后，不属于当前物理模型。
 - 实验开始前冻结Hypothesis、一个Primary Metric、Guardrail和停止规则。
 - Assignment与Exposure分离。
 - 样本不足只能为`INCONCLUSIVE`，不能宣布胜者。
@@ -102,8 +104,10 @@ OBSERVATIONAL
 
 ### CW-004 SCOPE
 
-CW-004E只创建Market Observation、Opportunity Hypothesis、Experiment和
-Learning Record骨架，验证来源、时间、证伪条件和关联不变量。CW-004不实现采集、
+CW-004E-D已创建`Experiment`、`ExperimentRun`、不可变`ExperimentMeasurement`和
+`ExperimentLearning`治理基础，冻结Hypothesis/Support与Experiment结果快照，并验证
+来源、时间、状态、编号和关联不变量。DRAFT Experiment可在强并发与幂等约束下更新；
+数据库跨表Trigger和统一父行锁序保护Ready、Complete及子对象创建。CW-004不实现采集、
 自动评分、分流或统计分析。
 
 ## 8. 明确延后范围
@@ -129,7 +133,7 @@ Exposure埋点、统计显著性、Guardrail计算、自动Decision和模型权�
 
 - Observation保存Source、License、Collected At、Metric Definition和Snapshot；
 - Hypothesis包含依据、证伪条件、潜力、置信度和执行风险分量；
-- Experiment与Learning可关联并引用冻结版本；
+- Experiment与Learning已通过规范Snapshot及SHA-256引用冻结版本；
 - Schema允许记录证据等级和Integrity Assessment，但不声称统计引擎已实现；
 - 全部网络调用由Stub替代；
 - 所有对象受Tenant RLS和复合约束保护。

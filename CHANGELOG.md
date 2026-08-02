@@ -7,8 +7,8 @@
 - CW-004C Assets, Documents, and Import Foundation was human validated and
   accepted on 2026-07-30. CW-004D Facts, Evidence, and Governance Foundation
   was human validated and accepted on 2026-07-31. CW-004E-A is accepted;
-  CW-004E-B is implemented and awaiting human re-review. CW-004E-C/D/E and
-  CW-004F have not started.
+  CW-004E-B and CW-004E-C are accepted. CW-004E-D is implemented and awaiting
+  human re-review; CW-004E-E and CW-004F have not started.
 
 ### Documentation
 
@@ -22,6 +22,13 @@
   Marketplace execution to CW-004F; real AI and platform APIs remain prohibited.
 
 ### Added
+
+- CW-004E-D governed Experiment, Run, immutable Measurement and independently
+  reviewed Learning foundation with deterministic Hypothesis/Experiment
+  snapshots, one forward Migration, forced tenant RLS, four permissions, eight
+  event allowlists, Kernel Commands and 23 strict HTTP operations. First-review
+  hardening adds database cross-table guards, serialized Ready/Support and
+  Complete/Create Run locks, and an idempotent DRAFT Experiment update API.
 
 - CW-004E-B Country, Market, Segment, Channel and immutable row-per-revision
   Market Observation foundation with one forward Migration, forced tenant RLS,

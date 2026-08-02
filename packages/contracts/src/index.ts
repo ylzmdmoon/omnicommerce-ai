@@ -1077,6 +1077,172 @@ export interface OpportunityAssessmentListResponse {
   meta: MarketPageMeta;
 }
 
+export type ExperimentStatus =
+  | "DRAFT"
+  | "READY"
+  | "ACTIVE"
+  | "COMPLETED"
+  | "CANCELLED";
+export type ExperimentRunStatus =
+  | "PLANNED"
+  | "RUNNING"
+  | "SUCCEEDED"
+  | "FAILED"
+  | "CANCELLED";
+export type ExperimentLearningOutcome =
+  | "SUPPORTS_HYPOTHESIS"
+  | "WEAKENS_HYPOTHESIS"
+  | "INCONCLUSIVE"
+  | "OPERATIONAL_ONLY";
+export type ExperimentLearningStatus =
+  | "PROPOSED"
+  | "PENDING_REVIEW"
+  | "ACCEPTED"
+  | "REJECTED";
+
+export interface CreateExperimentRequest {
+  hypothesisId: string;
+  ownerMemberId: string;
+  title: string;
+  objective: string;
+  method: string;
+  successCriteria: string;
+  failureCriteria: string;
+  measurementPlan: Record<string, unknown>;
+}
+export interface UpdateExperimentRequest {
+  ownerMemberId?: string;
+  title?: string;
+  objective?: string;
+  method?: string;
+  successCriteria?: string;
+  failureCriteria?: string;
+  measurementPlan?: Record<string, unknown>;
+}
+export interface CreateExperimentRunRequest {
+  operatorMemberId: string;
+  executionContext: Record<string, unknown>;
+}
+export interface RecordExperimentMeasurementRequest {
+  metricKey: string;
+  metricLabel: string;
+  value: unknown;
+  unit?: string | null;
+  observedAt: string;
+}
+export interface CreateExperimentLearningRequest {
+  outcome: ExperimentLearningOutcome;
+  statement: string;
+  implication: string;
+}
+export interface ExperimentReasonRequest { reason: string }
+
+export interface ExperimentResource {
+  id: string;
+  hypothesisId: string;
+  ownerMemberId: string;
+  title: string;
+  status: ExperimentStatus;
+  version: number;
+  hypothesisVersion: number | null;
+  hypothesisSnapshotHash: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  cancelledAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface ExperimentDetailResource extends ExperimentResource {
+  objective: string;
+  method: string;
+  successCriteria: string;
+  failureCriteria: string;
+  measurementPlan: Record<string, unknown>;
+  hypothesisSnapshot: Record<string, unknown> | null;
+  cancellationReason: string | null;
+}
+export interface ExperimentRunResource {
+  id: string;
+  experimentId: string;
+  runNo: number;
+  operatorMemberId: string;
+  status: ExperimentRunStatus;
+  version: number;
+  startedAt: string | null;
+  finishedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface ExperimentRunDetailResource extends ExperimentRunResource {
+  executionContext: Record<string, unknown>;
+  failureReason: string | null;
+  cancellationReason: string | null;
+}
+export interface ExperimentMeasurementResource {
+  id: string;
+  experimentId: string;
+  runId: string;
+  measurementNo: number;
+  metricKey: string;
+  metricLabel: string;
+  value: unknown;
+  unit: string | null;
+  observedAt: string;
+  recordedByMemberId: string;
+  payloadHash: string;
+  createdAt: string;
+  version: 1;
+}
+export interface ExperimentLearningResource {
+  id: string;
+  experimentId: string;
+  hypothesisId: string;
+  learningNo: number;
+  proposedByMemberId: string;
+  outcome: ExperimentLearningOutcome;
+  status: ExperimentLearningStatus;
+  version: number;
+  experimentSnapshotHash: string;
+  submittedAt: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface ExperimentLearningDetailResource extends ExperimentLearningResource {
+  reviewedByMemberId: string | null;
+  statement: string;
+  implication: string;
+  acceptanceReason: string | null;
+  rejectionReason: string | null;
+  experimentSnapshot: Record<string, unknown>;
+}
+export interface ExperimentCommandResponse {
+  data: {
+    id: string;
+    resourceType:
+      | "EXPERIMENT"
+      | "EXPERIMENT_RUN"
+      | "EXPERIMENT_MEASUREMENT"
+      | "EXPERIMENT_LEARNING";
+    status: string;
+    version: number;
+    experimentId?: string;
+    runId?: string;
+    runNo?: number;
+    measurementNo?: number;
+    learningNo?: number;
+    payloadHash?: string;
+  };
+  meta: ResponseMeta;
+}
+export interface ExperimentResponse { data: ExperimentDetailResource; meta: ResponseMeta }
+export interface ExperimentListResponse { data: ExperimentResource[]; meta: MarketPageMeta }
+export interface ExperimentRunResponse { data: ExperimentRunDetailResource; meta: ResponseMeta }
+export interface ExperimentRunListResponse { data: ExperimentRunResource[]; meta: MarketPageMeta }
+export interface ExperimentMeasurementListResponse { data: ExperimentMeasurementResource[]; meta: MarketPageMeta }
+export interface ExperimentLearningResponse { data: ExperimentLearningDetailResource; meta: ResponseMeta }
+export interface ExperimentLearningListResponse { data: ExperimentLearningResource[]; meta: MarketPageMeta }
+
 export interface SystemInfoResponse {
   data: {
     version: string;

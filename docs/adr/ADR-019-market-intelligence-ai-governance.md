@@ -1,6 +1,6 @@
 # ADR-019：Market Intelligence 与 AI Governance 边界
 
-Status: LOCKED — CW-004E-A AND CW-004E-B ACCEPTED
+Status: LOCKED — CW-004E-A/B/C ACCEPTED; CW-004E-D IMPLEMENTED, AWAITING HUMAN RE-REVIEW
 Date: 2026-07-31  
 Implementation Milestone: CW-004E
 
@@ -115,6 +115,21 @@ Kernel事务同时写Audit、Entity Revision、Outbox与Idempotency结果。
 
 该实现没有引入Opportunity、Experiment、Learning、Marketplace Provider或任何真实
 外部采集。Observation仍是外部信号而非Fact、Evidence或Verified Knowledge。
+
+### Decision 009: Experiment Results and Learning Are Governed Separately
+
+CW-004E-D使用`Experiment`、`ExperimentRun`、`ExperimentMeasurement`和
+`ExperimentLearning`形成最小治理闭环。Experiment在READY时冻结当前ACTIVE
+Opportunity Hypothesis及有效SUPPORTS快照；Run表达一次执行；Measurement是不可变
+追加记录；Learning只可从COMPLETED Experiment提出并接受独立人工审核。
+
+Experiment与Learning快照使用规范JSON和SHA-256。Ready与Support追加先以相同顺序
+锁定Hypothesis，所有Experiment状态转换与Run创建先锁定Experiment，避免快照撕裂及
+Complete/Create Run竞态。Run、Measurement和Learning编号以父行锁串行分配；数据库
+跨表Trigger保护Ready、Complete、Run、Measurement、Learning的父状态和父子Tenant/
+对象关系，历史Trigger继续保护生命周期时间、正文冻结和禁止删除。Learning
+被接受只表示组织学习完成治理确认，不自动改变Hypothesis、Fact、Evidence、Observation
+或Commerce对象。本阶段不实现统计分析、流量分配、自动Winner或外部执行。
 
 ## Work-package ownership
 

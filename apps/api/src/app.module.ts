@@ -11,6 +11,7 @@ import { HealthController } from "./health.controller.js";
 import { HttpProblemFilter } from "./http-problem.filter.js";
 import { KnowledgeModule } from "./knowledge/knowledge.module.js";
 import { MarketIntelligenceModule } from "./market-intelligence/market-intelligence.module.js";
+import { OpportunityModule } from "./opportunity/opportunity.module.js";
 import { PlatformModule } from "./platform/platform.module.js";
 import { ProductCoreModule } from "./product-core/product-core.module.js";
 import { StructuredLogger } from "./structured-logger.service.js";
@@ -24,7 +25,8 @@ import { SystemController } from "./system.controller.js";
     ProductCoreModule,
     AssetsModule,
     KnowledgeModule,
-    MarketIntelligenceModule
+    MarketIntelligenceModule,
+    OpportunityModule
   ],
   controllers: [HealthController, SystemController],
   providers: [

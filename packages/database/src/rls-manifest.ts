@@ -338,5 +338,25 @@ export const RLS_MANIFEST: readonly RlsManifestEntry[] = [
     table: "market_observation",
     tenantColumn: "organization_id",
     policy: "tenant_isolation_market_observation"
+  },
+  {
+    table: "opportunity_candidate",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_opportunity_candidate"
+  },
+  {
+    table: "opportunity_hypothesis",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_opportunity_hypothesis"
+  },
+  {
+    table: "opportunity_support_link",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_opportunity_support_link"
+  },
+  {
+    table: "opportunity_assessment",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_opportunity_assessment"
   }
 ];

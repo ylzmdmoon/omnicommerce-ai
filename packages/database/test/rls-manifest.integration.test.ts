@@ -620,6 +620,67 @@ describe("CW-004A tenant isolation", () => {
   });
 });
 
+describe("CW-004E-C Opportunity RLS manifest coverage", () => {
+  const opportunityTables = [
+    "opportunity_candidate",
+    "opportunity_hypothesis",
+    "opportunity_support_link",
+    "opportunity_assessment"
+  ] as const;
+
+  it("forces RLS and binds omnicommerce_app on all four Opportunity tables", async () => {
+    for (const table of opportunityTables) {
+      expect(RLS_MANIFEST).toContainEqual({
+        table,
+        tenantColumn: "organization_id",
+        policy: `tenant_isolation_${table}`
+      });
+    }
+    const states = await prisma.$queryRaw<
+      Array<{ table: string; enabled: boolean; forced: boolean }>
+    >`
+      SELECT
+        c.relname AS "table",
+        c.relrowsecurity AS "enabled",
+        c.relforcerowsecurity AS "forced"
+      FROM pg_class AS c
+      JOIN pg_namespace AS n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'public'
+        AND c.relname = ANY(${[...opportunityTables]})
+      ORDER BY c.relname
+    `;
+    expect(states).toHaveLength(4);
+    expect(states.every(({ enabled, forced }) => enabled && forced)).toBe(true);
+    const policies = await prisma.$queryRaw<
+      Array<{
+        table: string;
+        command: string;
+        roles: string[];
+        using: string | null;
+        check: string | null;
+      }>
+    >`
+      SELECT
+        tablename AS "table",
+        cmd AS "command",
+        roles,
+        qual AS "using",
+        with_check AS "check"
+      FROM pg_policies
+      WHERE schemaname = 'public'
+        AND tablename = ANY(${[...opportunityTables]})
+      ORDER BY tablename
+    `;
+    expect(policies).toHaveLength(4);
+    for (const policy of policies) {
+      expect(policy.command).toBe("ALL");
+      expect(policy.roles).toContain(RLS_POLICY_ROLE);
+      expect(policy.using).toContain("platform_current_tenant_id");
+      expect(policy.check).toContain("platform_current_tenant_id");
+    }
+  });
+});
+
 describe("CW-004B GLOBAL Schema Registry write protection", () => {
   it("keeps all four GLOBAL tables read-only while TENANT rows remain manageable", async () => {
     const organizationId = await createOrganization(

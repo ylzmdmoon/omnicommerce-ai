@@ -1230,6 +1230,272 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/opportunity-candidates:
+    post:
+      operationId: createHumanOpportunityCandidate
+      description: Creates a governed HUMAN_PROPOSED Candidate; it is not a Fact or automatic decision.
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateHumanOpportunityCandidateRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/OpportunityCommandCreated'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    get:
+      operationId: listOpportunityCandidates
+      parameters:
+        - $ref: '#/components/parameters/PageLimit'
+        - $ref: '#/components/parameters/PageCursor'
+      responses:
+        '200': {$ref: '#/components/responses/OpportunityCandidateCollection'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/opportunity-candidates/from-ai:
+    post:
+      operationId: createAIOpportunityCandidate
+      description: Derives the proposal exclusively from an accepted OPPORTUNITY_PROPOSAL AI Output Candidate; never auto-accepts it.
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateAIOpportunityCandidateRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/OpportunityCommandCreated'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/opportunity-candidates/{id}:
+    get:
+      operationId: getOpportunityCandidate
+      parameters: [{$ref: '#/components/parameters/ResourceId'}]
+      responses:
+        '200': {$ref: '#/components/responses/OpportunityCandidateFound'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/opportunity-candidates/{id}/submit:
+    post:
+      operationId: submitOpportunityCandidate
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}
+      responses:
+        '200': {$ref: '#/components/responses/OpportunityCommandOk'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/opportunity-candidates/{id}/accept:
+    post:
+      operationId: acceptOpportunityCandidate
+      description: Human reviewer command that atomically creates one DRAFT Hypothesis and immutable Support Links.
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody: {$ref: '#/components/requestBodies/OpportunityReason'}
+      responses:
+        '200': {$ref: '#/components/responses/OpportunityCommandOk'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/opportunity-candidates/{id}/reject:
+    post:
+      operationId: rejectOpportunityCandidate
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody: {$ref: '#/components/requestBodies/OpportunityReason'}
+      responses:
+        '200': {$ref: '#/components/responses/OpportunityCommandOk'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/opportunity-candidates/{id}/expire:
+    post:
+      operationId: expireOpportunityCandidate
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody: {$ref: '#/components/requestBodies/OpportunityReason'}
+      responses:
+        '200': {$ref: '#/components/responses/OpportunityCommandOk'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/opportunity-hypotheses:
+    get:
+      operationId: listOpportunityHypotheses
+      parameters:
+        - $ref: '#/components/parameters/PageLimit'
+        - $ref: '#/components/parameters/PageCursor'
+      responses:
+        '200': {$ref: '#/components/responses/OpportunityHypothesisCollection'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/opportunity-hypotheses/{id}:
+    get:
+      operationId: getOpportunityHypothesis
+      parameters: [{$ref: '#/components/parameters/ResourceId'}]
+      responses:
+        '200': {$ref: '#/components/responses/OpportunityHypothesisFound'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/opportunity-hypotheses/{id}/support-links:
+    get:
+      operationId: listOpportunitySupportLinks
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/PageLimit'
+        - $ref: '#/components/parameters/PageCursor'
+      responses:
+        '200': {$ref: '#/components/responses/OpportunitySupportCollection'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    post:
+      operationId: addOpportunitySupportLink
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OpportunitySupportReference'}
+      responses:
+        '201': {$ref: '#/components/responses/OpportunityCommandCreated'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/opportunity-hypotheses/{id}/assessments:
+    get:
+      operationId: listOpportunityAssessments
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/PageLimit'
+        - $ref: '#/components/parameters/PageCursor'
+      responses:
+        '200': {$ref: '#/components/responses/OpportunityAssessmentCollection'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    post:
+      operationId: createOpportunityAssessment
+      description: Stores three explicit human-entered scores independently; no opaque aggregate score is calculated.
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateOpportunityAssessmentRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/OpportunityCommandCreated'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/opportunity-hypotheses/{id}/ready:
+    post:
+      operationId: markOpportunityHypothesisReady
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}
+      responses:
+        '200': {$ref: '#/components/responses/OpportunityCommandOk'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/opportunity-hypotheses/{id}/activate:
+    post:
+      operationId: activateOpportunityHypothesis
+      description: Human decision requiring a current Assessment; scores never auto-activate the Hypothesis.
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ActivateOpportunityHypothesisRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/OpportunityCommandOk'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/opportunity-hypotheses/{id}/conclude:
+    post:
+      operationId: concludeOpportunityHypothesis
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ConcludeOpportunityHypothesisRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/OpportunityCommandOk'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/opportunity-hypotheses/{id}/retire:
+    post:
+      operationId: retireOpportunityHypothesis
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody: {$ref: '#/components/requestBodies/OpportunityReason'}
+      responses:
+        '200': {$ref: '#/components/responses/OpportunityCommandOk'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
 components:
   parameters:
     ResourceId:
@@ -1273,7 +1539,76 @@ components:
           schema:
             type: object
             additionalProperties: false
+    OpportunityReason:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/OpportunityReasonRequest'}
   responses:
+    OpportunityCommandCreated:
+      description: Opportunity resource created atomically with Audit, Revision, Outbox and Idempotency.
+      headers:
+        ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}
+        Cache-Control: {schema: {type: string, const: no-store}}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/OpportunityCommandResponse'}
+    OpportunityCommandOk:
+      description: Versioned Opportunity command completed atomically.
+      headers:
+        ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}
+        Cache-Control: {schema: {type: string, const: no-store}}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/OpportunityCommandResponse'}
+    OpportunityCandidateCollection:
+      description: Cursor-paginated Candidate collection.
+      headers:
+        ETag: {schema: {type: string, pattern: '^"sha256-[0-9a-f]{64}"$'}}
+        Cache-Control: {schema: {type: string, const: no-store}}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/OpportunityCandidateListResponse'}
+    OpportunityCandidateFound:
+      description: One governed Opportunity Candidate.
+      headers:
+        ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}
+        Cache-Control: {schema: {type: string, const: no-store}}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/OpportunityCandidateResponse'}
+    OpportunityHypothesisCollection:
+      description: Cursor-paginated Hypothesis collection.
+      headers:
+        ETag: {schema: {type: string, pattern: '^"sha256-[0-9a-f]{64}"$'}}
+        Cache-Control: {schema: {type: string, const: no-store}}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/OpportunityHypothesisListResponse'}
+    OpportunityHypothesisFound:
+      description: One governed Opportunity Hypothesis.
+      headers:
+        ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}
+        Cache-Control: {schema: {type: string, const: no-store}}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/OpportunityHypothesisResponse'}
+    OpportunitySupportCollection:
+      description: Cursor-paginated immutable Support Link collection.
+      headers:
+        ETag: {schema: {type: string, pattern: '^"sha256-[0-9a-f]{64}"$'}}
+        Cache-Control: {schema: {type: string, const: no-store}}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/OpportunitySupportLinkListResponse'}
+    OpportunityAssessmentCollection:
+      description: Cursor-paginated immutable Assessment history.
+      headers:
+        ETag: {schema: {type: string, pattern: '^"sha256-[0-9a-f]{64}"$'}}
+        Cache-Control: {schema: {type: string, const: no-store}}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/OpportunityAssessmentListResponse'}
     MarketCommandCreated:
       description: Market Intelligence aggregate created atomically with Kernel records.
       headers:
@@ -1579,6 +1914,231 @@ components:
       in: cookie
       name: omnicommerce_refresh
   schemas:
+    OpportunitySupportReference:
+      type: object
+      additionalProperties: false
+      required: [sourceType, sourceId, sourceVersion, relation]
+      properties:
+        sourceType: {type: string, enum: [FACT_REVISION, EVIDENCE_REVISION, MARKET_OBSERVATION]}
+        sourceId: {type: string, format: uuid}
+        sourceVersion: {type: integer, minimum: 1}
+        relation: {type: string, enum: [SUPPORTS, CONTRADICTS, CONTEXT_ONLY]}
+    CreateHumanOpportunityCandidateRequest:
+      type: object
+      additionalProperties: false
+      required: [marketId, proposedOwnerMemberId, title, hypothesisStatement, falsificationCriteria, proposedSupportLinks]
+      properties:
+        marketId: {type: string, format: uuid}
+        segmentId: {type: [string, 'null'], format: uuid}
+        proposedOwnerMemberId: {type: string, format: uuid}
+        title: {type: string, minLength: 1, maxLength: 200}
+        hypothesisStatement: {type: string, minLength: 20, maxLength: 5000}
+        falsificationCriteria: {type: string, minLength: 20, maxLength: 4000}
+        proposedSupportLinks:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items: {$ref: '#/components/schemas/OpportunitySupportReference'}
+    CreateAIOpportunityCandidateRequest:
+      type: object
+      additionalProperties: false
+      required: [aiOutputCandidateId]
+      properties:
+        aiOutputCandidateId: {type: string, format: uuid}
+    OpportunityReasonRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: {type: string, minLength: 1, maxLength: 2000}
+    CreateOpportunityAssessmentRequest:
+      type: object
+      additionalProperties: false
+      required: [potentialScore, evidenceConfidenceScore, executionRiskScore, complianceBlocked, commercialThresholdMet, summary]
+      properties:
+        potentialScore: {type: integer, minimum: 0, maximum: 100}
+        evidenceConfidenceScore: {type: integer, minimum: 0, maximum: 100}
+        executionRiskScore: {type: integer, minimum: 0, maximum: 100, description: 0 is low risk and 100 is high risk.}
+        complianceBlocked: {type: boolean}
+        commercialThresholdMet: {type: boolean}
+        summary: {type: string, minLength: 1, maxLength: 4000}
+    ActivateOpportunityHypothesisRequest:
+      type: object
+      additionalProperties: false
+      required: [assessmentId, reason]
+      properties:
+        assessmentId: {type: string, format: uuid}
+        reason: {type: string, minLength: 1, maxLength: 2000}
+    ConcludeOpportunityHypothesisRequest:
+      type: object
+      additionalProperties: false
+      required: [assessmentId, outcome, reason]
+      properties:
+        assessmentId: {type: string, format: uuid}
+        outcome: {type: string, enum: [SUPPORTED, NOT_SUPPORTED, INCONCLUSIVE]}
+        reason: {type: string, minLength: 1, maxLength: 2000}
+    OpportunityCommandResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [id, resourceType, status, version]
+          properties:
+            id: {type: string, format: uuid}
+            resourceType: {type: string, enum: [OPPORTUNITY_CANDIDATE, OPPORTUNITY_HYPOTHESIS, OPPORTUNITY_SUPPORT_LINK, OPPORTUNITY_ASSESSMENT]}
+            status: {type: string}
+            version: {type: integer, minimum: 1}
+            hypothesisId: {type: string, format: uuid}
+            assessmentNo: {type: integer, minimum: 1}
+        meta: {$ref: '#/components/schemas/ResponseMeta'}
+    OpportunityCandidateResource:
+      type: object
+      additionalProperties: false
+      required: [id, marketId, segmentId, sourceType, aiOutputCandidateId, proposedOwnerMemberId, title, hypothesisStatement, falsificationCriteria, proposedSupportLinks, status, reviewReason, reviewedByMemberId, reviewedAt, version, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        marketId: {type: string, format: uuid}
+        segmentId: {type: [string, 'null'], format: uuid}
+        sourceType: {type: string, enum: [HUMAN_PROPOSED, AI_GENERATED]}
+        aiOutputCandidateId: {type: [string, 'null'], format: uuid}
+        proposedOwnerMemberId: {type: string, format: uuid}
+        title: {type: string}
+        hypothesisStatement: {type: string}
+        falsificationCriteria: {type: string}
+        proposedSupportLinks:
+          type: array
+          items: {$ref: '#/components/schemas/OpportunitySupportReference'}
+        status: {type: string, enum: [PROPOSED, PENDING_REVIEW, ACCEPTED, REJECTED, EXPIRED]}
+        reviewReason: {type: [string, 'null']}
+        reviewedByMemberId: {type: [string, 'null'], format: uuid}
+        reviewedAt: {type: [string, 'null'], format: date-time}
+        version: {type: integer, minimum: 1}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    OpportunityHypothesisResource:
+      type: object
+      additionalProperties: false
+      required: [id, candidateId, marketId, segmentId, ownerMemberId, title, hypothesisStatement, falsificationCriteria, status, version, activatedAt, concludedAt, retiredAt, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        candidateId: {type: string, format: uuid}
+        marketId: {type: string, format: uuid}
+        segmentId: {type: [string, 'null'], format: uuid}
+        ownerMemberId: {type: string, format: uuid}
+        title: {type: string}
+        hypothesisStatement: {type: string}
+        falsificationCriteria: {type: string}
+        status: {type: string, enum: [DRAFT, READY_FOR_ASSESSMENT, ACTIVE, SUPPORTED, NOT_SUPPORTED, INCONCLUSIVE, RETIRED]}
+        version: {type: integer, minimum: 1}
+        activatedAt: {type: [string, 'null'], format: date-time}
+        concludedAt: {type: [string, 'null'], format: date-time}
+        retiredAt: {type: [string, 'null'], format: date-time}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    OpportunityHypothesisDetailResource:
+      type: object
+      additionalProperties: false
+      required: [id, candidateId, marketId, segmentId, ownerMemberId, title, hypothesisStatement, falsificationCriteria, status, version, activatedAt, activationReason, concludedAt, conclusionReason, retiredAt, retirementReason, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        candidateId: {type: string, format: uuid}
+        marketId: {type: string, format: uuid}
+        segmentId: {type: [string, 'null'], format: uuid}
+        ownerMemberId: {type: string, format: uuid}
+        title: {type: string}
+        hypothesisStatement: {type: string}
+        falsificationCriteria: {type: string}
+        status: {type: string, enum: [DRAFT, READY_FOR_ASSESSMENT, ACTIVE, SUPPORTED, NOT_SUPPORTED, INCONCLUSIVE, RETIRED]}
+        version: {type: integer, minimum: 1}
+        activatedAt: {type: [string, 'null'], format: date-time}
+        activationReason: {type: [string, 'null'], minLength: 1, maxLength: 2000, description: NFKC-normalized and trimmed human activation decision; present only after activation.}
+        concludedAt: {type: [string, 'null'], format: date-time}
+        conclusionReason: {type: [string, 'null'], minLength: 1, maxLength: 2000, description: NFKC-normalized and trimmed human conclusion decision; present only after conclusion.}
+        retiredAt: {type: [string, 'null'], format: date-time}
+        retirementReason: {type: [string, 'null'], minLength: 1, maxLength: 2000, description: NFKC-normalized and trimmed human retirement decision; present only after retirement.}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    OpportunitySupportLinkResource:
+      type: object
+      additionalProperties: false
+      required: [id, hypothesisId, sourceType, sourceId, sourceVersion, relation, createdByMemberId, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        hypothesisId: {type: string, format: uuid}
+        sourceType: {type: string, enum: [FACT_REVISION, EVIDENCE_REVISION, MARKET_OBSERVATION]}
+        sourceId: {type: string, format: uuid}
+        sourceVersion: {type: integer, minimum: 1}
+        relation: {type: string, enum: [SUPPORTS, CONTRADICTS, CONTEXT_ONLY]}
+        createdByMemberId: {type: string, format: uuid}
+        createdAt: {type: string, format: date-time}
+    OpportunityAssessmentResource:
+      type: object
+      additionalProperties: false
+      required: [id, hypothesisId, assessmentNo, hypothesisVersion, supportSnapshot, supportSnapshotHash, potentialScore, evidenceConfidenceScore, executionRiskScore, complianceBlocked, commercialThresholdMet, summary, assessedByMemberId, createdAt, version]
+      properties:
+        id: {type: string, format: uuid}
+        hypothesisId: {type: string, format: uuid}
+        assessmentNo: {type: integer, minimum: 1}
+        hypothesisVersion: {type: integer, minimum: 1}
+        supportSnapshot:
+          type: object
+          additionalProperties: true
+          description: Server-owned identifiers, versions, statuses and relations only; no source content.
+        supportSnapshotHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+        potentialScore: {type: integer, minimum: 0, maximum: 100}
+        evidenceConfidenceScore: {type: integer, minimum: 0, maximum: 100}
+        executionRiskScore: {type: integer, minimum: 0, maximum: 100}
+        complianceBlocked: {type: boolean}
+        commercialThresholdMet: {type: boolean}
+        summary: {type: string}
+        assessedByMemberId: {type: string, format: uuid}
+        createdAt: {type: string, format: date-time}
+        version: {type: integer, const: 1}
+    OpportunityCandidateResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {$ref: '#/components/schemas/OpportunityCandidateResource'}
+        meta: {$ref: '#/components/schemas/ResponseMeta'}
+    OpportunityCandidateListResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {type: array, items: {$ref: '#/components/schemas/OpportunityCandidateResource'}}
+        meta: {$ref: '#/components/schemas/MarketPageMeta'}
+    OpportunityHypothesisResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {$ref: '#/components/schemas/OpportunityHypothesisDetailResource'}
+        meta: {$ref: '#/components/schemas/ResponseMeta'}
+    OpportunityHypothesisListResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {type: array, items: {$ref: '#/components/schemas/OpportunityHypothesisResource'}}
+        meta: {$ref: '#/components/schemas/MarketPageMeta'}
+    OpportunitySupportLinkListResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {type: array, items: {$ref: '#/components/schemas/OpportunitySupportLinkResource'}}
+        meta: {$ref: '#/components/schemas/MarketPageMeta'}
+    OpportunityAssessmentListResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {type: array, items: {$ref: '#/components/schemas/OpportunityAssessmentResource'}}
+        meta: {$ref: '#/components/schemas/MarketPageMeta'}
     CreateMarketRequest:
       type: object
       additionalProperties: false

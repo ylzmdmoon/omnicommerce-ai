@@ -322,6 +322,41 @@ enum MarketObservationStatus {
   SUPERSEDED
 }
 
+enum OpportunityCandidateSourceType {
+  HUMAN_PROPOSED
+  AI_GENERATED
+}
+
+enum OpportunityCandidateStatus {
+  PROPOSED
+  PENDING_REVIEW
+  ACCEPTED
+  REJECTED
+  EXPIRED
+}
+
+enum OpportunitySupportSourceType {
+  FACT_REVISION
+  EVIDENCE_REVISION
+  MARKET_OBSERVATION
+}
+
+enum OpportunitySupportRelation {
+  SUPPORTS
+  CONTRADICTS
+  CONTEXT_ONLY
+}
+
+enum OpportunityHypothesisStatus {
+  DRAFT
+  READY_FOR_ASSESSMENT
+  ACTIVE
+  SUPPORTED
+  NOT_SUPPORTED
+  INCONCLUSIVE
+  RETIRED
+}
+
 enum FactSubjectType {
   PRODUCT_FAMILY
   PRODUCT_MODEL
@@ -553,27 +588,36 @@ model Organization {
   marketSegments          MarketSegment[]
   marketChannels          Channel[]
   marketObservations      MarketObservation[]
+  opportunityCandidates   OpportunityCandidate[]
+  opportunityHypotheses   OpportunityHypothesis[]
+  opportunitySupportLinks OpportunitySupportLink[]
+  opportunityAssessments  OpportunityAssessment[]
 
   @@map("organization")
 }
 
 model OrganizationMember {
-  id                     String                  @id @default(uuid()) @db.Uuid
-  organizationId         String                  @map("organization_id") @db.Uuid
-  userId                 String                  @map("user_id") @db.Uuid
-  status                 MembershipStatus        @default(ACTIVE)
-  createdAt              DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt              DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
-  rowVersion             Int                     @default(1) @map("row_version")
-  organization           Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  user                   UserAccount             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  memberRoles            MemberRole[]
-  authSessions           AuthSession[]
-  stewardshipAssignments StewardshipAssignment[]
-  assignedReviewTasks    ReviewTask[]
-  reviewDecisions        ReviewDecision[]
-  acknowledgedIssues     DataQualityIssue[]      @relation("DataQualityAcknowledgedBy")
-  resolvedIssues         DataQualityIssue[]      @relation("DataQualityResolvedBy")
+  id                      String                   @id @default(uuid()) @db.Uuid
+  organizationId          String                   @map("organization_id") @db.Uuid
+  userId                  String                   @map("user_id") @db.Uuid
+  status                  MembershipStatus         @default(ACTIVE)
+  createdAt               DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(6)
+  rowVersion              Int                      @default(1) @map("row_version")
+  organization            Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user                    UserAccount              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  memberRoles             MemberRole[]
+  authSessions            AuthSession[]
+  stewardshipAssignments  StewardshipAssignment[]
+  assignedReviewTasks     ReviewTask[]
+  reviewDecisions         ReviewDecision[]
+  acknowledgedIssues      DataQualityIssue[]       @relation("DataQualityAcknowledgedBy")
+  resolvedIssues          DataQualityIssue[]       @relation("DataQualityResolvedBy")
+  proposedOpportunities   OpportunityCandidate[]   @relation("OpportunityCandidateOwner")
+  reviewedOpportunities   OpportunityCandidate[]   @relation("OpportunityCandidateReviewer")
+  ownedHypotheses         OpportunityHypothesis[]  @relation("OpportunityHypothesisOwner")
+  createdOpportunityLinks OpportunitySupportLink[] @relation("OpportunitySupportCreatedBy")
+  opportunityAssessments  OpportunityAssessment[]  @relation("OpportunityAssessmentAssessor")
 
   @@unique([organizationId, userId])
   @@unique([organizationId, id])
@@ -1411,41 +1455,42 @@ model FactRecord {
 }
 
 model FactRevision {
-  id               String             @id @default(uuid()) @db.Uuid
-  organizationId   String             @map("organization_id") @db.Uuid
-  factRecordId     String             @map("fact_record_id") @db.Uuid
-  revisionNo       Int                @map("revision_no")
-  valueType        AttributeValueType @map("value_type")
-  textValue        String?            @map("text_value")
-  integerValue     BigInt?            @map("integer_value")
-  decimalValue     Decimal?           @map("decimal_value") @db.Decimal(24, 8)
-  booleanValue     Boolean?           @map("boolean_value")
-  dateValue        DateTime?          @map("date_value") @db.Date
-  durationSeconds  BigInt?            @map("duration_seconds")
-  enumValue        String?            @map("enum_value")
-  measurementValue Decimal?           @map("measurement_value") @db.Decimal(24, 8)
-  rangeMin         Decimal?           @map("range_min") @db.Decimal(24, 8)
-  rangeMax         Decimal?           @map("range_max") @db.Decimal(24, 8)
-  unitCode         String?            @map("unit_code")
-  jsonValue        Json?              @map("json_value")
-  referenceType    String?            @map("reference_type")
-  referenceId      String?            @map("reference_id") @db.Uuid
-  valueCanonical   String             @map("value_canonical")
-  valueHash        String             @map("value_hash")
-  sourceType       String             @map("source_type")
-  sourceReference  String?            @map("source_reference")
-  validFrom        DateTime?          @map("valid_from") @db.Timestamptz(6)
-  validUntil       DateTime?          @map("valid_until") @db.Timestamptz(6)
-  status           FactRevisionStatus @default(DRAFT)
-  rowVersion       Int                @default(1) @map("row_version")
-  submittedAt      DateTime?          @map("submitted_at") @db.Timestamptz(6)
-  verifiedAt       DateTime?          @map("verified_at") @db.Timestamptz(6)
-  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt        DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
-  organization     Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "knowledge_fact_revision_organization_id_fkey")
-  factRecord       FactRecord         @relation("FactRecordRevisions", fields: [organizationId, factRecordId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "knowledge_fact_revision_org_record_fkey")
-  currentFor       FactRecord[]       @relation("FactCurrentRevision")
-  evidenceLinks    FactEvidenceLink[]
+  id                      String                   @id @default(uuid()) @db.Uuid
+  organizationId          String                   @map("organization_id") @db.Uuid
+  factRecordId            String                   @map("fact_record_id") @db.Uuid
+  revisionNo              Int                      @map("revision_no")
+  valueType               AttributeValueType       @map("value_type")
+  textValue               String?                  @map("text_value")
+  integerValue            BigInt?                  @map("integer_value")
+  decimalValue            Decimal?                 @map("decimal_value") @db.Decimal(24, 8)
+  booleanValue            Boolean?                 @map("boolean_value")
+  dateValue               DateTime?                @map("date_value") @db.Date
+  durationSeconds         BigInt?                  @map("duration_seconds")
+  enumValue               String?                  @map("enum_value")
+  measurementValue        Decimal?                 @map("measurement_value") @db.Decimal(24, 8)
+  rangeMin                Decimal?                 @map("range_min") @db.Decimal(24, 8)
+  rangeMax                Decimal?                 @map("range_max") @db.Decimal(24, 8)
+  unitCode                String?                  @map("unit_code")
+  jsonValue               Json?                    @map("json_value")
+  referenceType           String?                  @map("reference_type")
+  referenceId             String?                  @map("reference_id") @db.Uuid
+  valueCanonical          String                   @map("value_canonical")
+  valueHash               String                   @map("value_hash")
+  sourceType              String                   @map("source_type")
+  sourceReference         String?                  @map("source_reference")
+  validFrom               DateTime?                @map("valid_from") @db.Timestamptz(6)
+  validUntil              DateTime?                @map("valid_until") @db.Timestamptz(6)
+  status                  FactRevisionStatus       @default(DRAFT)
+  rowVersion              Int                      @default(1) @map("row_version")
+  submittedAt             DateTime?                @map("submitted_at") @db.Timestamptz(6)
+  verifiedAt              DateTime?                @map("verified_at") @db.Timestamptz(6)
+  createdAt               DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization            Organization             @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "knowledge_fact_revision_organization_id_fkey")
+  factRecord              FactRecord               @relation("FactRecordRevisions", fields: [organizationId, factRecordId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "knowledge_fact_revision_org_record_fkey")
+  currentFor              FactRecord[]             @relation("FactCurrentRevision")
+  evidenceLinks           FactEvidenceLink[]
+  opportunitySupportLinks OpportunitySupportLink[]
 
   @@unique([organizationId, id])
   @@unique([organizationId, factRecordId, revisionNo], map: "knowledge_fact_revision_org_record_revision_key")
@@ -1472,26 +1517,27 @@ model Evidence {
 }
 
 model EvidenceRevision {
-  id             String                 @id @default(uuid()) @db.Uuid
-  organizationId String                 @map("organization_id") @db.Uuid
-  evidenceId     String                 @map("evidence_id") @db.Uuid
-  revisionNo     Int                    @map("revision_no")
-  scope          EvidenceScope
-  scopeSubjectId String?                @map("scope_subject_id") @db.Uuid
-  summary        String?
-  validFrom      DateTime?              @map("valid_from") @db.Timestamptz(6)
-  validUntil     DateTime?              @map("valid_until") @db.Timestamptz(6)
-  status         EvidenceRevisionStatus @default(DRAFT)
-  rowVersion     Int                    @default(1) @map("row_version")
-  submittedAt    DateTime?              @map("submitted_at") @db.Timestamptz(6)
-  verifiedAt     DateTime?              @map("verified_at") @db.Timestamptz(6)
-  createdAt      DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
-  organization   Organization           @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "knowledge_evidence_revision_organization_id_fkey")
-  evidence       Evidence               @relation("EvidenceRevisions", fields: [organizationId, evidenceId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "knowledge_evidence_revision_org_evidence_fkey")
-  currentFor     Evidence[]             @relation("EvidenceCurrentRevision")
-  factLinks      FactEvidenceLink[]
-  documentLinks  EvidenceDocumentLink[]
+  id                      String                   @id @default(uuid()) @db.Uuid
+  organizationId          String                   @map("organization_id") @db.Uuid
+  evidenceId              String                   @map("evidence_id") @db.Uuid
+  revisionNo              Int                      @map("revision_no")
+  scope                   EvidenceScope
+  scopeSubjectId          String?                  @map("scope_subject_id") @db.Uuid
+  summary                 String?
+  validFrom               DateTime?                @map("valid_from") @db.Timestamptz(6)
+  validUntil              DateTime?                @map("valid_until") @db.Timestamptz(6)
+  status                  EvidenceRevisionStatus   @default(DRAFT)
+  rowVersion              Int                      @default(1) @map("row_version")
+  submittedAt             DateTime?                @map("submitted_at") @db.Timestamptz(6)
+  verifiedAt              DateTime?                @map("verified_at") @db.Timestamptz(6)
+  createdAt               DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization            Organization             @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "knowledge_evidence_revision_organization_id_fkey")
+  evidence                Evidence                 @relation("EvidenceRevisions", fields: [organizationId, evidenceId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "knowledge_evidence_revision_org_evidence_fkey")
+  currentFor              Evidence[]               @relation("EvidenceCurrentRevision")
+  factLinks               FactEvidenceLink[]
+  documentLinks           EvidenceDocumentLink[]
+  opportunitySupportLinks OpportunitySupportLink[]
 
   @@unique([organizationId, id])
   @@unique([organizationId, evidenceId, revisionNo], map: "knowledge_evidence_revision_org_evidence_revision_key")
@@ -1728,21 +1774,22 @@ model AIRun {
 }
 
 model AIOutputCandidate {
-  id             String                  @id @default(uuid()) @db.Uuid
-  organizationId String                  @map("organization_id") @db.Uuid
-  runId          String                  @map("run_id") @db.Uuid
-  candidateType  String                  @map("candidate_type")
-  payload        Json
-  payloadHash    String                  @map("payload_hash")
-  status         AIOutputCandidateStatus @default(GENERATED)
-  reviewedBy     String?                 @map("reviewed_by") @db.Uuid
-  reviewedAt     DateTime?               @map("reviewed_at") @db.Timestamptz(6)
-  archivedAt     DateTime?               @map("archived_at") @db.Timestamptz(6)
-  rowVersion     Int                     @default(1) @map("row_version")
-  createdAt      DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
-  organization   Organization            @relation(fields: [organizationId], references: [id], onDelete: Restrict, map: "ai_output_candidate_organization_id_fkey")
-  run            AIRun                   @relation(fields: [organizationId, runId], references: [organizationId, id], onDelete: Restrict, map: "ai_output_candidate_org_run_fkey")
+  id                    String                  @id @default(uuid()) @db.Uuid
+  organizationId        String                  @map("organization_id") @db.Uuid
+  runId                 String                  @map("run_id") @db.Uuid
+  candidateType         String                  @map("candidate_type")
+  payload               Json
+  payloadHash           String                  @map("payload_hash")
+  status                AIOutputCandidateStatus @default(GENERATED)
+  reviewedBy            String?                 @map("reviewed_by") @db.Uuid
+  reviewedAt            DateTime?               @map("reviewed_at") @db.Timestamptz(6)
+  archivedAt            DateTime?               @map("archived_at") @db.Timestamptz(6)
+  rowVersion            Int                     @default(1) @map("row_version")
+  createdAt             DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization          Organization            @relation(fields: [organizationId], references: [id], onDelete: Restrict, map: "ai_output_candidate_organization_id_fkey")
+  run                   AIRun                   @relation(fields: [organizationId, runId], references: [organizationId, id], onDelete: Restrict, map: "ai_output_candidate_org_run_fkey")
+  opportunityCandidates OpportunityCandidate[]
 
   @@unique([organizationId, id], map: "ai_output_candidate_org_id_key")
   @@index([organizationId, runId, status], map: "ai_output_candidate_org_run_status_idx")
@@ -1790,23 +1837,25 @@ model Country {
 }
 
 model Market {
-  id             String              @id @default(uuid()) @db.Uuid
-  organizationId String              @map("organization_id") @db.Uuid
-  key            String
-  name           String
-  countryId      String?             @map("country_id") @db.Uuid
-  currencyCode   String              @map("currency_code") @db.Char(3)
-  locale         String
-  timezone       String
-  status         MarketStatus        @default(DRAFT)
-  rowVersion     Int                 @default(1) @map("row_version")
-  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
-  organization   Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "market_market_organization_id_fkey")
-  country        Country?            @relation(fields: [countryId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "market_market_country_id_fkey")
-  segments       MarketSegment[]
-  channels       Channel[]
-  observations   MarketObservation[]
+  id                    String                  @id @default(uuid()) @db.Uuid
+  organizationId        String                  @map("organization_id") @db.Uuid
+  key                   String
+  name                  String
+  countryId             String?                 @map("country_id") @db.Uuid
+  currencyCode          String                  @map("currency_code") @db.Char(3)
+  locale                String
+  timezone              String
+  status                MarketStatus            @default(DRAFT)
+  rowVersion            Int                     @default(1) @map("row_version")
+  createdAt             DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization          Organization            @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "market_market_organization_id_fkey")
+  country               Country?                @relation(fields: [countryId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "market_market_country_id_fkey")
+  segments              MarketSegment[]
+  channels              Channel[]
+  observations          MarketObservation[]
+  opportunityCandidates OpportunityCandidate[]
+  opportunityHypotheses OpportunityHypothesis[]
 
   @@unique([organizationId, id], map: "market_market_org_id_key")
   @@unique([organizationId, key], map: "market_market_org_key_key")
@@ -1816,21 +1865,23 @@ model Market {
 }
 
 model MarketSegment {
-  id             String              @id @default(uuid()) @db.Uuid
-  organizationId String              @map("organization_id") @db.Uuid
-  marketId       String              @map("market_id") @db.Uuid
-  key            String
-  name           String
-  segmentType    MarketSegmentType   @map("segment_type")
-  definition     String
-  criteria       Json
-  status         MarketStatus        @default(DRAFT)
-  rowVersion     Int                 @default(1) @map("row_version")
-  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
-  organization   Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "market_segment_organization_id_fkey")
-  market         Market              @relation(fields: [organizationId, marketId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "market_segment_org_market_fkey")
-  observations   MarketObservation[]
+  id                    String                  @id @default(uuid()) @db.Uuid
+  organizationId        String                  @map("organization_id") @db.Uuid
+  marketId              String                  @map("market_id") @db.Uuid
+  key                   String
+  name                  String
+  segmentType           MarketSegmentType       @map("segment_type")
+  definition            String
+  criteria              Json
+  status                MarketStatus            @default(DRAFT)
+  rowVersion            Int                     @default(1) @map("row_version")
+  createdAt             DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization          Organization            @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "market_segment_organization_id_fkey")
+  market                Market                  @relation(fields: [organizationId, marketId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "market_segment_org_market_fkey")
+  observations          MarketObservation[]
+  opportunityCandidates OpportunityCandidate[]
+  opportunityHypotheses OpportunityHypothesis[]
 
   @@unique([organizationId, id], map: "market_segment_org_id_key")
   @@unique([organizationId, marketId, id], map: "market_segment_org_market_id_key")
@@ -1895,6 +1946,7 @@ model MarketObservation {
   channel                 Channel?                    @relation(fields: [organizationId, marketId, channelId], references: [organizationId, marketId, id], onDelete: Restrict, onUpdate: NoAction, map: "market_observation_org_market_channel_fkey")
   supersedes              MarketObservation?          @relation("MarketObservationSupersession", fields: [organizationId, supersedesObservationId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "market_observation_org_supersedes_fkey")
   supersededBy            MarketObservation[]         @relation("MarketObservationSupersession")
+  opportunitySupportLinks OpportunitySupportLink[]
 
   @@unique([organizationId, id], map: "market_observation_org_id_key")
   @@unique([organizationId, observationKey, revisionNo], map: "market_observation_org_key_revision_key")
@@ -1902,4 +1954,122 @@ model MarketObservation {
   @@index([organizationId, marketId, status, createdAt, id], map: "market_observation_org_market_status_created_id_idx")
   @@index([organizationId, observationKey, revisionNo], map: "market_observation_org_key_revision_idx")
   @@map("market_observation")
+}
+
+model OpportunityCandidate {
+  id                    String                         @id @default(uuid()) @db.Uuid
+  organizationId        String                         @map("organization_id") @db.Uuid
+  marketId              String                         @map("market_id") @db.Uuid
+  segmentId             String?                        @map("segment_id") @db.Uuid
+  sourceType            OpportunityCandidateSourceType @map("source_type")
+  aiOutputCandidateId   String?                        @map("ai_output_candidate_id") @db.Uuid
+  proposedOwnerMemberId String                         @map("proposed_owner_member_id") @db.Uuid
+  title                 String
+  hypothesisStatement   String                         @map("hypothesis_statement")
+  falsificationCriteria String                         @map("falsification_criteria")
+  proposedSupportLinks  Json                           @map("proposed_support_links")
+  status                OpportunityCandidateStatus     @default(PROPOSED)
+  reviewReason          String?                        @map("review_reason")
+  reviewedByMemberId    String?                        @map("reviewed_by_member_id") @db.Uuid
+  reviewedAt            DateTime?                      @map("reviewed_at") @db.Timestamptz(6)
+  rowVersion            Int                            @default(1) @map("row_version")
+  createdAt             DateTime                       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime                       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization          Organization                   @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "opportunity_candidate_organization_id_fkey")
+  market                Market                         @relation(fields: [organizationId, marketId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "opportunity_candidate_org_market_fkey")
+  segment               MarketSegment?                 @relation(fields: [organizationId, marketId, segmentId], references: [organizationId, marketId, id], onDelete: Restrict, onUpdate: NoAction, map: "opportunity_candidate_org_market_segment_fkey")
+  aiOutputCandidate     AIOutputCandidate?             @relation(fields: [organizationId, aiOutputCandidateId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "opportunity_candidate_org_ai_output_fkey")
+  proposedOwnerMember   OrganizationMember             @relation("OpportunityCandidateOwner", fields: [organizationId, proposedOwnerMemberId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "opportunity_candidate_org_owner_fkey")
+  reviewedByMember      OrganizationMember?            @relation("OpportunityCandidateReviewer", fields: [organizationId, reviewedByMemberId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "opportunity_candidate_org_reviewer_fkey")
+  hypothesis            OpportunityHypothesis?
+
+  @@unique([organizationId, id], map: "opportunity_candidate_org_id_key")
+  @@unique([organizationId, aiOutputCandidateId], map: "opportunity_candidate_org_ai_output_key")
+  @@index([organizationId, status, createdAt, id], map: "opportunity_candidate_org_status_created_id_idx")
+  @@index([organizationId, marketId, status], map: "opportunity_candidate_org_market_status_idx")
+  @@map("opportunity_candidate")
+}
+
+model OpportunityHypothesis {
+  id                    String                      @id @default(uuid()) @db.Uuid
+  organizationId        String                      @map("organization_id") @db.Uuid
+  candidateId           String                      @map("candidate_id") @db.Uuid
+  marketId              String                      @map("market_id") @db.Uuid
+  segmentId             String?                     @map("segment_id") @db.Uuid
+  ownerMemberId         String                      @map("owner_member_id") @db.Uuid
+  title                 String
+  hypothesisStatement   String                      @map("hypothesis_statement")
+  falsificationCriteria String                      @map("falsification_criteria")
+  status                OpportunityHypothesisStatus @default(DRAFT)
+  rowVersion            Int                         @default(1) @map("row_version")
+  activatedAt           DateTime?                   @map("activated_at") @db.Timestamptz(6)
+  activationReason      String?                     @map("activation_reason")
+  concludedAt           DateTime?                   @map("concluded_at") @db.Timestamptz(6)
+  conclusionReason      String?                     @map("conclusion_reason")
+  retiredAt             DateTime?                   @map("retired_at") @db.Timestamptz(6)
+  retirementReason      String?                     @map("retirement_reason")
+  createdAt             DateTime                    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime                    @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization          Organization                @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "opportunity_hypothesis_organization_id_fkey")
+  candidate             OpportunityCandidate        @relation(fields: [organizationId, candidateId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "opportunity_hypothesis_org_candidate_fkey")
+  market                Market                      @relation(fields: [organizationId, marketId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "opportunity_hypothesis_org_market_fkey")
+  segment               MarketSegment?              @relation(fields: [organizationId, marketId, segmentId], references: [organizationId, marketId, id], onDelete: Restrict, onUpdate: NoAction, map: "opportunity_hypothesis_org_market_segment_fkey")
+  ownerMember           OrganizationMember          @relation("OpportunityHypothesisOwner", fields: [organizationId, ownerMemberId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "opportunity_hypothesis_org_owner_fkey")
+  supportLinks          OpportunitySupportLink[]
+  assessments           OpportunityAssessment[]
+
+  @@unique([organizationId, id], map: "opportunity_hypothesis_org_id_key")
+  @@unique([organizationId, candidateId], map: "opportunity_hypothesis_org_candidate_key")
+  @@index([organizationId, marketId, status, createdAt, id], map: "opportunity_hypothesis_org_market_status_created_id_idx")
+  @@map("opportunity_hypothesis")
+}
+
+model OpportunitySupportLink {
+  id                  String                       @id @default(uuid()) @db.Uuid
+  organizationId      String                       @map("organization_id") @db.Uuid
+  hypothesisId        String                       @map("hypothesis_id") @db.Uuid
+  sourceType          OpportunitySupportSourceType @map("source_type")
+  factRevisionId      String?                      @map("fact_revision_id") @db.Uuid
+  evidenceRevisionId  String?                      @map("evidence_revision_id") @db.Uuid
+  marketObservationId String?                      @map("market_observation_id") @db.Uuid
+  sourceVersion       Int                          @map("source_version")
+  relation            OpportunitySupportRelation
+  createdByMemberId   String                       @map("created_by_member_id") @db.Uuid
+  createdAt           DateTime                     @default(now()) @map("created_at") @db.Timestamptz(6)
+  organization        Organization                 @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "opportunity_support_organization_id_fkey")
+  hypothesis          OpportunityHypothesis        @relation(fields: [organizationId, hypothesisId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "opportunity_support_org_hypothesis_fkey")
+  factRevision        FactRevision?                @relation(fields: [organizationId, factRevisionId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "opportunity_support_org_fact_revision_fkey")
+  evidenceRevision    EvidenceRevision?            @relation(fields: [organizationId, evidenceRevisionId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "opportunity_support_org_evidence_revision_fkey")
+  marketObservation   MarketObservation?           @relation(fields: [organizationId, marketObservationId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "opportunity_support_org_market_observation_fkey")
+  createdByMember     OrganizationMember           @relation("OpportunitySupportCreatedBy", fields: [organizationId, createdByMemberId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "opportunity_support_org_created_by_fkey")
+
+  @@unique([organizationId, id], map: "opportunity_support_org_id_key")
+  @@index([organizationId, hypothesisId, createdAt, id], map: "opportunity_support_org_hypothesis_created_id_idx")
+  @@map("opportunity_support_link")
+}
+
+model OpportunityAssessment {
+  id                      String                @id @default(uuid()) @db.Uuid
+  organizationId          String                @map("organization_id") @db.Uuid
+  hypothesisId            String                @map("hypothesis_id") @db.Uuid
+  assessmentNo            Int                   @map("assessment_no")
+  hypothesisVersion       Int                   @map("hypothesis_version")
+  supportSnapshot         Json                  @map("support_snapshot")
+  supportSnapshotHash     String                @map("support_snapshot_hash")
+  potentialScore          Int                   @map("potential_score")
+  evidenceConfidenceScore Int                   @map("evidence_confidence_score")
+  executionRiskScore      Int                   @map("execution_risk_score")
+  complianceBlocked       Boolean               @map("compliance_blocked")
+  commercialThresholdMet  Boolean               @map("commercial_threshold_met")
+  summary                 String
+  assessedByMemberId      String                @map("assessed_by_member_id") @db.Uuid
+  createdAt               DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  organization            Organization          @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "opportunity_assessment_organization_id_fkey")
+  hypothesis              OpportunityHypothesis @relation(fields: [organizationId, hypothesisId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "opportunity_assessment_org_hypothesis_fkey")
+  assessedByMember        OrganizationMember    @relation("OpportunityAssessmentAssessor", fields: [organizationId, assessedByMemberId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "opportunity_assessment_org_assessor_fkey")
+
+  @@unique([organizationId, id], map: "opportunity_assessment_org_id_key")
+  @@unique([organizationId, hypothesisId, assessmentNo], map: "opportunity_assessment_org_hypothesis_no_key")
+  @@index([organizationId, hypothesisId, createdAt, id], map: "opportunity_assessment_org_hypothesis_created_id_idx")
+  @@map("opportunity_assessment")
 }

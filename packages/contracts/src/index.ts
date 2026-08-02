@@ -885,6 +885,198 @@ export interface MarketObservationListResponse {
   meta: MarketPageMeta;
 }
 
+export type OpportunityCandidateSourceType =
+  | "HUMAN_PROPOSED"
+  | "AI_GENERATED";
+export type OpportunityCandidateStatus =
+  | "PROPOSED"
+  | "PENDING_REVIEW"
+  | "ACCEPTED"
+  | "REJECTED"
+  | "EXPIRED";
+export type OpportunitySupportSourceType =
+  | "FACT_REVISION"
+  | "EVIDENCE_REVISION"
+  | "MARKET_OBSERVATION";
+export type OpportunitySupportRelation =
+  | "SUPPORTS"
+  | "CONTRADICTS"
+  | "CONTEXT_ONLY";
+export type OpportunityHypothesisStatus =
+  | "DRAFT"
+  | "READY_FOR_ASSESSMENT"
+  | "ACTIVE"
+  | "SUPPORTED"
+  | "NOT_SUPPORTED"
+  | "INCONCLUSIVE"
+  | "RETIRED";
+
+export interface OpportunitySupportReference {
+  sourceType: OpportunitySupportSourceType;
+  sourceId: string;
+  sourceVersion: number;
+  relation: OpportunitySupportRelation;
+}
+
+export interface CreateHumanOpportunityCandidateRequest {
+  marketId: string;
+  segmentId?: string | null;
+  proposedOwnerMemberId: string;
+  title: string;
+  hypothesisStatement: string;
+  falsificationCriteria: string;
+  proposedSupportLinks: OpportunitySupportReference[];
+}
+
+export interface CreateAIOpportunityCandidateRequest {
+  aiOutputCandidateId: string;
+}
+
+export interface OpportunityReasonRequest {
+  reason: string;
+}
+
+export type AddOpportunitySupportLinkRequest = OpportunitySupportReference;
+
+export interface CreateOpportunityAssessmentRequest {
+  potentialScore: number;
+  evidenceConfidenceScore: number;
+  executionRiskScore: number;
+  complianceBlocked: boolean;
+  commercialThresholdMet: boolean;
+  summary: string;
+}
+
+export interface ActivateOpportunityHypothesisRequest {
+  assessmentId: string;
+  reason: string;
+}
+
+export interface ConcludeOpportunityHypothesisRequest
+  extends ActivateOpportunityHypothesisRequest {
+  outcome: "SUPPORTED" | "NOT_SUPPORTED" | "INCONCLUSIVE";
+}
+
+export interface OpportunityCandidateResource {
+  id: string;
+  marketId: string;
+  segmentId: string | null;
+  sourceType: OpportunityCandidateSourceType;
+  aiOutputCandidateId: string | null;
+  proposedOwnerMemberId: string;
+  title: string;
+  hypothesisStatement: string;
+  falsificationCriteria: string;
+  proposedSupportLinks: OpportunitySupportReference[];
+  status: OpportunityCandidateStatus;
+  reviewReason: string | null;
+  reviewedByMemberId: string | null;
+  reviewedAt: string | null;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface OpportunityHypothesisResource {
+  id: string;
+  candidateId: string;
+  marketId: string;
+  segmentId: string | null;
+  ownerMemberId: string;
+  title: string;
+  hypothesisStatement: string;
+  falsificationCriteria: string;
+  status: OpportunityHypothesisStatus;
+  version: number;
+  activatedAt: string | null;
+  concludedAt: string | null;
+  retiredAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface OpportunityHypothesisDetailResource
+  extends OpportunityHypothesisResource {
+  activationReason: string | null;
+  conclusionReason: string | null;
+  retirementReason: string | null;
+}
+
+export interface OpportunitySupportLinkResource {
+  id: string;
+  hypothesisId: string;
+  sourceType: OpportunitySupportSourceType;
+  sourceId: string;
+  sourceVersion: number;
+  relation: OpportunitySupportRelation;
+  createdByMemberId: string;
+  createdAt: string;
+}
+
+export interface OpportunityAssessmentResource {
+  id: string;
+  hypothesisId: string;
+  assessmentNo: number;
+  hypothesisVersion: number;
+  supportSnapshot: Record<string, unknown>;
+  supportSnapshotHash: string;
+  potentialScore: number;
+  evidenceConfidenceScore: number;
+  executionRiskScore: number;
+  complianceBlocked: boolean;
+  commercialThresholdMet: boolean;
+  summary: string;
+  assessedByMemberId: string;
+  createdAt: string;
+  version: 1;
+}
+
+export interface OpportunityCommandResponse {
+  data: {
+    id: string;
+    resourceType:
+      | "OPPORTUNITY_CANDIDATE"
+      | "OPPORTUNITY_HYPOTHESIS"
+      | "OPPORTUNITY_SUPPORT_LINK"
+      | "OPPORTUNITY_ASSESSMENT";
+    status: string;
+    version: number;
+    hypothesisId?: string;
+    assessmentNo?: number;
+  };
+  meta: ResponseMeta;
+}
+
+export interface OpportunityCandidateResponse {
+  data: OpportunityCandidateResource;
+  meta: ResponseMeta;
+}
+
+export interface OpportunityCandidateListResponse {
+  data: OpportunityCandidateResource[];
+  meta: MarketPageMeta;
+}
+
+export interface OpportunityHypothesisResponse {
+  data: OpportunityHypothesisDetailResource;
+  meta: ResponseMeta;
+}
+
+export interface OpportunityHypothesisListResponse {
+  data: OpportunityHypothesisResource[];
+  meta: MarketPageMeta;
+}
+
+export interface OpportunitySupportLinkListResponse {
+  data: OpportunitySupportLinkResource[];
+  meta: MarketPageMeta;
+}
+
+export interface OpportunityAssessmentListResponse {
+  data: OpportunityAssessmentResource[];
+  meta: MarketPageMeta;
+}
+
 export interface SystemInfoResponse {
   data: {
     version: string;

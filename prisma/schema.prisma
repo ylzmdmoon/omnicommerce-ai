@@ -279,6 +279,49 @@ enum AIOutputCandidateStatus {
   ARCHIVED
 }
 
+enum CountryStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum MarketStatus {
+  DRAFT
+  ACTIVE
+  RETIRED
+}
+
+enum MarketSegmentType {
+  CUSTOMER
+  USE_CASE
+  PRICE_BAND
+  GEOGRAPHY
+  OTHER
+}
+
+enum MarketChannelType {
+  DIRECT_SALES
+  DISTRIBUTOR
+  RETAIL
+  MARKETPLACE
+  SOCIAL_COMMERCE
+  B2B_PLATFORM
+  OTHER
+}
+
+enum MarketObservationSourceType {
+  SYNTHETIC_DATASET
+  MANUAL_RESEARCH
+  PUBLIC_REPORT
+  LICENSED_DATASET
+  OTHER
+}
+
+enum MarketObservationStatus {
+  DRAFT
+  PUBLISHED
+  SUPERSEDED
+}
+
 enum FactSubjectType {
   PRODUCT_FAMILY
   PRODUCT_MODEL
@@ -506,6 +549,10 @@ model Organization {
   aiContextSnapshots      AIContextSnapshot[]
   aiOutputCandidates      AIOutputCandidate[]
   aiUsageRecords          AIUsageRecord[]
+  markets                 Market[]
+  marketSegments          MarketSegment[]
+  marketChannels          Channel[]
+  marketObservations      MarketObservation[]
 
   @@map("organization")
 }
@@ -1719,4 +1766,140 @@ model AIUsageRecord {
   @@unique([organizationId, id], map: "ai_usage_record_org_id_key")
   @@index([organizationId, runId, createdAt], map: "ai_usage_record_org_run_created_idx")
   @@map("ai_usage_record")
+}
+
+model Country {
+  id            String        @id @default(uuid()) @db.Uuid
+  alpha2        String        @db.Char(2)
+  alpha3        String        @db.Char(3)
+  numericCode   String        @map("numeric_code") @db.Char(3)
+  name          String
+  officialName  String?       @map("official_name")
+  regionCode    String?       @map("region_code")
+  subregionCode String?       @map("subregion_code")
+  status        CountryStatus @default(ACTIVE)
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  markets       Market[]
+
+  @@unique([alpha2], map: "market_country_alpha2_key")
+  @@unique([alpha3], map: "market_country_alpha3_key")
+  @@unique([numericCode], map: "market_country_numeric_code_key")
+  @@index([status, alpha2], map: "market_country_status_alpha2_idx")
+  @@map("market_country")
+}
+
+model Market {
+  id             String              @id @default(uuid()) @db.Uuid
+  organizationId String              @map("organization_id") @db.Uuid
+  key            String
+  name           String
+  countryId      String?             @map("country_id") @db.Uuid
+  currencyCode   String              @map("currency_code") @db.Char(3)
+  locale         String
+  timezone       String
+  status         MarketStatus        @default(DRAFT)
+  rowVersion     Int                 @default(1) @map("row_version")
+  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization   Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "market_market_organization_id_fkey")
+  country        Country?            @relation(fields: [countryId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "market_market_country_id_fkey")
+  segments       MarketSegment[]
+  channels       Channel[]
+  observations   MarketObservation[]
+
+  @@unique([organizationId, id], map: "market_market_org_id_key")
+  @@unique([organizationId, key], map: "market_market_org_key_key")
+  @@index([organizationId, status, createdAt, id], map: "market_market_org_status_created_id_idx")
+  @@index([countryId], map: "market_market_country_id_idx")
+  @@map("market_market")
+}
+
+model MarketSegment {
+  id             String              @id @default(uuid()) @db.Uuid
+  organizationId String              @map("organization_id") @db.Uuid
+  marketId       String              @map("market_id") @db.Uuid
+  key            String
+  name           String
+  segmentType    MarketSegmentType   @map("segment_type")
+  definition     String
+  criteria       Json
+  status         MarketStatus        @default(DRAFT)
+  rowVersion     Int                 @default(1) @map("row_version")
+  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization   Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "market_segment_organization_id_fkey")
+  market         Market              @relation(fields: [organizationId, marketId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "market_segment_org_market_fkey")
+  observations   MarketObservation[]
+
+  @@unique([organizationId, id], map: "market_segment_org_id_key")
+  @@unique([organizationId, marketId, id], map: "market_segment_org_market_id_key")
+  @@unique([organizationId, marketId, key], map: "market_segment_org_market_key_key")
+  @@index([organizationId, marketId, status, createdAt, id], map: "market_segment_org_market_status_created_id_idx")
+  @@map("market_segment")
+}
+
+model Channel {
+  id             String              @id @default(uuid()) @db.Uuid
+  organizationId String              @map("organization_id") @db.Uuid
+  marketId       String              @map("market_id") @db.Uuid
+  key            String
+  name           String
+  channelType    MarketChannelType   @map("channel_type")
+  status         MarketStatus        @default(DRAFT)
+  rowVersion     Int                 @default(1) @map("row_version")
+  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization   Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "market_channel_organization_id_fkey")
+  market         Market              @relation(fields: [organizationId, marketId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "market_channel_org_market_fkey")
+  observations   MarketObservation[]
+
+  @@unique([organizationId, id], map: "market_channel_org_id_key")
+  @@unique([organizationId, marketId, id], map: "market_channel_org_market_id_key")
+  @@unique([organizationId, marketId, key], map: "market_channel_org_market_key_key")
+  @@index([organizationId, marketId, status, createdAt, id], map: "market_channel_org_market_status_created_id_idx")
+  @@map("market_channel")
+}
+
+model MarketObservation {
+  id                      String                      @id @default(uuid()) @db.Uuid
+  organizationId          String                      @map("organization_id") @db.Uuid
+  marketId                String                      @map("market_id") @db.Uuid
+  segmentId               String?                     @map("segment_id") @db.Uuid
+  channelId               String?                     @map("channel_id") @db.Uuid
+  observationKey          String                      @map("observation_key")
+  revisionNo              Int                         @map("revision_no")
+  supersedesObservationId String?                     @map("supersedes_observation_id") @db.Uuid
+  sourceType              MarketObservationSourceType @map("source_type")
+  sourceReference         String                      @map("source_reference")
+  sourceSnapshotHash      String                      @map("source_snapshot_hash")
+  metricKey               String                      @map("metric_key")
+  metricValue             Decimal                     @map("metric_value") @db.Decimal(24, 8)
+  unitCode                String                      @map("unit_code")
+  geographyScope          String                      @map("geography_scope")
+  geographyCode           String                      @map("geography_code")
+  method                  String
+  licenseType             String                      @map("license_type")
+  allowedUsage            Json                        @map("allowed_usage")
+  observedAt              DateTime                    @map("observed_at") @db.Timestamptz(6)
+  collectedAt             DateTime                    @map("collected_at") @db.Timestamptz(6)
+  status                  MarketObservationStatus     @default(DRAFT)
+  rowVersion              Int                         @default(1) @map("row_version")
+  publishedAt             DateTime?                   @map("published_at") @db.Timestamptz(6)
+  supersededAt            DateTime?                   @map("superseded_at") @db.Timestamptz(6)
+  createdAt               DateTime                    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime                    @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization            Organization                @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "market_observation_organization_id_fkey")
+  market                  Market                      @relation(fields: [organizationId, marketId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "market_observation_org_market_fkey")
+  segment                 MarketSegment?              @relation(fields: [organizationId, marketId, segmentId], references: [organizationId, marketId, id], onDelete: Restrict, onUpdate: NoAction, map: "market_observation_org_market_segment_fkey")
+  channel                 Channel?                    @relation(fields: [organizationId, marketId, channelId], references: [organizationId, marketId, id], onDelete: Restrict, onUpdate: NoAction, map: "market_observation_org_market_channel_fkey")
+  supersedes              MarketObservation?          @relation("MarketObservationSupersession", fields: [organizationId, supersedesObservationId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "market_observation_org_supersedes_fkey")
+  supersededBy            MarketObservation[]         @relation("MarketObservationSupersession")
+
+  @@unique([organizationId, id], map: "market_observation_org_id_key")
+  @@unique([organizationId, observationKey, revisionNo], map: "market_observation_org_key_revision_key")
+  @@unique([organizationId, supersedesObservationId], map: "market_observation_org_supersedes_key")
+  @@index([organizationId, marketId, status, createdAt, id], map: "market_observation_org_market_status_created_id_idx")
+  @@index([organizationId, observationKey, revisionNo], map: "market_observation_org_key_revision_idx")
+  @@map("market_observation")
 }

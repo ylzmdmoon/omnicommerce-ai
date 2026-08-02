@@ -665,6 +665,226 @@ export interface ExecuteSyntheticAIRunResponse {
   meta: ResponseMeta;
 }
 
+export type CountryStatus = "ACTIVE" | "INACTIVE";
+export type MarketStatus = "DRAFT" | "ACTIVE" | "RETIRED";
+export type MarketSegmentType =
+  | "CUSTOMER"
+  | "USE_CASE"
+  | "PRICE_BAND"
+  | "GEOGRAPHY"
+  | "OTHER";
+export type MarketChannelType =
+  | "DIRECT_SALES"
+  | "DISTRIBUTOR"
+  | "RETAIL"
+  | "MARKETPLACE"
+  | "SOCIAL_COMMERCE"
+  | "B2B_PLATFORM"
+  | "OTHER";
+export type MarketObservationSourceType =
+  | "SYNTHETIC_DATASET"
+  | "MANUAL_RESEARCH"
+  | "PUBLIC_REPORT"
+  | "LICENSED_DATASET"
+  | "OTHER";
+export type MarketObservationStatus =
+  | "DRAFT"
+  | "PUBLISHED"
+  | "SUPERSEDED";
+
+export interface CreateMarketRequest {
+  key: string;
+  name: string;
+  countryId?: string;
+  currencyCode: string;
+  locale: string;
+  timezone: string;
+}
+
+export interface CreateMarketSegmentRequest {
+  key: string;
+  name: string;
+  segmentType: MarketSegmentType;
+  definition: string;
+  criteria: Record<string, unknown>;
+}
+
+export interface CreateMarketChannelRequest {
+  key: string;
+  name: string;
+  channelType: MarketChannelType;
+}
+
+export interface MarketObservationContentRequest {
+  marketId: string;
+  segmentId?: string;
+  channelId?: string;
+  sourceType: MarketObservationSourceType;
+  sourceReference: string;
+  sourceSnapshotHash: string;
+  metricKey: string;
+  metricValue: string;
+  unitCode: string;
+  geographyScope: string;
+  geographyCode: string;
+  method: string;
+  licenseType: string;
+  allowedUsage: Record<string, unknown>;
+  observedAt: string;
+  collectedAt: string;
+}
+
+export interface CreateMarketObservationRequest
+  extends MarketObservationContentRequest {
+  observationKey: string;
+}
+
+export type SupersedeMarketObservationRequest = Omit<
+  MarketObservationContentRequest,
+  "marketId"
+>;
+
+export interface CountryResource {
+  id: string;
+  alpha2: string;
+  alpha3: string;
+  numericCode: string;
+  name: string;
+  officialName: string | null;
+  regionCode: string | null;
+  subregionCode: string | null;
+  status: CountryStatus;
+  version: 1;
+}
+
+export interface MarketResource {
+  id: string;
+  key: string;
+  name: string;
+  countryId: string | null;
+  currencyCode: string;
+  locale: string;
+  timezone: string;
+  status: MarketStatus;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MarketSegmentResource {
+  id: string;
+  marketId: string;
+  key: string;
+  name: string;
+  segmentType: MarketSegmentType;
+  definition: string;
+  criteria: Record<string, unknown>;
+  status: MarketStatus;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MarketChannelResource {
+  id: string;
+  marketId: string;
+  key: string;
+  name: string;
+  channelType: MarketChannelType;
+  status: MarketStatus;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MarketObservationResource {
+  id: string;
+  marketId: string;
+  segmentId: string | null;
+  channelId: string | null;
+  observationKey: string;
+  revisionNo: number;
+  supersedesObservationId: string | null;
+  sourceType: MarketObservationSourceType;
+  sourceReference: string;
+  sourceSnapshotHash: string;
+  metricKey: string;
+  metricValue: string;
+  unitCode: string;
+  geographyScope: string;
+  geographyCode: string;
+  method: string;
+  licenseType: string;
+  allowedUsage: Record<string, unknown>;
+  observedAt: string;
+  collectedAt: string;
+  status: MarketObservationStatus;
+  version: number;
+  publishedAt: string | null;
+  supersededAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MarketCommandResponse {
+  data: {
+    id: string;
+    resourceType:
+      | "MARKET"
+      | "MARKET_SEGMENT"
+      | "MARKET_CHANNEL"
+      | "MARKET_OBSERVATION";
+    status: MarketStatus | MarketObservationStatus;
+    version: number;
+    revisionNo?: number;
+  };
+  meta: ResponseMeta;
+}
+
+export interface MarketPageMeta extends ResponseMeta {
+  nextCursor: string | null;
+}
+
+export interface CountryResponse {
+  data: CountryResource;
+  meta: ResponseMeta;
+}
+
+export interface CountryListResponse {
+  data: CountryResource[];
+  meta: MarketPageMeta;
+}
+
+export interface MarketResponse {
+  data: MarketResource;
+  meta: ResponseMeta;
+}
+
+export interface MarketListResponse {
+  data: MarketResource[];
+  meta: MarketPageMeta;
+}
+
+export interface MarketSegmentListResponse {
+  data: MarketSegmentResource[];
+  meta: MarketPageMeta;
+}
+
+export interface MarketChannelListResponse {
+  data: MarketChannelResource[];
+  meta: MarketPageMeta;
+}
+
+export interface MarketObservationResponse {
+  data: MarketObservationResource;
+  meta: ResponseMeta;
+}
+
+export interface MarketObservationListResponse {
+  data: MarketObservationResource[];
+  meta: MarketPageMeta;
+}
+
 export interface SystemInfoResponse {
   data: {
     version: string;

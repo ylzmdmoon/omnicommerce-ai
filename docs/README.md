@@ -62,6 +62,7 @@
 - [ADR-017 CW-004C Assets、Documents与Import](adr/ADR-017-cw004c-assets-documents-import.md)
 - [CW-004D Facts、Evidence与Governance验收](acceptance/CW-004D-acceptance.md)
 - [ADR-018 CW-004D Facts、Evidence与Governance](adr/ADR-018-cw004d-facts-evidence-governance.md)
+- [CW-004E-B Market Foundation验收](acceptance/CW-004E-B-acceptance.md)
 - [ADR-019 Market Intelligence与AI Governance](adr/ADR-019-market-intelligence-ai-governance.md)
 - [Market Intelligence Model](product-intelligence/13-market-intelligence-model.md)
 - [AI Governance Model](product-intelligence/14-ai-governance-model.md)
@@ -72,10 +73,12 @@
 - CW-004B：`ACCEPTED`。
 - CW-004C：`ACCEPTED`。
 - CW-004D：`ACCEPTED — HUMAN VALIDATED 2026-07-31`。
-- CW-004E：`DOCUMENTATION PHASE`，尚未实施Schema、API或Worker。
+- CW-004E-A：`ACCEPTED — HUMAN VALIDATED 2026-08-01`。
+- CW-004E-B：`IMPLEMENTED — AWAITING HUMAN RE-REVIEW`。
+- CW-004E-C/D/E：`NOT STARTED`。
 - CW-004F：`NOT STARTED`。
 
-CW-004整体尚未完成。CW-004E未来实施必须按A至E分包独立迁移和验收。
+CW-004整体尚未完成。CW-004E后续必须按C至E分包独立迁移和验收。
 
 ## 3. 重要边界
 

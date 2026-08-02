@@ -1,6 +1,6 @@
 # 13 — Market Intelligence Model
 
-Status: LOCKED — DOCUMENTATION PHASE  
+Status: LOCKED — CW-004E-B IMPLEMENTED, AWAITING HUMAN RE-REVIEW
 Version: Product Intelligence Model v0.1  
 Decision Date: 2026-07-31  
 Implementation Milestone: CW-004E
@@ -84,6 +84,9 @@ Experiment Result和Learning引用明确Opportunity与Experiment Revision。失�
 ## 5. 关键状态和不变量
 
 - Observation正式记录后不可原地覆盖；修正创建新Revision或取代记录。
+- CW-004E-B采用同一`MarketObservation`表的行即Revision模型：Revision 1无前驱，
+  Revision N引用同Tenant、同Market、同Key的N-1；数据库Trigger禁止正文UPDATE和
+  DELETE。新Revision创建时旧版本仍PUBLISHED，发布新Revision时原子取代旧版本。
 - Opportunity Candidate：`PROPOSED → PENDING_REVIEW → ACCEPTED / REJECTED /
   EXPIRED`。
 - Opportunity Hypothesis：`DRAFT → READY_FOR_ASSESSMENT → ACTIVE → SUPPORTED /
@@ -113,7 +116,11 @@ Experiment Result和Learning引用明确Opportunity与Experiment Revision。失�
 - CW-004E-D：Experiment、ExperimentVariable、ExperimentArm、ExperimentMetric、
   ExperimentResult、LearningRecord。
 
-本文件只固定合同；当前Documentation Phase不创建Schema、API或Worker。
+CW-004E-B已经实现上述五个Market Foundation模型、Kernel Command与HTTP API，状态为
+`IMPLEMENTED — AWAITING HUMAN RE-REVIEW`。第一轮审查修复将Database与HTTP测试隔离到
+完整Migration初始化的一次性数据库，并锁定确定性表示ETag、事件精确字段白名单及
+HTTP/Database双层IANA Timezone验证。
+等待人工复审。CW-004E-C/D/E与CW-004F尚未开始。
 
 ## 8. 明确延后范围
 

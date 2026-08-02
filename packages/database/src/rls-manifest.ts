@@ -318,5 +318,25 @@ export const RLS_MANIFEST: readonly RlsManifestEntry[] = [
     table: "ai_usage_record",
     tenantColumn: "organization_id",
     policy: "tenant_isolation_ai_usage_record"
+  },
+  {
+    table: "market_market",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_market_market"
+  },
+  {
+    table: "market_segment",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_market_segment"
+  },
+  {
+    table: "market_channel",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_market_channel"
+  },
+  {
+    table: "market_observation",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_market_observation"
   }
 ];

@@ -611,3 +611,27 @@ Active Issue/ReviewTask并生成连续Aggregate Version，避免并发唯一索�
 21个正式Migration重建。重建后`JobAttemptOutcome`不存在`LEASE_EXPIRED`，
 `cw004d_reference_exists`参数与正式01500一致，01500文件/数据库Checksum匹配，
 且长期库与独立Fresh 21/21数据库均为`No difference detected.`。
+
+## 19. CW-004E-B Market Foundation物理基线
+
+前向Migration `20260801000400_cw004e_market_foundation`新增：
+
+```text
+market_country
+market_market
+market_segment
+market_channel
+market_observation
+```
+
+Country为Global参考表，alpha2、alpha3和numericCode分别唯一；应用Policy Role只拥有
+SELECT，并显式撤销DML、TRUNCATE、REFERENCES和TRIGGER。其余四表Tenant ID非空，
+全部`ENABLE/FORCE RLS`且Policy绑定`omnicommerce_app`。Segment、Channel和
+Observation通过含Tenant与Market的复合外键阻断跨租户或跨Market引用。
+
+Market状态由数据库保护`DRAFT → ACTIVE → RETIRED`，CW-004E-B仅开放Activate。
+MarketObservation每行表示一个Revision，使用`NUMERIC(24,8)`保存Metric Value；
+Source、Hash、Metric、Unit、Geography、Method、License、Allowed Usage及两个时间均受
+Check约束。`market_observation_revision_insert_guard`验证连续前驱；
+`market_observation_history_guard`禁止正文修改和物理删除，只允许受控Publish与
+Supersede状态变化。正式Migration总数为26；CW-004E-C/D/E与CW-004F未实施。

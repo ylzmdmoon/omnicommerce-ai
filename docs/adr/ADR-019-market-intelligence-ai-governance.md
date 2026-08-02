@@ -1,6 +1,6 @@
 # ADR-019：Market Intelligence 与 AI Governance 边界
 
-Status: LOCKED — DOCUMENTATION PHASE  
+Status: LOCKED — CW-004E-A ACCEPTED; CW-004E-B IMPLEMENTED, AWAITING HUMAN RE-REVIEW
 Date: 2026-07-31  
 Implementation Milestone: CW-004E
 
@@ -104,6 +104,17 @@ Learning
 AI Governance横向支持Market analysis、Opportunity generation、Experiment design和
 Commerce recommendations，但不属于上述业务流程中的独立阶段，也不能替代任何
 领域对象、人工决定或领域Command。
+
+### Decision 008: Market Foundation Uses Immutable Observation Rows
+
+CW-004E-B以`Country`全局只读参考和Tenant拥有的`Market`、`MarketSegment`、
+`Channel`、`MarketObservation`实现最小市场闭环。每个MarketObservation物理行就是
+一个不可变Revision；新Revision创建为DRAFT，发布新Revision时才在同一事务中将
+前一PUBLISHED行标记为SUPERSEDED。数据库Trigger保护正文、Revision链和状态机，
+Kernel事务同时写Audit、Entity Revision、Outbox与Idempotency结果。
+
+该实现没有引入Opportunity、Experiment、Learning、Marketplace Provider或任何真实
+外部采集。Observation仍是外部信号而非Fact、Evidence或Verified Knowledge。
 
 ## Work-package ownership
 

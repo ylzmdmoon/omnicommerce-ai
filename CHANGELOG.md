@@ -6,8 +6,9 @@
 
 - CW-004C Assets, Documents, and Import Foundation was human validated and
   accepted on 2026-07-30. CW-004D Facts, Evidence, and Governance Foundation
-  was human validated and accepted on 2026-07-31; CW-004E is in its
-  documentation phase and CW-004F has not started.
+  was human validated and accepted on 2026-07-31. CW-004E-A is accepted;
+  CW-004E-B is implemented and awaiting human re-review. CW-004E-C/D/E and
+  CW-004F have not started.
 
 ### Documentation
 
@@ -21,6 +22,11 @@
   Marketplace execution to CW-004F; real AI and platform APIs remain prohibited.
 
 ### Added
+
+- CW-004E-B Country, Market, Segment, Channel and immutable row-per-revision
+  Market Observation foundation with one forward Migration, forced tenant RLS,
+  Country runtime read-only privileges, dedicated permissions, Kernel Commands,
+  strict cursor-paginated APIs, OpenAPI and synthetic acceptance coverage.
 
 - CW-004D Fact Record/Revision, Evidence/Revision, exact Evidence links,
   Stewardship, Review, and Data Quality foundations with 12 database-enforced
@@ -55,6 +61,9 @@
 
 ### Fixed
 
+- Harden CW-004E-B review findings with isolated full-migration test databases,
+  deterministic representation ETags, exact Market event payload allowlists,
+  and offline HTTP/Command IANA time-zone validation.
 - Close CW-004D Evidence expiry replay and terminal-state gaps, serialize
   competing Evidence verification at the Root, and serialize Fact
   reevaluation governance records with continuous aggregate versions.

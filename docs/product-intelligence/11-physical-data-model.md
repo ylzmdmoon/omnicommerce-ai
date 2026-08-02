@@ -111,8 +111,11 @@ Projection表。
 
 | 物理表 | 模块 / Root | Tenant/RLS | 关键字段、唯一和复合FK | Revision / 删除 | 工作包 / 延后 |
 |---|---|---|---|---|---|
-| `market_market` | Market / 是 | TENANT/FORCE | `code,country_code,regulatory_region,status`; UQ(org,code) | `row_version`; retire | E；全球参考库延后 |
-| `market_channel` | Market / 是 | TENANT/FORCE | `code,type,status`; UQ(org,code) | `row_version`; retire | E；真实Adapter延后 |
+| `market_country` | Market / 否 | GLOBAL/无RLS | `alpha2,alpha3,numeric_code,name,status`分别校验，三种代码分别唯一 | Global参考；Runtime只读 | E-B；完整ISO数据集延后 |
+| `market_market` | Market / 是 | TENANT/FORCE | `key,country_id,currency_code,locale,timezone,status`; UQ(org,key)，Global Country FK | `row_version`；Create/Activate | E-B；Retire延后 |
+| `market_segment` | Market / 是 | TENANT/FORCE | `market_id,key,segment_type,definition,criteria`; UQ(org,market,key)，复合Market FK | `row_version`；Create-only | E-B；Activate/Retire延后 |
+| `market_channel` | Market / 是 | TENANT/FORCE | `market_id,key,channel_type,status`; UQ(org,market,key)，复合Market FK | `row_version`；Create-only | E-B；Provider/执行延后 |
+| `market_observation` | Intelligence / 是 | TENANT/FORCE | `market/segment/channel,observation_key,revision_no,source/hash,metric NUMERIC(24,8),unit,geography,method,license,usage,time`; UQ(org,key,revision)，复合FK | 行即Revision；正文/DELETE Trigger；Publish/Supersede | E-B；真实采集延后 |
 | `market_channel_marketplace` | Market / 是 | TENANT/FORCE | `channel_id,market_id,code`; UQ(org,channel,market); 双复合FK | `row_version`; retire | E；平台Schema同步延后 |
 | `market_channel_account` | Market / 是 | TENANT/FORCE | `marketplace_id,seller_party_id,credential_ref,status`; UQ(org,marketplace,code); 复合FK | `row_version`; disable | E；真实凭据延后 |
 | `market_offer` | Market / 是 | TENANT/FORCE | `trade_item_id,market_id,seller_party_id,status`; UQ业务键含org；复合FK | aggregate version；retire | E；实时库存延后 |
@@ -120,7 +123,6 @@ Projection表。
 | `market_listing_version` | Market / 否 | TENANT/FORCE | `listing_id,version_no,status,content_hash`; UQ(org,listing,version) | immutable after APPROVED；RESTRICT | E；真实内容生成延后 |
 | `commercial_cost_record` | Commercial / 是 | TENANT/FORCE | `subject_type,subject_id,component,currency,amount,basis,validity`; 索引含org | immutable snapshot；RESTRICT | E；完整成本引擎延后 |
 | `commercial_scenario` | Commercial / 是 | TENANT/FORCE | `code,market_id,status,input_hash`; UQ(org,code); FK(org,market) | versioned snapshot；archive | E；利润/税费计算延后 |
-| `intelligence_market_observation` | Intelligence / 是 | TENANT/FORCE | `source_ref,market_id,metric,observed_at,value,license`; UQ(org,source,snapshot,metric,time) | immutable；RESTRICT | E；真实采集延后 |
 | `intelligence_opportunity_hypothesis` | Intelligence / 是 | TENANT/FORCE | `market_id,subject_ref,falsification_condition,status`; UQ(org,code) | aggregate version；retire | E；自动评分延后 |
 | `experiment_experiment` | Experiment / 是 | TENANT/FORCE | `hypothesis_id,primary_metric,status,frozen_plan_hash`; UQ(org,code); 复合FK | aggregate version；archive | E；统计执行延后 |
 | `experiment_learning_record` | Experiment / 是 | TENANT/FORCE | `experiment_id,evidence_level,conclusion,source_versions`; UQ(org,experiment,version) | immutable；RESTRICT | E；在线校准延后 |
@@ -221,7 +223,11 @@ Issue受append-only或Verified冻结Trigger保护。十表全部强制RLS。继�
 身份冻结、严格Revision状态矩阵、Link创建状态、每Root单一Verified Partial
 Unique Index、数据库canonical Hash、REFERENCE目标校验、Stewardship有效区间
 Exclusion Constraint及Data Quality Actor/Reason。正式Migration总数为21。
-CW-004E外围骨架和CW-004F Projection仍未实施。
+CW-004E-A已经人工接受。CW-004E-B通过唯一前向Migration
+`20260801000400_cw004e_market_foundation`实现本表中的五个Market Foundation模型；
+四张Tenant表强制RLS，Country明确只读，Observation采用数据库保护的行即Revision
+历史。正式Migration总数为26，当前状态等待人工验收。CW-004E-C/D/E与CW-004F仍未
+实施。
 
 ## 11. 相关文档链接
 

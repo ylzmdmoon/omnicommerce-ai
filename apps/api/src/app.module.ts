@@ -10,6 +10,7 @@ import { DependencyHealthService } from "./dependency-health.service.js";
 import { HealthController } from "./health.controller.js";
 import { HttpProblemFilter } from "./http-problem.filter.js";
 import { KnowledgeModule } from "./knowledge/knowledge.module.js";
+import { MarketIntelligenceModule } from "./market-intelligence/market-intelligence.module.js";
 import { PlatformModule } from "./platform/platform.module.js";
 import { ProductCoreModule } from "./product-core/product-core.module.js";
 import { StructuredLogger } from "./structured-logger.service.js";
@@ -22,7 +23,8 @@ import { SystemController } from "./system.controller.js";
     PlatformModule,
     ProductCoreModule,
     AssetsModule,
-    KnowledgeModule
+    KnowledgeModule,
+    MarketIntelligenceModule
   ],
   controllers: [HealthController, SystemController],
   providers: [

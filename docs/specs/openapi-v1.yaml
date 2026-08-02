@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: OmniCommerce AI Internal API
-  version: 0.7.0
+  version: 0.8.0
   description: Contract baseline for the modular monolith. Business endpoints are expanded sprint by sprint.
 servers:
   - url: /
@@ -1028,6 +1028,208 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/countries:
+    get:
+      operationId: listCountries
+      description: Lists global country reference data; the runtime role is read-only.
+      parameters:
+        - $ref: '#/components/parameters/PageLimit'
+        - $ref: '#/components/parameters/PageCursor'
+      responses:
+        '200': {$ref: '#/components/responses/CountryCollection'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/countries/{id}:
+    get:
+      operationId: getCountry
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '200': {$ref: '#/components/responses/CountryFound'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/markets:
+    post:
+      operationId: createMarket
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateMarketRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/MarketCommandCreated'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    get:
+      operationId: listMarkets
+      parameters:
+        - $ref: '#/components/parameters/PageLimit'
+        - $ref: '#/components/parameters/PageCursor'
+      responses:
+        '200': {$ref: '#/components/responses/MarketCollection'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/markets/{id}:
+    get:
+      operationId: getMarket
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '200': {$ref: '#/components/responses/MarketFound'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/markets/{id}/activate:
+    post:
+      operationId: activateMarket
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}
+      responses:
+        '200': {$ref: '#/components/responses/MarketCommandOk'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/markets/{id}/segments:
+    post:
+      operationId: createMarketSegment
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateMarketSegmentRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/MarketCommandCreated'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    get:
+      operationId: listMarketSegments
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/PageLimit'
+        - $ref: '#/components/parameters/PageCursor'
+      responses:
+        '200': {$ref: '#/components/responses/MarketSegmentCollection'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/markets/{id}/channels:
+    post:
+      operationId: createMarketChannel
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateMarketChannelRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/MarketCommandCreated'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    get:
+      operationId: listMarketChannels
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/PageLimit'
+        - $ref: '#/components/parameters/PageCursor'
+      responses:
+        '200': {$ref: '#/components/responses/MarketChannelCollection'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/market-observations:
+    post:
+      operationId: createMarketObservation
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateMarketObservationRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/MarketCommandCreated'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    get:
+      operationId: listMarketObservations
+      parameters:
+        - $ref: '#/components/parameters/PageLimit'
+        - $ref: '#/components/parameters/PageCursor'
+      responses:
+        '200': {$ref: '#/components/responses/MarketObservationCollection'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/market-observations/{id}:
+    get:
+      operationId: getMarketObservation
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '200': {$ref: '#/components/responses/MarketObservationFound'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/market-observations/{id}/supersede:
+    post:
+      operationId: supersedeMarketObservation
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SupersedeMarketObservationRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/MarketCommandCreated'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/market-observations/{id}/publish:
+    post:
+      operationId: publishMarketObservation
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}
+      responses:
+        '200': {$ref: '#/components/responses/MarketCommandOk'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
 components:
   parameters:
     ResourceId:
@@ -1053,6 +1255,16 @@ components:
       schema:
         type: string
         pattern: '^"v[1-9][0-9]*"$'
+    PageLimit:
+      name: limit
+      in: query
+      required: false
+      schema: {type: integer, minimum: 1, maximum: 100, default: 50}
+    PageCursor:
+      name: cursor
+      in: query
+      required: false
+      schema: {type: string, minLength: 1, maxLength: 1000}
   requestBodies:
     EmptyCommand:
       required: true
@@ -1062,6 +1274,90 @@ components:
             type: object
             additionalProperties: false
   responses:
+    MarketCommandCreated:
+      description: Market Intelligence aggregate created atomically with Kernel records.
+      headers:
+        ETag:
+          schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}
+        Cache-Control:
+          schema: {type: string, const: no-store}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/MarketCommandResponse'}
+    MarketCommandOk:
+      description: Versioned Market Intelligence state command completed atomically.
+      headers:
+        ETag:
+          schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}
+        Cache-Control:
+          schema: {type: string, const: no-store}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/MarketCommandResponse'}
+    CountryCollection:
+      description: Cursor-paginated global Country registry.
+      headers:
+        ETag: {schema: {type: string, pattern: '^"sha256-[0-9a-f]{64}"$'}}
+        Cache-Control: {schema: {type: string, const: no-store}}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/CountryListResponse'}
+    CountryFound:
+      description: Global Country reference entry.
+      headers:
+        ETag: {schema: {type: string, pattern: '^"sha256-[0-9a-f]{64}"$'}}
+        Cache-Control: {schema: {type: string, const: no-store}}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/CountryResponse'}
+    MarketCollection:
+      description: Cursor-paginated tenant Market collection.
+      headers:
+        ETag: {schema: {type: string, pattern: '^"sha256-[0-9a-f]{64}"$'}}
+        Cache-Control: {schema: {type: string, const: no-store}}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/MarketListResponse'}
+    MarketFound:
+      description: Tenant Market aggregate.
+      headers:
+        ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}
+        Cache-Control: {schema: {type: string, const: no-store}}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/MarketResponse'}
+    MarketSegmentCollection:
+      description: Cursor-paginated tenant Segment collection for one Market.
+      headers:
+        ETag: {schema: {type: string, pattern: '^"sha256-[0-9a-f]{64}"$'}}
+        Cache-Control: {schema: {type: string, const: no-store}}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/MarketSegmentListResponse'}
+    MarketChannelCollection:
+      description: Cursor-paginated tenant Channel collection for one Market.
+      headers:
+        ETag: {schema: {type: string, pattern: '^"sha256-[0-9a-f]{64}"$'}}
+        Cache-Control: {schema: {type: string, const: no-store}}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/MarketChannelListResponse'}
+    MarketObservationCollection:
+      description: Cursor-paginated tenant Observation revision collection.
+      headers:
+        ETag: {schema: {type: string, pattern: '^"sha256-[0-9a-f]{64}"$'}}
+        Cache-Control: {schema: {type: string, const: no-store}}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/MarketObservationListResponse'}
+    MarketObservationFound:
+      description: One immutable tenant Observation revision.
+      headers:
+        ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}
+        Cache-Control: {schema: {type: string, const: no-store}}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/MarketObservationResponse'}
     AICommandCreated:
       description: AI Governance resource created atomically by an accepted A.2 Kernel Command.
       headers:
@@ -1283,6 +1579,259 @@ components:
       in: cookie
       name: omnicommerce_refresh
   schemas:
+    CreateMarketRequest:
+      type: object
+      additionalProperties: false
+      required: [key, name, currencyCode, locale, timezone]
+      properties:
+        key: {type: string, minLength: 2, maxLength: 64, pattern: '^[a-z][a-z0-9._-]{1,63}$'}
+        name: {type: string, minLength: 1, maxLength: 200}
+        countryId: {type: string, format: uuid}
+        currencyCode: {type: string, pattern: '^[A-Z]{3}$'}
+        locale: {type: string, minLength: 2, maxLength: 35, pattern: '^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$'}
+        timezone:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: UTC or a valid IANA time zone; normalized using NFKC and trim before validation.
+    CreateMarketSegmentRequest:
+      type: object
+      additionalProperties: false
+      required: [key, name, segmentType, definition, criteria]
+      properties:
+        key: {type: string, minLength: 2, maxLength: 64, pattern: '^[a-z][a-z0-9._-]{1,63}$'}
+        name: {type: string, minLength: 1, maxLength: 200}
+        segmentType:
+          type: string
+          enum: [CUSTOMER, USE_CASE, PRICE_BAND, GEOGRAPHY, OTHER]
+        definition: {type: string, minLength: 1, maxLength: 4000}
+        criteria: {type: object, additionalProperties: true}
+    CreateMarketChannelRequest:
+      type: object
+      additionalProperties: false
+      required: [key, name, channelType]
+      properties:
+        key: {type: string, minLength: 2, maxLength: 64, pattern: '^[a-z][a-z0-9._-]{1,63}$'}
+        name: {type: string, minLength: 1, maxLength: 200}
+        channelType:
+          type: string
+          enum: [DIRECT_SALES, DISTRIBUTOR, RETAIL, MARKETPLACE, SOCIAL_COMMERCE, B2B_PLATFORM, OTHER]
+    CreateMarketObservationRequest:
+      type: object
+      additionalProperties: false
+      required: [marketId, observationKey, sourceType, sourceReference, sourceSnapshotHash, metricKey, metricValue, unitCode, geographyScope, geographyCode, method, licenseType, allowedUsage, observedAt, collectedAt]
+      properties:
+        marketId: {type: string, format: uuid}
+        segmentId: {type: string, format: uuid}
+        channelId: {type: string, format: uuid}
+        observationKey: {type: string, minLength: 2, maxLength: 128, pattern: '^[a-z][a-z0-9._-]{1,127}$'}
+        sourceType: {type: string, enum: [SYNTHETIC_DATASET, MANUAL_RESEARCH, PUBLIC_REPORT, LICENSED_DATASET, OTHER]}
+        sourceReference: {type: string, minLength: 1, maxLength: 1000}
+        sourceSnapshotHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+        metricKey: {type: string, minLength: 2, maxLength: 128, pattern: '^[a-z][a-z0-9._-]{1,127}$'}
+        metricValue:
+          type: string
+          pattern: '^-?(?:0|[1-9][0-9]{0,15})(?:\.[0-9]{1,8})?$'
+          description: Decimal string persisted as NUMERIC(24,8); never a JSON number.
+        unitCode: {type: string, minLength: 1, maxLength: 32, pattern: '^[A-Za-z][A-Za-z0-9._/%-]{0,31}$'}
+        geographyScope: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,31}$'}
+        geographyCode: {type: string, minLength: 1, maxLength: 64}
+        method: {type: string, minLength: 1, maxLength: 2000}
+        licenseType: {type: string, minLength: 1, maxLength: 128}
+        allowedUsage: {type: object, minProperties: 1, additionalProperties: true}
+        observedAt: {type: string, format: date-time}
+        collectedAt: {type: string, format: date-time}
+    SupersedeMarketObservationRequest:
+      type: object
+      additionalProperties: false
+      required: [sourceType, sourceReference, sourceSnapshotHash, metricKey, metricValue, unitCode, geographyScope, geographyCode, method, licenseType, allowedUsage, observedAt, collectedAt]
+      properties:
+        segmentId: {type: string, format: uuid}
+        channelId: {type: string, format: uuid}
+        sourceType: {type: string, enum: [SYNTHETIC_DATASET, MANUAL_RESEARCH, PUBLIC_REPORT, LICENSED_DATASET, OTHER]}
+        sourceReference: {type: string, minLength: 1, maxLength: 1000}
+        sourceSnapshotHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+        metricKey: {type: string, minLength: 2, maxLength: 128, pattern: '^[a-z][a-z0-9._-]{1,127}$'}
+        metricValue: {type: string, pattern: '^-?(?:0|[1-9][0-9]{0,15})(?:\.[0-9]{1,8})?$'}
+        unitCode: {type: string, minLength: 1, maxLength: 32, pattern: '^[A-Za-z][A-Za-z0-9._/%-]{0,31}$'}
+        geographyScope: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,31}$'}
+        geographyCode: {type: string, minLength: 1, maxLength: 64}
+        method: {type: string, minLength: 1, maxLength: 2000}
+        licenseType: {type: string, minLength: 1, maxLength: 128}
+        allowedUsage: {type: object, minProperties: 1, additionalProperties: true}
+        observedAt: {type: string, format: date-time}
+        collectedAt: {type: string, format: date-time}
+    MarketCommandResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [id, resourceType, status, version]
+          properties:
+            id: {type: string, format: uuid}
+            resourceType: {type: string, enum: [MARKET, MARKET_SEGMENT, MARKET_CHANNEL, MARKET_OBSERVATION]}
+            status: {type: string, enum: [DRAFT, ACTIVE, PUBLISHED, SUPERSEDED]}
+            version: {type: integer, minimum: 1}
+            revisionNo: {type: integer, minimum: 1}
+        meta: {$ref: '#/components/schemas/ResponseMeta'}
+    CountryResource:
+      type: object
+      additionalProperties: false
+      required: [id, alpha2, alpha3, numericCode, name, officialName, regionCode, subregionCode, status, version]
+      properties:
+        id: {type: string, format: uuid}
+        alpha2: {type: string, pattern: '^[A-Z]{2}$'}
+        alpha3: {type: string, pattern: '^[A-Z]{3}$'}
+        numericCode: {type: string, pattern: '^[0-9]{3}$'}
+        name: {type: string}
+        officialName: {type: [string, 'null']}
+        regionCode: {type: [string, 'null']}
+        subregionCode: {type: [string, 'null']}
+        status: {type: string, enum: [ACTIVE, INACTIVE]}
+        version: {type: integer, const: 1}
+    MarketResource:
+      type: object
+      additionalProperties: false
+      required: [id, key, name, countryId, currencyCode, locale, timezone, status, version, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        key: {type: string}
+        name: {type: string}
+        countryId: {type: [string, 'null'], format: uuid}
+        currencyCode: {type: string, pattern: '^[A-Z]{3}$'}
+        locale: {type: string}
+        timezone: {type: string}
+        status: {type: string, enum: [DRAFT, ACTIVE, RETIRED]}
+        version: {type: integer, minimum: 1}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    MarketSegmentResource:
+      type: object
+      additionalProperties: false
+      required: [id, marketId, key, name, segmentType, definition, criteria, status, version, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        marketId: {type: string, format: uuid}
+        key: {type: string}
+        name: {type: string}
+        segmentType: {type: string, enum: [CUSTOMER, USE_CASE, PRICE_BAND, GEOGRAPHY, OTHER]}
+        definition: {type: string}
+        criteria: {type: object, additionalProperties: true}
+        status: {type: string, enum: [DRAFT, ACTIVE, RETIRED]}
+        version: {type: integer, minimum: 1}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    MarketChannelResource:
+      type: object
+      additionalProperties: false
+      required: [id, marketId, key, name, channelType, status, version, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        marketId: {type: string, format: uuid}
+        key: {type: string}
+        name: {type: string}
+        channelType: {type: string, enum: [DIRECT_SALES, DISTRIBUTOR, RETAIL, MARKETPLACE, SOCIAL_COMMERCE, B2B_PLATFORM, OTHER]}
+        status: {type: string, enum: [DRAFT, ACTIVE, RETIRED]}
+        version: {type: integer, minimum: 1}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    MarketObservationResource:
+      type: object
+      additionalProperties: false
+      required: [id, marketId, segmentId, channelId, observationKey, revisionNo, supersedesObservationId, sourceType, sourceReference, sourceSnapshotHash, metricKey, metricValue, unitCode, geographyScope, geographyCode, method, licenseType, allowedUsage, observedAt, collectedAt, status, version, publishedAt, supersededAt, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        marketId: {type: string, format: uuid}
+        segmentId: {type: [string, 'null'], format: uuid}
+        channelId: {type: [string, 'null'], format: uuid}
+        observationKey: {type: string}
+        revisionNo: {type: integer, minimum: 1}
+        supersedesObservationId: {type: [string, 'null'], format: uuid}
+        sourceType: {type: string, enum: [SYNTHETIC_DATASET, MANUAL_RESEARCH, PUBLIC_REPORT, LICENSED_DATASET, OTHER]}
+        sourceReference: {type: string}
+        sourceSnapshotHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+        metricKey: {type: string}
+        metricValue: {type: string}
+        unitCode: {type: string}
+        geographyScope: {type: string}
+        geographyCode: {type: string}
+        method: {type: string}
+        licenseType: {type: string}
+        allowedUsage: {type: object, additionalProperties: true}
+        observedAt: {type: string, format: date-time}
+        collectedAt: {type: string, format: date-time}
+        status: {type: string, enum: [DRAFT, PUBLISHED, SUPERSEDED]}
+        version: {type: integer, minimum: 1}
+        publishedAt: {type: [string, 'null'], format: date-time}
+        supersededAt: {type: [string, 'null'], format: date-time}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    MarketPageMeta:
+      type: object
+      additionalProperties: false
+      required: [correlationId, nextCursor]
+      properties:
+        correlationId: {type: string, format: uuid}
+        nextCursor: {type: [string, 'null']}
+    CountryResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {$ref: '#/components/schemas/CountryResource'}
+        meta: {$ref: '#/components/schemas/ResponseMeta'}
+    CountryListResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {type: array, items: {$ref: '#/components/schemas/CountryResource'}}
+        meta: {$ref: '#/components/schemas/MarketPageMeta'}
+    MarketResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {$ref: '#/components/schemas/MarketResource'}
+        meta: {$ref: '#/components/schemas/ResponseMeta'}
+    MarketListResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {type: array, items: {$ref: '#/components/schemas/MarketResource'}}
+        meta: {$ref: '#/components/schemas/MarketPageMeta'}
+    MarketSegmentListResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {type: array, items: {$ref: '#/components/schemas/MarketSegmentResource'}}
+        meta: {$ref: '#/components/schemas/MarketPageMeta'}
+    MarketChannelListResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {type: array, items: {$ref: '#/components/schemas/MarketChannelResource'}}
+        meta: {$ref: '#/components/schemas/MarketPageMeta'}
+    MarketObservationResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {$ref: '#/components/schemas/MarketObservationResource'}
+        meta: {$ref: '#/components/schemas/ResponseMeta'}
+    MarketObservationListResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {type: array, items: {$ref: '#/components/schemas/MarketObservationResource'}}
+        meta: {$ref: '#/components/schemas/MarketPageMeta'}
     CreateAITaskDefinitionRequest:
       type: object
       additionalProperties: false

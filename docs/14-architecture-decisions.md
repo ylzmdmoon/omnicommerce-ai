@@ -216,7 +216,7 @@ Inventory、Pricing、Payment、Advertisement和Marketplace Execution由CW-004F
 
 ## ADR-020 CW-004F Commercial Catalog与Offer治理边界
 
-**状态：** Locked — CW-004F-A Implemented，等待人工复审
+**状态：** Accepted — Human Validated 2026-08-03
 
 **决定：** `CommerceCatalogItem`只从已批准Commerce Intent创建，并冻结Intent与可选
 已完成Adapter Request的来源身份；`CommerceOffer`只从ACTIVE Catalog创建并冻结父版本、
@@ -227,3 +227,15 @@ Kernel原子事务和严格事件白名单。Catalog不是外部Listing，Offer�
 **后果：** CW-004F-B Pricing/Capacity、CW-004F-C Order Commitment及CW-004F-D Adapter
 Dispatch/External Execution继续独立延期。详见
 `docs/adr/ADR-020-cw004f-commercial-catalog-offer.md`。
+
+## ADR-021 CW-004F Pricing与Capacity治理边界
+
+**状态：** Locked — CW-004F-B Implemented，等待人工审查
+
+**决定：** `CommercePriceDefinition`与`CommerceCapacityPlan`是已批准Offer之上的独立
+内部治理对象；金额使用BIGINT字符串，Capacity使用NUMERIC(30,6)字符串。两对象冻结父
+Offer身份，使用独立状态机、数据库Hash/Revision/历史保护、强制RLS、父行锁和Kernel原子
+事务。Approved Price不等于报价或支付，Active Capacity不等于预留、库存或履约承诺。
+
+**后果：** Order、Reservation、Inventory、Payment和外部执行继续由CW-004F-C/D承接。
+详见`docs/adr/ADR-021-cw004f-pricing-capacity.md`。

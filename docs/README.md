@@ -52,6 +52,7 @@
 - [CW-004E-D Experiment合同](codex/CW-004E-D-experiment-task.md)
 - [CW-004E-E Commerce Adapter Boundary合同](codex/CW-004E-E-commerce-boundary-task.md)
 - [CW-004F-A Commercial Catalog与Offer合同](codex/CW-004F-A-commercial-catalog-offer-task.md)
+- [CW-004F-B Pricing与Capacity合同](codex/CW-004F-B-pricing-capacity-task.md)
 - [CW-004F Read Model 与合成验收合同](codex/CW-004F-read-model-acceptance-task.md)
 - [PI-DOC-001 文档验收](acceptance/CW-004-documentation-acceptance.md)
 - [ADR-014 Product Intelligence Model v0.1](adr/ADR-014-product-intelligence-model-v0.1.md)
@@ -67,8 +68,10 @@
 - [CW-004E-D Experiment and Learning Foundation验收](acceptance/CW-004E-D-acceptance.md)
 - [CW-004E-E Commerce Adapter Boundary验收](acceptance/CW-004E-E-acceptance.md)
 - [CW-004F-A Commercial Catalog与Offer验收](acceptance/CW-004F-A-acceptance.md)
+- [CW-004F-B Pricing与Capacity验收](acceptance/CW-004F-B-acceptance.md)
 - [ADR-019 Market Intelligence与AI Governance](adr/ADR-019-market-intelligence-ai-governance.md)
 - [ADR-020 CW-004F Commercial Catalog与Offer](adr/ADR-020-cw004f-commercial-catalog-offer.md)
+- [ADR-021 CW-004F Pricing与Capacity](adr/ADR-021-cw004f-pricing-capacity.md)
 - [Market Intelligence Model](product-intelligence/13-market-intelligence-model.md)
 - [AI Governance Model](product-intelligence/14-ai-governance-model.md)
 - [Commerce Adapter Boundary](product-intelligence/15-commerce-adapter-boundary.md)
@@ -83,10 +86,11 @@
 - CW-004E-C：`ACCEPTED — HUMAN VALIDATED 2026-08-02`。
 - CW-004E-D：`ACCEPTED — HUMAN VALIDATED 2026-08-02`。
 - CW-004E-E：`ACCEPTED — HUMAN VALIDATED 2026-08-03`。
-- CW-004F-A：`IMPLEMENTED — AWAITING HUMAN RE-REVIEW`。
-- CW-004F-B/C/D：`NOT STARTED`。
+- CW-004F-A：`ACCEPTED — HUMAN VALIDATED 2026-08-03`。
+- CW-004F-B：`IMPLEMENTED — AWAITING HUMAN REVIEW`。
+- CW-004F-C/D：`NOT STARTED`。
 
-CW-004整体尚未完成。CW-004F-A等待人工复审，CW-004F-B/C/D仍未开始。
+CW-004整体尚未完成。CW-004F-B等待人工审查，CW-004F-C/D仍未开始。
 
 ## 3. 重要边界
 

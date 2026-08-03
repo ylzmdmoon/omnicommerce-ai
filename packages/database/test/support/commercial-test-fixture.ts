@@ -14,6 +14,8 @@ import {
   completeExperiment,
   createCommerceAdapterRequest,
   createCommerceIntent,
+  createCommercialCatalogItem,
+  createCommercialOffer,
   createExperiment,
   createExperimentRun,
   createHumanOpportunityCandidate,
@@ -21,6 +23,7 @@ import {
   createMarketObservation,
   createOpportunityAssessment,
   markCommerceAdapterRequestReady,
+  markCommercialOfferReady,
   markExperimentReady,
   markOpportunityHypothesisReady,
   proposeExperimentLearning,
@@ -28,12 +31,15 @@ import {
   recordExperimentMeasurement,
   startExperiment,
   startExperimentRun,
+  submitCommercialCatalogItem,
+  submitCommercialOffer,
   submitCommerceAdapterRequest,
   submitCommerceIntent,
   submitExperimentLearning,
   submitOpportunityCandidate,
   succeedExperimentRun
 } from "../../src/index.js";
+import { activateCommercialCatalogItem, approveCommercialOffer } from "../../src/index.js";
 
 export interface CommercialTestFixture {
   organizationId: string;
@@ -86,4 +92,39 @@ export async function createCompletedCommerceAdapter(prisma: PrismaClient, value
   await acceptCommerceAdapterRequest(prisma, value.context, randomUUID(), { id: adapter.id, expectedVersion: 3, reason: "Approved boundary definition only." });
   await completeCommerceAdapterRequest(prisma, value.context, randomUUID(), { id: adapter.id, expectedVersion: 4 });
   return adapter.id;
+}
+
+export async function createApprovedCommercialOffer(prisma: PrismaClient, value: CommercialTestFixture): Promise<string> {
+  const intentId = await createApprovedCommerceIntent(prisma, value);
+  const catalog = await createCommercialCatalogItem(prisma, value.context, randomUUID(), {
+    sourceIntentId: intentId,
+    expectedVersion: 3,
+    itemType: "SERVICE",
+    classificationKey: `synthetic.pricing.${randomUUID().replaceAll("-", "")}`,
+    title: "Synthetic governed pricing catalog",
+    description: "A synthetic active catalog used only for governed price and capacity definitions.",
+    specificationSchema: { type: "object" },
+    ownerMemberId: value.memberId
+  });
+  await submitCommercialCatalogItem(prisma, value.context, randomUUID(), { id: catalog.id, expectedVersion: 1 });
+  await activateCommercialCatalogItem(prisma, value.context, randomUUID(), { id: catalog.id, expectedVersion: 2, reason: "Synthetic activation for pricing and capacity governance." });
+  const offer = await createCommercialOffer(prisma, value.context, randomUUID(), {
+    catalogItemId: catalog.id,
+    expectedVersion: 3,
+    offerType: "ONE_TIME",
+    fulfillmentModel: "REMOTE_SERVICE",
+    title: "Synthetic approved pricing offer",
+    summary: "A governed internal offer used only for deterministic pricing and capacity tests.",
+    scopeOfSupply: "Provide a bounded synthetic service scope without creating a customer commitment.",
+    eligibilityCriteria: "Only synthetic test actors operating within the governed tenant are eligible.",
+    serviceLevelTerms: "The internal definition provides no external service-level commitment or execution.",
+    customerResponsibilities: "The synthetic customer supplies only non-sensitive deterministic test inputs.",
+    providerResponsibilities: "The synthetic provider maintains the internal governance boundary in tests.",
+    exclusions: "Orders, reservations, inventory, payments, invoices and external dispatch are excluded.",
+    ownerMemberId: value.memberId
+  });
+  await markCommercialOfferReady(prisma, value.context, randomUUID(), { id: offer.id, expectedVersion: 1 });
+  await submitCommercialOffer(prisma, value.context, randomUUID(), { id: offer.id, expectedVersion: 2 });
+  await approveCommercialOffer(prisma, value.context, randomUUID(), { id: offer.id, expectedVersion: 3, reason: "Synthetic approval for governed pricing and capacity definitions." });
+  return offer.id;
 }

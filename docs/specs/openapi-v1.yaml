@@ -1810,6 +1810,66 @@ paths:
       parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
       requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}
       responses: {'200': {$ref: '#/components/responses/CommercialCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-price-definitions:
+    post:
+      operationId: createPriceDefinition
+      description: Creates an internal governed price definition from an approved Offer; no quotation, order or payment is created.
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/CreatePriceDefinitionRequest'}}}}
+      responses: {'201': {$ref: '#/components/responses/PricingCapacityCommandCreated'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+    get:
+      operationId: listPriceDefinitions
+      parameters: [{$ref: '#/components/parameters/PageLimit'}, {$ref: '#/components/parameters/PageCursor'}]
+      responses: {'200': {$ref: '#/components/responses/PriceDefinitionCollection'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-price-definitions/{id}:
+    patch:
+      operationId: updatePriceDefinition
+      parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/UpdatePriceDefinitionRequest'}}}}
+      responses: {'200': {$ref: '#/components/responses/PricingCapacityCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+    get:
+      operationId: getPriceDefinition
+      parameters: [{$ref: '#/components/parameters/ResourceId'}]
+      responses: {'200': {$ref: '#/components/responses/PriceDefinitionFound'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-price-definitions/{id}/ready:
+    post: {operationId: markPriceDefinitionReady, parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}], requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}, responses: {'200': {$ref: '#/components/responses/PricingCapacityCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}}
+  /api/v1/commerce-price-definitions/{id}/submit:
+    post: {operationId: submitPriceDefinition, parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}], requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}, responses: {'200': {$ref: '#/components/responses/PricingCapacityCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}}
+  /api/v1/commerce-price-definitions/{id}/approve:
+    post: {operationId: approvePriceDefinition, parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}], requestBody: {$ref: '#/components/requestBodies/PricingCapacityReason'}, responses: {'200': {$ref: '#/components/responses/PricingCapacityCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}}
+  /api/v1/commerce-price-definitions/{id}/reject:
+    post: {operationId: rejectPriceDefinition, parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}], requestBody: {$ref: '#/components/requestBodies/PricingCapacityReason'}, responses: {'200': {$ref: '#/components/responses/PricingCapacityCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}}
+  /api/v1/commerce-price-definitions/{id}/archive:
+    post: {operationId: archivePriceDefinition, parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}], requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}, responses: {'200': {$ref: '#/components/responses/PricingCapacityCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}}
+  /api/v1/commerce-capacity-plans:
+    post:
+      operationId: createCapacityPlan
+      description: Creates an internal governed capacity ceiling; no reservation, inventory or customer commitment is created.
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/CreateCapacityPlanRequest'}}}}
+      responses: {'201': {$ref: '#/components/responses/PricingCapacityCommandCreated'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+    get:
+      operationId: listCapacityPlans
+      parameters: [{$ref: '#/components/parameters/PageLimit'}, {$ref: '#/components/parameters/PageCursor'}]
+      responses: {'200': {$ref: '#/components/responses/CapacityPlanCollection'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-capacity-plans/{id}:
+    patch:
+      operationId: updateCapacityPlan
+      parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/UpdateCapacityPlanRequest'}}}}
+      responses: {'200': {$ref: '#/components/responses/PricingCapacityCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+    get:
+      operationId: getCapacityPlan
+      parameters: [{$ref: '#/components/parameters/ResourceId'}]
+      responses: {'200': {$ref: '#/components/responses/CapacityPlanFound'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-capacity-plans/{id}/submit:
+    post: {operationId: submitCapacityPlan, parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}], requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}, responses: {'200': {$ref: '#/components/responses/PricingCapacityCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}}
+  /api/v1/commerce-capacity-plans/{id}/activate:
+    post: {operationId: activateCapacityPlan, parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}], requestBody: {$ref: '#/components/requestBodies/PricingCapacityReason'}, responses: {'200': {$ref: '#/components/responses/PricingCapacityCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}}
+  /api/v1/commerce-capacity-plans/{id}/reject:
+    post: {operationId: rejectCapacityPlan, parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}], requestBody: {$ref: '#/components/requestBodies/PricingCapacityReason'}, responses: {'200': {$ref: '#/components/responses/PricingCapacityCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}}
+  /api/v1/commerce-capacity-plans/{id}/retire:
+    post: {operationId: retireCapacityPlan, parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}], requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}, responses: {'200': {$ref: '#/components/responses/PricingCapacityCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}}
 components:
   parameters:
     ResourceId:
@@ -1873,7 +1933,36 @@ components:
       content:
         application/json:
           schema: {$ref: '#/components/schemas/CommercialReviewReasonRequest'}
+    PricingCapacityReason:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/PricingCapacityReviewRequest'}
   responses:
+    PricingCapacityCommandCreated:
+      description: Pricing or capacity definition created atomically with Audit, Revision, Outbox and Idempotency.
+      headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/PricingCapacityCommandResponse'}}}
+    PricingCapacityCommandOk:
+      description: Versioned pricing or capacity command completed atomically.
+      headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/PricingCapacityCommandResponse'}}}
+    PriceDefinitionCollection:
+      description: Redacted tenant-scoped Price Definition collection.
+      headers: {ETag: {schema: {type: string, pattern: '^"sha256-[0-9a-f]{64}"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/PriceDefinitionListResponse'}}}
+    PriceDefinitionFound:
+      description: Full governed Price Definition detail.
+      headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/PriceDefinitionResponse'}}}
+    CapacityPlanCollection:
+      description: Redacted tenant-scoped Capacity Plan collection.
+      headers: {ETag: {schema: {type: string, pattern: '^"sha256-[0-9a-f]{64}"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/CapacityPlanListResponse'}}}
+    CapacityPlanFound:
+      description: Full governed Capacity Plan detail.
+      headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/CapacityPlanResponse'}}}
     CommercialCommandCreated:
       description: Commercial catalog resource created atomically with Audit, Revision, Outbox and Idempotency.
       headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
@@ -4301,3 +4390,175 @@ components:
       properties:
         data: {type: array, items: {$ref: '#/components/schemas/CommercialOfferResource'}}
         meta: {$ref: '#/components/schemas/MarketPageMeta'}
+    CreatePriceDefinitionRequest:
+      type: object
+      additionalProperties: false
+      required: [offerId, priceKey, pricingModel, pricingTerms, ownerMemberId]
+      properties:
+        offerId: {type: string, format: uuid}
+        priceKey: {type: string, minLength: 1, maxLength: 100, pattern: '^[a-z][a-z0-9._-]{0,99}$'}
+        pricingModel: {type: string, enum: [FIXED, TIERED, USAGE_BASED, QUOTE_ONLY, INTERNAL_TRANSFER, OTHER]}
+        currencyCode: {type: [string, 'null'], pattern: '^[A-Z]{3}$'}
+        amountMinor: {type: [string, 'null'], pattern: '^-?(0|[1-9][0-9]*)$', description: Canonical PostgreSQL BIGINT decimal string; JavaScript number is forbidden.}
+        billingUnitKey: {type: [string, 'null'], minLength: 1, maxLength: 100, pattern: '^[a-z][a-z0-9._-]{0,99}$'}
+        pricingTerms: {type: object}
+        validFrom: {type: [string, 'null'], format: date-time}
+        validUntil: {type: [string, 'null'], format: date-time}
+        ownerMemberId: {type: string, format: uuid}
+    UpdatePriceDefinitionRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        priceKey: {type: string, minLength: 1, maxLength: 100, pattern: '^[a-z][a-z0-9._-]{0,99}$'}
+        pricingModel: {type: string, enum: [FIXED, TIERED, USAGE_BASED, QUOTE_ONLY, INTERNAL_TRANSFER, OTHER]}
+        currencyCode: {type: [string, 'null'], pattern: '^[A-Z]{3}$'}
+        amountMinor: {type: [string, 'null'], pattern: '^-?(0|[1-9][0-9]*)$'}
+        billingUnitKey: {type: [string, 'null'], pattern: '^[a-z][a-z0-9._-]{0,99}$'}
+        pricingTerms: {type: object}
+        validFrom: {type: [string, 'null'], format: date-time}
+        validUntil: {type: [string, 'null'], format: date-time}
+        ownerMemberId: {type: string, format: uuid}
+    CreateCapacityPlanRequest:
+      type: object
+      additionalProperties: false
+      required: [offerId, capacityKey, capacityModel, capacityUnitKey, capacityTerms, ownerMemberId]
+      properties:
+        offerId: {type: string, format: uuid}
+        capacityKey: {type: string, minLength: 1, maxLength: 100, pattern: '^[a-z][a-z0-9._-]{0,99}$'}
+        capacityModel: {type: string, enum: [FINITE, UNLIMITED, MANUAL_APPROVAL, OTHER]}
+        capacityUnitKey: {type: string, minLength: 1, maxLength: 100, pattern: '^[a-z][a-z0-9._-]{0,99}$'}
+        capacityLimit: {type: [string, 'null'], pattern: '^[0-9]+(\.[0-9]{1,6})?$', description: Decimal string normalized to at most six fraction digits.}
+        windowStart: {type: [string, 'null'], format: date-time}
+        windowEnd: {type: [string, 'null'], format: date-time}
+        capacityTerms: {type: object}
+        ownerMemberId: {type: string, format: uuid}
+    UpdateCapacityPlanRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        capacityKey: {type: string, pattern: '^[a-z][a-z0-9._-]{0,99}$'}
+        capacityModel: {type: string, enum: [FINITE, UNLIMITED, MANUAL_APPROVAL, OTHER]}
+        capacityUnitKey: {type: string, pattern: '^[a-z][a-z0-9._-]{0,99}$'}
+        capacityLimit: {type: [string, 'null'], pattern: '^[0-9]+(\.[0-9]{1,6})?$'}
+        windowStart: {type: [string, 'null'], format: date-time}
+        windowEnd: {type: [string, 'null'], format: date-time}
+        capacityTerms: {type: object}
+        ownerMemberId: {type: string, format: uuid}
+    PricingCapacityReviewRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties: {reason: {type: string, minLength: 1, maxLength: 2000}}
+    PricingCapacityCommandResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [id, resourceType, status, version, offerId, offerSnapshotHash, contentHash]
+          properties:
+            id: {type: string, format: uuid}
+            resourceType: {type: string, enum: [COMMERCE_PRICE_DEFINITION, COMMERCE_CAPACITY_PLAN]}
+            status: {type: string}
+            version: {type: integer, minimum: 1}
+            offerId: {type: string, format: uuid}
+            offerSnapshotHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+            contentHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+        meta: {$ref: '#/components/schemas/ResponseMeta'}
+    PriceDefinitionResource:
+      type: object
+      additionalProperties: false
+      required: [id, offerId, priceKey, pricingModel, currencyCode, amountMinor, billingUnitKey, validFrom, validUntil, status, ownerMemberId, version, approvedAt, archivedAt, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        offerId: {type: string, format: uuid}
+        priceKey: {type: string}
+        pricingModel: {type: string, enum: [FIXED, TIERED, USAGE_BASED, QUOTE_ONLY, INTERNAL_TRANSFER, OTHER]}
+        currencyCode: {type: [string, 'null']}
+        amountMinor: {type: [string, 'null']}
+        billingUnitKey: {type: [string, 'null']}
+        validFrom: {type: [string, 'null'], format: date-time}
+        validUntil: {type: [string, 'null'], format: date-time}
+        status: {type: string, enum: [DRAFT, READY, PENDING_REVIEW, APPROVED, REJECTED, ARCHIVED]}
+        ownerMemberId: {type: string, format: uuid}
+        version: {type: integer, minimum: 1}
+        approvedAt: {type: [string, 'null'], format: date-time}
+        archivedAt: {type: [string, 'null'], format: date-time}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    PriceDefinitionDetailResource:
+      allOf:
+        - {$ref: '#/components/schemas/PriceDefinitionResource'}
+        - type: object
+          additionalProperties: false
+          required: [pricingTerms, reviewedByMemberId, reviewReason, offerVersion, offerStatus, offerContentHash, offerCatalogSnapshotHash, offerSnapshotHash, priceContentHash]
+          properties:
+            pricingTerms: {type: object}
+            reviewedByMemberId: {type: [string, 'null'], format: uuid}
+            reviewReason: {type: [string, 'null']}
+            offerVersion: {type: integer, minimum: 1}
+            offerStatus: {type: string, enum: [APPROVED]}
+            offerContentHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+            offerCatalogSnapshotHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+            offerSnapshotHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+            priceContentHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+    CapacityPlanResource:
+      type: object
+      additionalProperties: false
+      required: [id, offerId, capacityKey, capacityModel, capacityUnitKey, capacityLimit, windowStart, windowEnd, status, ownerMemberId, version, activatedAt, retiredAt, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        offerId: {type: string, format: uuid}
+        capacityKey: {type: string}
+        capacityModel: {type: string, enum: [FINITE, UNLIMITED, MANUAL_APPROVAL, OTHER]}
+        capacityUnitKey: {type: string}
+        capacityLimit: {type: [string, 'null']}
+        windowStart: {type: [string, 'null'], format: date-time}
+        windowEnd: {type: [string, 'null'], format: date-time}
+        status: {type: string, enum: [DRAFT, PENDING_REVIEW, ACTIVE, REJECTED, RETIRED]}
+        ownerMemberId: {type: string, format: uuid}
+        version: {type: integer, minimum: 1}
+        activatedAt: {type: [string, 'null'], format: date-time}
+        retiredAt: {type: [string, 'null'], format: date-time}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    CapacityPlanDetailResource:
+      allOf:
+        - {$ref: '#/components/schemas/CapacityPlanResource'}
+        - type: object
+          additionalProperties: false
+          required: [capacityTerms, reviewedByMemberId, reviewReason, offerVersion, offerStatus, offerContentHash, offerCatalogSnapshotHash, offerSnapshotHash, capacityContentHash]
+          properties:
+            capacityTerms: {type: object}
+            reviewedByMemberId: {type: [string, 'null'], format: uuid}
+            reviewReason: {type: [string, 'null']}
+            offerVersion: {type: integer, minimum: 1}
+            offerStatus: {type: string, enum: [APPROVED]}
+            offerContentHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+            offerCatalogSnapshotHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+            offerSnapshotHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+            capacityContentHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+    PriceDefinitionResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties: {data: {$ref: '#/components/schemas/PriceDefinitionDetailResource'}, meta: {$ref: '#/components/schemas/ResponseMeta'}}
+    PriceDefinitionListResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties: {data: {type: array, items: {$ref: '#/components/schemas/PriceDefinitionResource'}}, meta: {$ref: '#/components/schemas/MarketPageMeta'}}
+    CapacityPlanResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties: {data: {$ref: '#/components/schemas/CapacityPlanDetailResource'}, meta: {$ref: '#/components/schemas/ResponseMeta'}}
+    CapacityPlanListResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties: {data: {type: array, items: {$ref: '#/components/schemas/CapacityPlanResource'}}, meta: {$ref: '#/components/schemas/MarketPageMeta'}}

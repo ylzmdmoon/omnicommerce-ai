@@ -707,4 +707,23 @@ Catalog创建使用`Intent → optional Adapter`锁顺序；Catalog状态转换�
 TypeScript使用相同递归规范JSON规则重算Catalog来源快照、Offer Catalog快照和Offer
 Content Hash；延迟约束Trigger要求治理写入存在同版本且Payload Hash一致的Entity
 Revision，阻断直接正文和Hash篡改。Migration注册六个专用权限并执行一次性旧权限Role
-映射。正式Migration总数为30；CW-004F-A等待人工复审，CW-004F-B/C/D未开始。
+映射。正式Migration总数为30；CW-004F-A已于2026-08-03完成人工验收。
+
+## 23. CW-004F-B Pricing and Capacity物理基线
+
+唯一前向Migration `20260803000200_cw004f_pricing_capacity_foundation`新增：
+
+| Prisma Model | 物理表 | 核心边界 |
+|---|---|---|
+| `CommercePriceDefinition` | `commerce_price_definition` | APPROVED Offer下的内部价格定义，BIGINT最小币种单位 |
+| `CommerceCapacityPlan` | `commerce_capacity_plan` | APPROVED Offer下的内部产能计划，NUMERIC(30,6)上限 |
+
+两表Tenant ID非空，Offer和Member使用Tenant复合外键，全部`ENABLE/FORCE RLS`并只绑定
+`omnicommerce_app`。Initial INSERT、History、精确Hash、Deferred Entity Revision和
+Delete Trigger保护初始状态、状态机、连续版本、正文、冻结Offer Snapshot、人工审核和
+禁止物理删除。Offer Archive Guard拒绝存在开放Price或Capacity的父Offer。
+
+Command按`Offer → Price/Capacity`锁序执行；Offer归档同样先锁Offer，因此归档与创建或
+转换不会产生已归档父对象下的开放子对象。同一Offer内非终态业务Key由部分唯一索引并发
+保护。Migration注册六个专用权限并按既有Offer/治理权限执行一次性Role快照。正式
+Migration总数为31；CW-004F-B等待人工审查，CW-004F-C/D尚未开始。

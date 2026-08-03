@@ -1,6 +1,6 @@
 # ADR-020：CW-004F Commercial Catalog与Offer治理边界
 
-Status: LOCKED — CW-004F-A IMPLEMENTED, AWAITING HUMAN RE-REVIEW
+Status: ACCEPTED — HUMAN VALIDATED 2026-08-03
 Date: 2026-08-03
 Implementation Milestone: CW-004F-A
 

@@ -244,7 +244,15 @@ Offer冻结ACTIVE Catalog版本、来源Hash与Revision Hash，进入READY和审
 Catalog存在开放Offer时禁止下架；数据库精确重算三类治理Hash，并要求Catalog/Offer写入
 具有同版本且Payload Hash一致的Entity Revision。状态转换和父对象写入采用
 `Intent → optional Adapter`及`Catalog → Offer`的确定性锁顺序，Retire/Create/READY共享
-Catalog父行锁。正式Migration总数为30；CW-004F-A等待人工复审，CW-004F-B/C/D仍未实施。
+Catalog父行锁。正式Migration总数为30；CW-004F-A已于2026-08-03完成人工验收。
+
+CW-004F-B通过唯一前向Migration
+`20260803000200_cw004f_pricing_capacity_foundation`实现`commerce_price_definition`与
+`commerce_capacity_plan`。两表使用非空Tenant ID、Offer与Member复合外键、FORCE RLS、
+Initial/History/Hash/Deferred Revision/Delete Trigger；Price金额为BIGINT，Capacity上限
+为NUMERIC(30,6)。创建与状态转换先锁Offer，Offer归档同样先锁父行并拒绝开放子对象，
+关闭归档与创建/转换竞争窗口。正式Migration总数为31；CW-004F-B等待人工审查，
+CW-004F-C/D尚未开始。
 
 ## 11. 相关文档链接
 

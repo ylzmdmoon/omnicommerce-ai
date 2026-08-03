@@ -16,6 +16,7 @@ import { MarketIntelligenceModule } from "./market-intelligence/market-intellige
 import { OpportunityModule } from "./opportunity/opportunity.module.js";
 import { ExperimentLearningModule } from "./experiment-learning/experiment-learning.module.js";
 import { PlatformModule } from "./platform/platform.module.js";
+import { PricingCapacityModule } from "./pricing-capacity/pricing-capacity.module.js";
 import { ProductCoreModule } from "./product-core/product-core.module.js";
 import { StructuredLogger } from "./structured-logger.service.js";
 import { SystemController } from "./system.controller.js";
@@ -32,7 +33,8 @@ import { SystemController } from "./system.controller.js";
     OpportunityModule,
     ExperimentLearningModule,
     CommerceBoundaryModule,
-    CommercialCatalogModule
+    CommercialCatalogModule,
+    PricingCapacityModule
   ],
   controllers: [HealthController, SystemController],
   providers: [

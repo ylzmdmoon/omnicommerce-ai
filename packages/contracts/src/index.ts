@@ -1452,6 +1452,88 @@ export interface CommercialCatalogItemListResponse { data: CommercialCatalogItem
 export interface CommercialOfferResponse { data: CommercialOfferDetailResource; meta: ResponseMeta }
 export interface CommercialOfferListResponse { data: CommercialOfferResource[]; meta: MarketPageMeta }
 
+export type PricingModel = "FIXED" | "TIERED" | "USAGE_BASED" | "QUOTE_ONLY" | "INTERNAL_TRANSFER" | "OTHER";
+export type PriceDefinitionStatus = "DRAFT" | "READY" | "PENDING_REVIEW" | "APPROVED" | "REJECTED" | "ARCHIVED";
+export type CapacityModel = "FINITE" | "UNLIMITED" | "MANUAL_APPROVAL" | "OTHER";
+export type CapacityPlanStatus = "DRAFT" | "PENDING_REVIEW" | "ACTIVE" | "REJECTED" | "RETIRED";
+
+export interface CreatePriceDefinitionRequest {
+  offerId: string;
+  priceKey: string;
+  pricingModel: PricingModel;
+  currencyCode?: string | null;
+  amountMinor?: string | null;
+  billingUnitKey?: string | null;
+  pricingTerms: Record<string, unknown>;
+  validFrom?: string | null;
+  validUntil?: string | null;
+  ownerMemberId: string;
+}
+export interface UpdatePriceDefinitionRequest {
+  priceKey?: string;
+  pricingModel?: PricingModel;
+  currencyCode?: string | null;
+  amountMinor?: string | null;
+  billingUnitKey?: string | null;
+  pricingTerms?: Record<string, unknown>;
+  validFrom?: string | null;
+  validUntil?: string | null;
+  ownerMemberId?: string;
+}
+export interface CreateCapacityPlanRequest {
+  offerId: string;
+  capacityKey: string;
+  capacityModel: CapacityModel;
+  capacityUnitKey: string;
+  capacityLimit?: string | null;
+  windowStart?: string | null;
+  windowEnd?: string | null;
+  capacityTerms: Record<string, unknown>;
+  ownerMemberId: string;
+}
+export interface UpdateCapacityPlanRequest {
+  capacityKey?: string;
+  capacityModel?: CapacityModel;
+  capacityUnitKey?: string;
+  capacityLimit?: string | null;
+  windowStart?: string | null;
+  windowEnd?: string | null;
+  capacityTerms?: Record<string, unknown>;
+  ownerMemberId?: string;
+}
+export interface PricingCapacityReviewRequest { reason: string }
+export interface PriceDefinitionResource {
+  id: string; offerId: string; priceKey: string; pricingModel: PricingModel;
+  currencyCode: string | null; amountMinor: string | null; billingUnitKey: string | null;
+  validFrom: string | null; validUntil: string | null; status: PriceDefinitionStatus;
+  ownerMemberId: string; version: number; approvedAt: string | null; archivedAt: string | null;
+  createdAt: string; updatedAt: string;
+}
+export interface PriceDefinitionDetailResource extends PriceDefinitionResource {
+  pricingTerms: Record<string, unknown>; reviewedByMemberId: string | null; reviewReason: string | null;
+  offerVersion: number; offerStatus: CommercialOfferStatus; offerContentHash: string;
+  offerCatalogSnapshotHash: string; offerSnapshotHash: string; priceContentHash: string;
+}
+export interface CapacityPlanResource {
+  id: string; offerId: string; capacityKey: string; capacityModel: CapacityModel;
+  capacityUnitKey: string; capacityLimit: string | null; windowStart: string | null; windowEnd: string | null;
+  status: CapacityPlanStatus; ownerMemberId: string; version: number; activatedAt: string | null;
+  retiredAt: string | null; createdAt: string; updatedAt: string;
+}
+export interface CapacityPlanDetailResource extends CapacityPlanResource {
+  capacityTerms: Record<string, unknown>; reviewedByMemberId: string | null; reviewReason: string | null;
+  offerVersion: number; offerStatus: CommercialOfferStatus; offerContentHash: string;
+  offerCatalogSnapshotHash: string; offerSnapshotHash: string; capacityContentHash: string;
+}
+export interface PricingCapacityCommandResponse {
+  data: { id: string; resourceType: "COMMERCE_PRICE_DEFINITION" | "COMMERCE_CAPACITY_PLAN"; status: string; version: number; offerId: string; offerSnapshotHash: string; contentHash: string };
+  meta: ResponseMeta;
+}
+export interface PriceDefinitionResponse { data: PriceDefinitionDetailResource; meta: ResponseMeta }
+export interface PriceDefinitionListResponse { data: PriceDefinitionResource[]; meta: MarketPageMeta }
+export interface CapacityPlanResponse { data: CapacityPlanDetailResource; meta: ResponseMeta }
+export interface CapacityPlanListResponse { data: CapacityPlanResource[]; meta: MarketPageMeta }
+
 export interface SystemInfoResponse {
   data: {
     version: string;

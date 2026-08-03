@@ -1,6 +1,6 @@
 # CW-004F-A Commercial Catalog and Offer Foundation 验收记录
 
-Status: CW-004F-A IMPLEMENTED — AWAITING HUMAN RE-REVIEW
+Status: CW-004F-A ACCEPTED — HUMAN VALIDATED 2026-08-03
 Branch: `codex/cw-004f-a-catalog-offer`
 Base: `0019c87a00667e7c05d4ac0e9840936aa2a520f4`
 Date: 2026-08-03
@@ -59,8 +59,7 @@ RLS、初始状态/历史/父对象Trigger、六个专用权限、Kernel原子Co
 - `git diff --check`通过。
 
 第一轮审查Delta已验证开放Offer下架阻断、三类数据库精确Hash、直接数据库绕过和
-Retire/Create及Retire/READY并发一致性。以上仍为自动验收结果；本记录不得被解释为
-人工复审完成。
+Retire/Create及Retire/READY并发一致性。最终人工复审已于2026-08-03完成并接受。
 
 ## 5. 人工审查重点
 

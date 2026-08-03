@@ -1,6 +1,6 @@
 # CW-004F-A Commercial Catalog and Offer Foundation 实施合同
 
-Status: CW-004F-A IMPLEMENTED — AWAITING HUMAN RE-REVIEW
+Status: CW-004F-A ACCEPTED — HUMAN VALIDATED 2026-08-03
 Branch: `codex/cw-004f-a-catalog-offer`
 Base: `cw-004e-e-accepted-20260803` / `0019c87a00667e7c05d4ac0e9840936aa2a520f4`
 Date: 2026-08-03
@@ -97,8 +97,8 @@ Execution、外部凭据、外部请求Payload、Worker、真实AI或任何外�
 
 ## 8. 验收
 
-自动验收结果记录于[CW-004F-A验收记录](../acceptance/CW-004F-A-acceptance.md)。当前仅表示
-实现与第一轮审查修正的自动验证完成，必须等待人工复审，不得写为`ACCEPTED`。
+自动验收结果与2026-08-03最终人工接受结论记录于
+[CW-004F-A验收记录](../acceptance/CW-004F-A-acceptance.md)。
 
 ## 9. 相关文档
 

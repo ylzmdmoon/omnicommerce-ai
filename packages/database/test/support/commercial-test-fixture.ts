@@ -1,0 +1,89 @@
+import { randomUUID } from "node:crypto";
+
+import type { TenantContext } from "@omnicommerce/contracts";
+import type { PrismaClient } from "@prisma/client";
+
+import {
+  acceptCommerceAdapterRequest,
+  acceptExperimentLearning,
+  acceptOpportunityCandidate,
+  activateMarket,
+  activateOpportunityHypothesis,
+  approveCommerceIntent,
+  completeCommerceAdapterRequest,
+  completeExperiment,
+  createCommerceAdapterRequest,
+  createCommerceIntent,
+  createExperiment,
+  createExperimentRun,
+  createHumanOpportunityCandidate,
+  createMarket,
+  createMarketObservation,
+  createOpportunityAssessment,
+  markCommerceAdapterRequestReady,
+  markExperimentReady,
+  markOpportunityHypothesisReady,
+  proposeExperimentLearning,
+  publishMarketObservation,
+  recordExperimentMeasurement,
+  startExperiment,
+  startExperimentRun,
+  submitCommerceAdapterRequest,
+  submitCommerceIntent,
+  submitExperimentLearning,
+  submitOpportunityCandidate,
+  succeedExperimentRun
+} from "../../src/index.js";
+
+export interface CommercialTestFixture {
+  organizationId: string;
+  userId: string;
+  memberId: string;
+  context: TenantContext;
+  learningId: string;
+  experimentId: string;
+}
+
+export async function createCommercialTestFixture(prisma: PrismaClient, countryId: string, prefix = "cw004fa"): Promise<CommercialTestFixture> {
+  const organizationId = randomUUID(); const userId = randomUUID();
+  await prisma.userAccount.create({ data: { id: userId, emailNormalized: `${prefix}-${userId}@example.invalid`, displayName: "CW-004F-A actor" } });
+  await prisma.organization.create({ data: { id: organizationId, name: `CW-004F-A ${organizationId}` } });
+  const member = await prisma.organizationMember.create({ data: { organizationId, userId } });
+  const context = { organizationId, actorId: userId, correlationId: randomUUID() };
+  const market = await createMarket(prisma, context, randomUUID(), { key: `${prefix}.${randomUUID().replaceAll("-", "")}`, name: "Synthetic commercial market", countryId, currencyCode: "USD", locale: "en-US", timezone: "UTC" });
+  await activateMarket(prisma, context, randomUUID(), { id: market.id, expectedVersion: 1 });
+  const observation = await createMarketObservation(prisma, context, randomUUID(), { marketId: market.id, observationKey: `${prefix}.${randomUUID().replaceAll("-", "")}`, sourceType: "SYNTHETIC_DATASET", sourceReference: `synthetic://${prefix}/${randomUUID()}`, sourceSnapshotHash: "e".repeat(64), metricKey: "market.synthetic.signal", metricValue: "42", unitCode: "INDEX", geographyScope: "COUNTRY", geographyCode: "XZ", method: "Deterministic synthetic Commercial Catalog fixture.", licenseType: "SYNTHETIC_TEST_ONLY", allowedUsage: { analysis: true }, observedAt: "2026-08-03T00:00:00.000Z", collectedAt: "2026-08-03T01:00:00.000Z" });
+  await publishMarketObservation(prisma, context, randomUUID(), { id: observation.id, expectedVersion: 1 });
+  const candidate = await createHumanOpportunityCandidate(prisma, context, randomUUID(), { marketId: market.id, proposedOwnerMemberId: member.id, title: "Synthetic commercial opportunity", hypothesisStatement: "Synthetic customers will exhibit a measurable and reproducible response.", falsificationCriteria: "The hypothesis is refuted when the controlled metric remains below threshold.", proposedSupportLinks: [{ sourceType: "MARKET_OBSERVATION", sourceId: observation.id, sourceVersion: 1, relation: "SUPPORTS" }] });
+  await submitOpportunityCandidate(prisma, context, randomUUID(), { id: candidate.id, expectedVersion: 1 });
+  const accepted = await acceptOpportunityCandidate(prisma, context, randomUUID(), { id: candidate.id, expectedVersion: 2, reason: "Synthetic acceptance." });
+  const hypothesisId = accepted.hypothesisId!;
+  await markOpportunityHypothesisReady(prisma, context, randomUUID(), { id: hypothesisId, expectedVersion: 1 });
+  const assessment = await createOpportunityAssessment(prisma, context, randomUUID(), { id: hypothesisId, expectedVersion: 2, potentialScore: 70, evidenceConfidenceScore: 70, executionRiskScore: 20, complianceBlocked: false, commercialThresholdMet: true, summary: "Synthetic assessment." });
+  await activateOpportunityHypothesis(prisma, context, randomUUID(), { id: hypothesisId, expectedVersion: 2, assessmentId: assessment.id, reason: "Synthetic activation." });
+  const experiment = await createExperiment(prisma, context, randomUUID(), { hypothesisId, expectedVersion: 3, ownerMemberId: member.id, title: "Synthetic governed experiment", objective: "Measure a deterministic synthetic commercial opportunity response.", method: "Execute a controlled synthetic procedure without external network access.", successCriteria: "The canonical synthetic metric reaches the declared threshold.", failureCriteria: "The canonical synthetic metric remains below the declared threshold.", measurementPlan: { metric: "conversion.rate", threshold: 0.2 } });
+  await markExperimentReady(prisma, context, randomUUID(), { id: experiment.id, expectedVersion: 1 }); await startExperiment(prisma, context, randomUUID(), { id: experiment.id, expectedVersion: 2 });
+  const run = await createExperimentRun(prisma, context, randomUUID(), { experimentId: experiment.id, expectedVersion: 3, operatorMemberId: member.id, executionContext: { mode: "synthetic" } });
+  await startExperimentRun(prisma, context, randomUUID(), { id: run.id, expectedVersion: 1 });
+  await recordExperimentMeasurement(prisma, context, randomUUID(), { runId: run.id, expectedVersion: 2, metricKey: "conversion.rate", metricLabel: "Conversion rate", value: { decimal: "0.25" }, unit: "ratio", observedAt: "2026-08-03T02:00:00.000Z" });
+  await succeedExperimentRun(prisma, context, randomUUID(), { id: run.id, expectedVersion: 2 }); await completeExperiment(prisma, context, randomUUID(), { id: experiment.id, expectedVersion: 3 });
+  const learning = await proposeExperimentLearning(prisma, context, randomUUID(), { experimentId: experiment.id, expectedVersion: 4, outcome: "SUPPORTS_HYPOTHESIS", statement: "The synthetic result supports the bounded opportunity hypothesis.", implication: "Proceed only through human-governed internal commercial definitions." });
+  await submitExperimentLearning(prisma, context, randomUUID(), { id: learning.id, expectedVersion: 1 }); await acceptExperimentLearning(prisma, context, randomUUID(), { id: learning.id, expectedVersion: 2, reason: "Human-governed acceptance." });
+  return { organizationId, userId, memberId: member.id, context, learningId: learning.id, experimentId: experiment.id };
+}
+
+export async function createApprovedCommerceIntent(prisma: PrismaClient, value: CommercialTestFixture): Promise<string> {
+  const intent = await createCommerceIntent(prisma, value.context, randomUUID(), { sourceLearningId: value.learningId, expectedVersion: 3, ownerMemberId: value.memberId, title: "Synthetic approved commerce intent", description: "A governed intent used only for internal Commercial Catalog tests.", intentType: "PRODUCT_DISCOVERY" });
+  await submitCommerceIntent(prisma, value.context, randomUUID(), { id: intent.id, expectedVersion: 1 });
+  await approveCommerceIntent(prisma, value.context, randomUUID(), { id: intent.id, expectedVersion: 2, reason: "Approved for internal catalog governance only." });
+  return intent.id;
+}
+
+export async function createCompletedCommerceAdapter(prisma: PrismaClient, value: CommercialTestFixture, commerceIntentId: string): Promise<string> {
+  const adapter = await createCommerceAdapterRequest(prisma, value.context, randomUUID(), { commerceIntentId, expectedVersion: 3, adapterType: "OTHER", operationType: "catalog.definition", requestSchema: { type: "object" } });
+  await markCommerceAdapterRequestReady(prisma, value.context, randomUUID(), { id: adapter.id, expectedVersion: 1 });
+  await submitCommerceAdapterRequest(prisma, value.context, randomUUID(), { id: adapter.id, expectedVersion: 2 });
+  await acceptCommerceAdapterRequest(prisma, value.context, randomUUID(), { id: adapter.id, expectedVersion: 3, reason: "Approved boundary definition only." });
+  await completeCommerceAdapterRequest(prisma, value.context, randomUUID(), { id: adapter.id, expectedVersion: 4 });
+  return adapter.id;
+}

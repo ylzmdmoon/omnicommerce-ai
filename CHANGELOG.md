@@ -7,8 +7,8 @@
 - CW-004C Assets, Documents, and Import Foundation was human validated and
   accepted on 2026-07-30. CW-004D Facts, Evidence, and Governance Foundation
   was human validated and accepted on 2026-07-31. CW-004E-A is accepted;
-  CW-004E-B, CW-004E-C and CW-004E-D are accepted. CW-004E-E is implemented
-  and awaiting human re-review; CW-004F has not started.
+  CW-004E-B through CW-004E-E are accepted. CW-004F-A is implemented with
+  first-review fixes and awaiting human re-review; CW-004F-B/C/D have not started.
 
 ### Documentation
 
@@ -22,6 +22,15 @@
   Marketplace execution to CW-004F; real AI and platform APIs remain prohibited.
 
 ### Added
+
+- CW-004F-A governed Commercial Catalog Item and Offer definitions with one
+  forward Migration, forced Tenant RLS, database initial/history/parent guards,
+  six dedicated permissions, canonical source and parent snapshots, Kernel
+  Commands, six redacted event types and 17 strict HTTP operations. Pricing,
+  inventory, orders, external listings and adapter dispatch remain excluded.
+  First-review hardening blocks retirement with open Offers, serializes
+  Retire/Create/READY, verifies governance hashes in PostgreSQL and rejects
+  content changes without a matching Entity Revision.
 
 - CW-004E-E Commerce Intent and Adapter Request execution-boundary governance
   with one forward Migration, forced Tenant RLS, database history/state guards,

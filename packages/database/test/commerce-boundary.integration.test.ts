@@ -91,7 +91,7 @@ afterAll(async () => { try { await prisma?.$disconnect(); } finally { await data
 
 describe("CW-004E-E Commerce Adapter Boundary", () => {
   it("installs the one migration, six permissions and forced RLS on both tables", async () => {
-    expect(await prisma.permission.count({ where: { key: { startsWith: "commerce-" } } })).toBe(6);
+    expect(await prisma.permission.count({ where: { key: { in: ["commerce-intent:view", "commerce-intent:manage", "commerce-intent:review", "commerce-adapter:view", "commerce-adapter:manage", "commerce-adapter:review"] } } })).toBe(6);
     const rls = await prisma.$queryRaw<Array<{ enabled: boolean; forced: boolean }>>`SELECT relrowsecurity enabled, relforcerowsecurity forced FROM pg_class WHERE relname = ANY(ARRAY['commerce_intent','commerce_adapter_request'])`;
     expect(rls).toHaveLength(2); expect(rls.every(({ enabled, forced }) => enabled && forced)).toBe(true);
     const sql = readFileSync(fileURLToPath(new URL("../../../prisma/migrations/20260802000300_cw004e_commerce_adapter_boundary/migration.sql", import.meta.url)), "utf8");
@@ -195,10 +195,10 @@ describe("CW-004E-E Commerce Adapter Boundary", () => {
     await expect(withTenantTransaction(prisma, { ...a.context, organizationId: "" }, async (tx) => tx.commerceIntent.findMany())).rejects.toThrow();
   });
 
-  it("maps stale versions to optimistic concurrency and never creates commerce execution objects", async () => {
+  it("maps stale versions to optimistic concurrency and never creates external execution objects", async () => {
     const value = await fixture(); const intent = await createCommerceIntent(prisma, value.context, randomUUID(), intentInput(value)); await submitCommerceIntent(prisma, value.context, randomUUID(), { id: intent.id, expectedVersion: 1 });
     await expect(submitCommerceIntent(prisma, value.context, randomUUID(), { id: intent.id, expectedVersion: 1 })).rejects.toBeInstanceOf(OptimisticConcurrencyError);
-    const models = Object.keys(prisma).join(" ").toLowerCase(); for (const forbidden of ["listing", "offer", "inventory", "order", "payment", "pricing"]) expect(models).not.toContain(forbidden);
+    const models = Object.keys(prisma).join(" ").toLowerCase(); for (const forbidden of ["channellisting", "offerpriceversion", "inventoryitem", "commerceorder", "payment", "shipment"]) expect(models).not.toContain(forbidden);
     expect(canonicalJsonHash({ a: 1, b: 2 })).toBe(canonicalJsonHash({ b: 2, a: 1 }));
   });
 });

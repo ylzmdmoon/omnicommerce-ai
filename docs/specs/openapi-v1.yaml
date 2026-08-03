@@ -1714,6 +1714,102 @@ paths:
       parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
       requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}
       responses: {'200': {$ref: '#/components/responses/CommerceCommandOk'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-catalog-items:
+    post:
+      operationId: createCommercialCatalogItem
+      description: Creates a governed catalog item from an approved Commerce Intent and freezes the source snapshot.
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/CreateCommercialCatalogItemRequest'}}}}
+      responses: {'201': {$ref: '#/components/responses/CommercialCommandCreated'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+    get:
+      operationId: listCommercialCatalogItems
+      parameters: [{$ref: '#/components/parameters/PageLimit'}, {$ref: '#/components/parameters/PageCursor'}]
+      responses: {'200': {$ref: '#/components/responses/CommercialCatalogCollection'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-catalog-items/{id}:
+    patch:
+      operationId: updateCommercialCatalogItem
+      parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/UpdateCommercialCatalogItemRequest'}}}}
+      responses: {'200': {$ref: '#/components/responses/CommercialCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+    get:
+      operationId: getCommercialCatalogItem
+      parameters: [{$ref: '#/components/parameters/ResourceId'}]
+      responses: {'200': {$ref: '#/components/responses/CommercialCatalogFound'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-catalog-items/{id}/submit:
+    post:
+      operationId: submitCommercialCatalogItem
+      parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}
+      responses: {'200': {$ref: '#/components/responses/CommercialCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-catalog-items/{id}/activate:
+    post:
+      operationId: activateCommercialCatalogItem
+      parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {$ref: '#/components/requestBodies/CommercialReason'}
+      responses: {'200': {$ref: '#/components/responses/CommercialCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-catalog-items/{id}/reject:
+    post:
+      operationId: rejectCommercialCatalogItem
+      parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {$ref: '#/components/requestBodies/CommercialReason'}
+      responses: {'200': {$ref: '#/components/responses/CommercialCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-catalog-items/{id}/retire:
+    post:
+      operationId: retireCommercialCatalogItem
+      parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}
+      responses: {'200': {$ref: '#/components/responses/CommercialCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-offers:
+    post:
+      operationId: createCommercialOffer
+      description: Creates a governed offer definition from an active catalog item without executing downstream commerce.
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/CreateCommercialOfferRequest'}}}}
+      responses: {'201': {$ref: '#/components/responses/CommercialCommandCreated'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+    get:
+      operationId: listCommercialOffers
+      parameters: [{$ref: '#/components/parameters/PageLimit'}, {$ref: '#/components/parameters/PageCursor'}]
+      responses: {'200': {$ref: '#/components/responses/CommercialOfferCollection'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-offers/{id}:
+    patch:
+      operationId: updateCommercialOffer
+      parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/UpdateCommercialOfferRequest'}}}}
+      responses: {'200': {$ref: '#/components/responses/CommercialCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+    get:
+      operationId: getCommercialOffer
+      parameters: [{$ref: '#/components/parameters/ResourceId'}]
+      responses: {'200': {$ref: '#/components/responses/CommercialOfferFound'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-offers/{id}/ready:
+    post:
+      operationId: markCommercialOfferReady
+      parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}
+      responses: {'200': {$ref: '#/components/responses/CommercialCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-offers/{id}/submit:
+    post:
+      operationId: submitCommercialOffer
+      parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}
+      responses: {'200': {$ref: '#/components/responses/CommercialCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-offers/{id}/approve:
+    post:
+      operationId: approveCommercialOffer
+      parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {$ref: '#/components/requestBodies/CommercialReason'}
+      responses: {'200': {$ref: '#/components/responses/CommercialCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-offers/{id}/reject:
+    post:
+      operationId: rejectCommercialOffer
+      parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {$ref: '#/components/requestBodies/CommercialReason'}
+      responses: {'200': {$ref: '#/components/responses/CommercialCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-offers/{id}/archive:
+    post:
+      operationId: archiveCommercialOffer
+      parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}
+      responses: {'200': {$ref: '#/components/responses/CommercialCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
 components:
   parameters:
     ResourceId:
@@ -1772,7 +1868,36 @@ components:
       content:
         application/json:
           schema: {$ref: '#/components/schemas/CommerceReasonRequest'}
+    CommercialReason:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/CommercialReviewReasonRequest'}
   responses:
+    CommercialCommandCreated:
+      description: Commercial catalog resource created atomically with Audit, Revision, Outbox and Idempotency.
+      headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/CommercialCommandResponse'}}}
+    CommercialCommandOk:
+      description: Versioned commercial catalog command completed atomically.
+      headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/CommercialCommandResponse'}}}
+    CommercialCatalogCollection:
+      description: Redacted tenant-scoped catalog item collection.
+      headers: {ETag: {schema: {type: string, pattern: '^"sha256-[0-9a-f]{64}"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/CommercialCatalogItemListResponse'}}}
+    CommercialCatalogFound:
+      description: Full governed commercial catalog item detail.
+      headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/CommercialCatalogItemResponse'}}}
+    CommercialOfferCollection:
+      description: Redacted tenant-scoped commercial offer collection.
+      headers: {ETag: {schema: {type: string, pattern: '^"sha256-[0-9a-f]{64}"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/CommercialOfferListResponse'}}}
+    CommercialOfferFound:
+      description: Full governed commercial offer detail.
+      headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/CommercialOfferResponse'}}}
     CommerceCommandCreated:
       description: Commerce boundary resource created atomically with Audit, Revision, Outbox and Idempotency.
       headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
@@ -3995,4 +4120,184 @@ components:
       required: [data, meta]
       properties:
         data: {type: array, items: {$ref: '#/components/schemas/CommerceAdapterRequestResource'}}
+        meta: {$ref: '#/components/schemas/MarketPageMeta'}
+    CreateCommercialCatalogItemRequest:
+      type: object
+      additionalProperties: false
+      required: [sourceIntentId, itemType, classificationKey, title, description, specificationSchema, ownerMemberId]
+      properties:
+        sourceIntentId: {type: string, format: uuid}
+        sourceAdapterRequestId: {type: [string, 'null'], format: uuid}
+        itemType: {type: string, enum: [PRODUCT, SERVICE, HYBRID, INTERNAL_CAPABILITY, OTHER]}
+        classificationKey: {type: string, minLength: 1, maxLength: 100, pattern: '^[a-z][a-z0-9._-]{0,99}$'}
+        title: {type: string, minLength: 1, maxLength: 200}
+        description: {type: string, minLength: 20, maxLength: 8000}
+        specificationSchema: {type: object}
+        ownerMemberId: {type: string, format: uuid}
+    UpdateCommercialCatalogItemRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        itemType: {type: string, enum: [PRODUCT, SERVICE, HYBRID, INTERNAL_CAPABILITY, OTHER]}
+        classificationKey: {type: string, minLength: 1, maxLength: 100, pattern: '^[a-z][a-z0-9._-]{0,99}$'}
+        title: {type: string, minLength: 1, maxLength: 200}
+        description: {type: string, minLength: 20, maxLength: 8000}
+        specificationSchema: {type: object}
+        ownerMemberId: {type: string, format: uuid}
+    CreateCommercialOfferRequest:
+      type: object
+      additionalProperties: false
+      required: [catalogItemId, offerType, fulfillmentModel, title, summary, scopeOfSupply, eligibilityCriteria, serviceLevelTerms, customerResponsibilities, providerResponsibilities, exclusions, ownerMemberId]
+      properties:
+        catalogItemId: {type: string, format: uuid}
+        offerType: {type: string, enum: [ONE_TIME, SUBSCRIPTION, USAGE_BASED, PROJECT_BASED, FRAMEWORK_AGREEMENT, OTHER]}
+        fulfillmentModel: {type: string, enum: [DIGITAL, REMOTE_SERVICE, ON_SITE_SERVICE, PHYSICAL_DELIVERY, HYBRID, INTERNAL, OTHER]}
+        title: {type: string, minLength: 1, maxLength: 200}
+        summary: {type: string, minLength: 20, maxLength: 4000}
+        scopeOfSupply: {type: string, minLength: 20, maxLength: 8000}
+        eligibilityCriteria: {type: string, minLength: 20, maxLength: 4000}
+        serviceLevelTerms: {type: string, minLength: 20, maxLength: 8000}
+        customerResponsibilities: {type: string, minLength: 20, maxLength: 8000}
+        providerResponsibilities: {type: string, minLength: 20, maxLength: 8000}
+        exclusions: {type: string, minLength: 20, maxLength: 8000}
+        ownerMemberId: {type: string, format: uuid}
+    UpdateCommercialOfferRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        offerType: {type: string, enum: [ONE_TIME, SUBSCRIPTION, USAGE_BASED, PROJECT_BASED, FRAMEWORK_AGREEMENT, OTHER]}
+        fulfillmentModel: {type: string, enum: [DIGITAL, REMOTE_SERVICE, ON_SITE_SERVICE, PHYSICAL_DELIVERY, HYBRID, INTERNAL, OTHER]}
+        title: {type: string, minLength: 1, maxLength: 200}
+        summary: {type: string, minLength: 20, maxLength: 4000}
+        scopeOfSupply: {type: string, minLength: 20, maxLength: 8000}
+        eligibilityCriteria: {type: string, minLength: 20, maxLength: 4000}
+        serviceLevelTerms: {type: string, minLength: 20, maxLength: 8000}
+        customerResponsibilities: {type: string, minLength: 20, maxLength: 8000}
+        providerResponsibilities: {type: string, minLength: 20, maxLength: 8000}
+        exclusions: {type: string, minLength: 20, maxLength: 8000}
+        ownerMemberId: {type: string, format: uuid}
+    CommercialReviewReasonRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: {type: string, minLength: 1, maxLength: 2000}
+    CommercialCommandResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [id, resourceType, status, version]
+          properties:
+            id: {type: string, format: uuid}
+            resourceType: {type: string, enum: [COMMERCE_CATALOG_ITEM, COMMERCE_OFFER]}
+            status: {type: string}
+            version: {type: integer, minimum: 1}
+            sourceSnapshotHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+            catalogSnapshotHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+            offerContentHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+            catalogItemId: {type: string, format: uuid}
+        meta: {$ref: '#/components/schemas/ResponseMeta'}
+    CommercialCatalogItemResource:
+      type: object
+      additionalProperties: false
+      required: [id, sourceIntentId, sourceAdapterRequestId, itemType, classificationKey, title, status, ownerMemberId, sourceSnapshotHash, version, activatedAt, retiredAt, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        sourceIntentId: {type: string, format: uuid}
+        sourceAdapterRequestId: {type: [string, 'null'], format: uuid}
+        itemType: {type: string, enum: [PRODUCT, SERVICE, HYBRID, INTERNAL_CAPABILITY, OTHER]}
+        classificationKey: {type: string}
+        title: {type: string}
+        status: {type: string, enum: [DRAFT, PENDING_REVIEW, ACTIVE, REJECTED, RETIRED]}
+        ownerMemberId: {type: string, format: uuid}
+        sourceSnapshotHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+        version: {type: integer, minimum: 1}
+        activatedAt: {type: [string, 'null'], format: date-time}
+        retiredAt: {type: [string, 'null'], format: date-time}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    CommercialCatalogItemDetailResource:
+      allOf:
+        - {$ref: '#/components/schemas/CommercialCatalogItemResource'}
+        - type: object
+          additionalProperties: false
+          required: [description, specificationSchema, reviewedByMemberId, reviewReason, sourceIntentVersion, sourceIntentStatus, sourceIntentSnapshotHash, sourceAdapterRequestVersion, sourceAdapterRequestStatus]
+          properties:
+            description: {type: string}
+            specificationSchema: {type: object}
+            reviewedByMemberId: {type: [string, 'null'], format: uuid}
+            reviewReason: {type: [string, 'null']}
+            sourceIntentVersion: {type: integer, minimum: 1}
+            sourceIntentStatus: {type: string, enum: [PROPOSED, PENDING_REVIEW, APPROVED, REJECTED, ARCHIVED]}
+            sourceIntentSnapshotHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+            sourceAdapterRequestVersion: {type: [integer, 'null'], minimum: 1}
+            sourceAdapterRequestStatus: {type: [string, 'null'], enum: [DRAFT, READY, SUBMITTED, ACCEPTED, REJECTED, COMPLETED, null]}
+    CommercialOfferResource:
+      type: object
+      additionalProperties: false
+      required: [id, catalogItemId, offerType, fulfillmentModel, title, summary, status, ownerMemberId, catalogSnapshotHash, offerContentHash, version, approvedAt, archivedAt, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        catalogItemId: {type: string, format: uuid}
+        offerType: {type: string, enum: [ONE_TIME, SUBSCRIPTION, USAGE_BASED, PROJECT_BASED, FRAMEWORK_AGREEMENT, OTHER]}
+        fulfillmentModel: {type: string, enum: [DIGITAL, REMOTE_SERVICE, ON_SITE_SERVICE, PHYSICAL_DELIVERY, HYBRID, INTERNAL, OTHER]}
+        title: {type: string}
+        summary: {type: string}
+        status: {type: string, enum: [DRAFT, READY, PENDING_REVIEW, APPROVED, REJECTED, ARCHIVED]}
+        ownerMemberId: {type: string, format: uuid}
+        catalogSnapshotHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+        offerContentHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+        version: {type: integer, minimum: 1}
+        approvedAt: {type: [string, 'null'], format: date-time}
+        archivedAt: {type: [string, 'null'], format: date-time}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    CommercialOfferDetailResource:
+      allOf:
+        - {$ref: '#/components/schemas/CommercialOfferResource'}
+        - type: object
+          additionalProperties: false
+          required: [scopeOfSupply, eligibilityCriteria, serviceLevelTerms, customerResponsibilities, providerResponsibilities, exclusions, reviewedByMemberId, reviewReason, catalogItemVersion, catalogItemStatus, catalogItemSourceSnapshotHash, catalogItemPayloadHash]
+          properties:
+            scopeOfSupply: {type: string}
+            eligibilityCriteria: {type: string}
+            serviceLevelTerms: {type: string}
+            customerResponsibilities: {type: string}
+            providerResponsibilities: {type: string}
+            exclusions: {type: string}
+            reviewedByMemberId: {type: [string, 'null'], format: uuid}
+            reviewReason: {type: [string, 'null']}
+            catalogItemVersion: {type: integer, minimum: 1}
+            catalogItemStatus: {type: string, enum: [DRAFT, PENDING_REVIEW, ACTIVE, REJECTED, RETIRED]}
+            catalogItemSourceSnapshotHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+            catalogItemPayloadHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+    CommercialCatalogItemResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties: {data: {$ref: '#/components/schemas/CommercialCatalogItemDetailResource'}, meta: {$ref: '#/components/schemas/ResponseMeta'}}
+    CommercialCatalogItemListResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {type: array, items: {$ref: '#/components/schemas/CommercialCatalogItemResource'}}
+        meta: {$ref: '#/components/schemas/MarketPageMeta'}
+    CommercialOfferResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties: {data: {$ref: '#/components/schemas/CommercialOfferDetailResource'}, meta: {$ref: '#/components/schemas/ResponseMeta'}}
+    CommercialOfferListResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {type: array, items: {$ref: '#/components/schemas/CommercialOfferResource'}}
         meta: {$ref: '#/components/schemas/MarketPageMeta'}

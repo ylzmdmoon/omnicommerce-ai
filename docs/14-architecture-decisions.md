@@ -195,7 +195,7 @@ Evidence失效只触发重评，不改Fact值。Market Claim、Readiness、OCR�
 
 ## ADR-019 Market Intelligence与AI Governance边界
 
-**状态：** Locked — CW-004E-A/B/C Accepted；CW-004E-D Implemented，等待人工复审
+**状态：** Locked — CW-004E-A/B/C/D/E Accepted
 
 **决定：** Market Intelligence Layer与Product Knowledge Layer分离；Fact、
 Observation和Learning使用不同语义且不能自动转换。Opportunity是可证伪商业假设，
@@ -213,3 +213,17 @@ Experiment和Commerce Adapter Boundary五个合同。Listing、Offer、Order、
 Inventory、Pricing、Payment、Advertisement和Marketplace Execution由CW-004F
 负责；真实AI、Amazon/Ozon/Shopify API、自动发布和自动销售执行继续禁止。详见
 `docs/adr/ADR-019-market-intelligence-ai-governance.md`。
+
+## ADR-020 CW-004F Commercial Catalog与Offer治理边界
+
+**状态：** Locked — CW-004F-A Implemented，等待人工复审
+
+**决定：** `CommerceCatalogItem`只从已批准Commerce Intent创建，并冻结Intent与可选
+已完成Adapter Request的来源身份；`CommerceOffer`只从ACTIVE Catalog创建并冻结父版本、
+来源Hash与Revision Hash。两对象保持独立状态机、强制RLS、数据库历史与父对象Trigger、
+Kernel原子事务和严格事件白名单。Catalog不是外部Listing，Offer不是价格或订单，内部
+批准不产生外部执行。
+
+**后果：** CW-004F-B Pricing/Capacity、CW-004F-C Order Commitment及CW-004F-D Adapter
+Dispatch/External Execution继续独立延期。详见
+`docs/adr/ADR-020-cw004f-commercial-catalog-offer.md`。

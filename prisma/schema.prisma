@@ -420,6 +420,50 @@ enum CommerceAdapterRequestStatus {
   COMPLETED
 }
 
+enum CommerceCatalogItemType {
+  PRODUCT
+  SERVICE
+  HYBRID
+  INTERNAL_CAPABILITY
+  OTHER
+}
+
+enum CommerceCatalogItemStatus {
+  DRAFT
+  PENDING_REVIEW
+  ACTIVE
+  REJECTED
+  RETIRED
+}
+
+enum CommerceOfferType {
+  ONE_TIME
+  SUBSCRIPTION
+  USAGE_BASED
+  PROJECT_BASED
+  FRAMEWORK_AGREEMENT
+  OTHER
+}
+
+enum CommerceFulfillmentModel {
+  DIGITAL
+  REMOTE_SERVICE
+  ON_SITE_SERVICE
+  PHYSICAL_DELIVERY
+  HYBRID
+  INTERNAL
+  OTHER
+}
+
+enum CommerceOfferStatus {
+  DRAFT
+  READY
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+  ARCHIVED
+}
+
 enum FactSubjectType {
   PRODUCT_FAMILY
   PRODUCT_MODEL
@@ -661,41 +705,47 @@ model Organization {
   experimentLearnings     ExperimentLearning[]
   commerceIntents         CommerceIntent[]
   commerceAdapterRequests CommerceAdapterRequest[]
+  commerceCatalogItems    CommerceCatalogItem[]
+  commerceOffers          CommerceOffer[]
 
   @@map("organization")
 }
 
 model OrganizationMember {
-  id                      String                   @id @default(uuid()) @db.Uuid
-  organizationId          String                   @map("organization_id") @db.Uuid
-  userId                  String                   @map("user_id") @db.Uuid
-  status                  MembershipStatus         @default(ACTIVE)
-  createdAt               DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt               DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(6)
-  rowVersion              Int                      @default(1) @map("row_version")
-  organization            Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  user                    UserAccount              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  memberRoles             MemberRole[]
-  authSessions            AuthSession[]
-  stewardshipAssignments  StewardshipAssignment[]
-  assignedReviewTasks     ReviewTask[]
-  reviewDecisions         ReviewDecision[]
-  acknowledgedIssues      DataQualityIssue[]       @relation("DataQualityAcknowledgedBy")
-  resolvedIssues          DataQualityIssue[]       @relation("DataQualityResolvedBy")
-  proposedOpportunities   OpportunityCandidate[]   @relation("OpportunityCandidateOwner")
-  reviewedOpportunities   OpportunityCandidate[]   @relation("OpportunityCandidateReviewer")
-  ownedHypotheses         OpportunityHypothesis[]  @relation("OpportunityHypothesisOwner")
-  createdOpportunityLinks OpportunitySupportLink[] @relation("OpportunitySupportCreatedBy")
-  opportunityAssessments  OpportunityAssessment[]  @relation("OpportunityAssessmentAssessor")
-  ownedExperiments        Experiment[]             @relation("ExperimentOwner")
-  operatedExperimentRuns  ExperimentRun[]          @relation("ExperimentRunOperator")
-  recordedMeasurements    ExperimentMeasurement[]  @relation("ExperimentMeasurementRecorder")
-  proposedLearnings       ExperimentLearning[]     @relation("ExperimentLearningProposer")
-  reviewedLearnings       ExperimentLearning[]     @relation("ExperimentLearningReviewer")
-  ownedCommerceIntents    CommerceIntent[]         @relation("CommerceIntentOwner")
-  reviewedCommerceIntents CommerceIntent[]         @relation("CommerceIntentReviewer")
-  requestedAdapters       CommerceAdapterRequest[] @relation("CommerceAdapterRequester")
-  reviewedAdapters        CommerceAdapterRequest[] @relation("CommerceAdapterReviewer")
+  id                           String                   @id @default(uuid()) @db.Uuid
+  organizationId               String                   @map("organization_id") @db.Uuid
+  userId                       String                   @map("user_id") @db.Uuid
+  status                       MembershipStatus         @default(ACTIVE)
+  createdAt                    DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                    DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(6)
+  rowVersion                   Int                      @default(1) @map("row_version")
+  organization                 Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user                         UserAccount              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  memberRoles                  MemberRole[]
+  authSessions                 AuthSession[]
+  stewardshipAssignments       StewardshipAssignment[]
+  assignedReviewTasks          ReviewTask[]
+  reviewDecisions              ReviewDecision[]
+  acknowledgedIssues           DataQualityIssue[]       @relation("DataQualityAcknowledgedBy")
+  resolvedIssues               DataQualityIssue[]       @relation("DataQualityResolvedBy")
+  proposedOpportunities        OpportunityCandidate[]   @relation("OpportunityCandidateOwner")
+  reviewedOpportunities        OpportunityCandidate[]   @relation("OpportunityCandidateReviewer")
+  ownedHypotheses              OpportunityHypothesis[]  @relation("OpportunityHypothesisOwner")
+  createdOpportunityLinks      OpportunitySupportLink[] @relation("OpportunitySupportCreatedBy")
+  opportunityAssessments       OpportunityAssessment[]  @relation("OpportunityAssessmentAssessor")
+  ownedExperiments             Experiment[]             @relation("ExperimentOwner")
+  operatedExperimentRuns       ExperimentRun[]          @relation("ExperimentRunOperator")
+  recordedMeasurements         ExperimentMeasurement[]  @relation("ExperimentMeasurementRecorder")
+  proposedLearnings            ExperimentLearning[]     @relation("ExperimentLearningProposer")
+  reviewedLearnings            ExperimentLearning[]     @relation("ExperimentLearningReviewer")
+  ownedCommerceIntents         CommerceIntent[]         @relation("CommerceIntentOwner")
+  reviewedCommerceIntents      CommerceIntent[]         @relation("CommerceIntentReviewer")
+  requestedAdapters            CommerceAdapterRequest[] @relation("CommerceAdapterRequester")
+  reviewedAdapters             CommerceAdapterRequest[] @relation("CommerceAdapterReviewer")
+  ownedCommerceCatalogItems    CommerceCatalogItem[]    @relation("CommerceCatalogItemOwner")
+  reviewedCommerceCatalogItems CommerceCatalogItem[]    @relation("CommerceCatalogItemReviewer")
+  ownedCommerceOffers          CommerceOffer[]          @relation("CommerceOfferOwner")
+  reviewedCommerceOffers       CommerceOffer[]          @relation("CommerceOfferReviewer")
 
   @@unique([organizationId, userId])
   @@unique([organizationId, id])
@@ -2297,6 +2347,7 @@ model CommerceIntent {
   ownerMember        OrganizationMember       @relation("CommerceIntentOwner", fields: [organizationId, ownerMemberId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_intent_org_owner_fkey")
   approvedByMember   OrganizationMember?      @relation("CommerceIntentReviewer", fields: [organizationId, approvedByMemberId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_intent_org_reviewer_fkey")
   adapterRequests    CommerceAdapterRequest[]
+  catalogItems       CommerceCatalogItem[]
 
   @@unique([organizationId, id], map: "commerce_intent_org_id_key")
   @@index([organizationId, status, createdAt, id], map: "commerce_intent_org_status_created_id_idx")
@@ -2322,8 +2373,87 @@ model CommerceAdapterRequest {
   commerceIntent      CommerceIntent               @relation(fields: [organizationId, commerceIntentId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_adapter_request_org_intent_fkey")
   requestedByMember   OrganizationMember           @relation("CommerceAdapterRequester", fields: [organizationId, requestedByMemberId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_adapter_request_org_requester_fkey")
   reviewedByMember    OrganizationMember?          @relation("CommerceAdapterReviewer", fields: [organizationId, reviewedByMemberId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_adapter_request_org_reviewer_fkey")
+  catalogItems        CommerceCatalogItem[]
 
   @@unique([organizationId, id], map: "commerce_adapter_request_org_id_key")
   @@index([organizationId, commerceIntentId, status, createdAt, id], map: "commerce_adapter_request_org_intent_status_idx")
   @@map("commerce_adapter_request")
+}
+
+model CommerceCatalogItem {
+  id                          String                        @id @default(uuid()) @db.Uuid
+  organizationId              String                        @map("organization_id") @db.Uuid
+  sourceIntentId              String                        @map("source_intent_id") @db.Uuid
+  sourceIntentVersion         Int                           @map("source_intent_version")
+  sourceIntentStatus          CommerceIntentStatus          @map("source_intent_status")
+  sourceIntentSnapshotHash    String                        @map("source_intent_snapshot_hash")
+  sourceAdapterRequestId      String?                       @map("source_adapter_request_id") @db.Uuid
+  sourceAdapterRequestVersion Int?                          @map("source_adapter_request_version")
+  sourceAdapterRequestStatus  CommerceAdapterRequestStatus? @map("source_adapter_request_status")
+  itemType                    CommerceCatalogItemType       @map("item_type")
+  classificationKey           String                        @map("classification_key")
+  title                       String
+  description                 String
+  specificationSchema         Json                          @map("specification_schema")
+  ownerMemberId               String                        @map("owner_member_id") @db.Uuid
+  status                      CommerceCatalogItemStatus     @default(DRAFT)
+  rowVersion                  Int                           @default(1) @map("row_version")
+  sourceSnapshotHash          String                        @map("source_snapshot_hash")
+  reviewedByMemberId          String?                       @map("reviewed_by_member_id") @db.Uuid
+  reviewReason                String?                       @map("review_reason")
+  activatedAt                 DateTime?                     @map("activated_at") @db.Timestamptz(6)
+  retiredAt                   DateTime?                     @map("retired_at") @db.Timestamptz(6)
+  createdAt                   DateTime                      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                   DateTime                      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization                Organization                  @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_catalog_item_organization_id_fkey")
+  sourceIntent                CommerceIntent                @relation(fields: [organizationId, sourceIntentId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_catalog_item_org_intent_fkey")
+  sourceAdapterRequest        CommerceAdapterRequest?       @relation(fields: [organizationId, sourceAdapterRequestId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_catalog_item_org_adapter_fkey")
+  ownerMember                 OrganizationMember            @relation("CommerceCatalogItemOwner", fields: [organizationId, ownerMemberId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_catalog_item_org_owner_fkey")
+  reviewedByMember            OrganizationMember?           @relation("CommerceCatalogItemReviewer", fields: [organizationId, reviewedByMemberId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_catalog_item_org_reviewer_fkey")
+  offers                      CommerceOffer[]
+
+  @@unique([organizationId, id], map: "commerce_catalog_item_org_id_key")
+  @@unique([organizationId, classificationKey], map: "commerce_catalog_item_org_classification_key")
+  @@index([organizationId, status, createdAt, id], map: "commerce_catalog_item_org_status_created_id_idx")
+  @@index([organizationId, sourceIntentId], map: "commerce_catalog_item_org_intent_idx")
+  @@map("commerce_catalog_item")
+}
+
+model CommerceOffer {
+  id                            String                    @id @default(uuid()) @db.Uuid
+  organizationId                String                    @map("organization_id") @db.Uuid
+  catalogItemId                 String                    @map("catalog_item_id") @db.Uuid
+  catalogItemVersion            Int                       @map("catalog_item_version")
+  catalogItemStatus             CommerceCatalogItemStatus @map("catalog_item_status")
+  catalogItemSourceSnapshotHash String                    @map("catalog_item_source_snapshot_hash")
+  catalogItemPayloadHash        String                    @map("catalog_item_payload_hash")
+  offerType                     CommerceOfferType         @map("offer_type")
+  fulfillmentModel              CommerceFulfillmentModel  @map("fulfillment_model")
+  title                         String
+  summary                       String
+  scopeOfSupply                 String                    @map("scope_of_supply")
+  eligibilityCriteria           String                    @map("eligibility_criteria")
+  serviceLevelTerms             String                    @map("service_level_terms")
+  customerResponsibilities      String                    @map("customer_responsibilities")
+  providerResponsibilities      String                    @map("provider_responsibilities")
+  exclusions                    String
+  ownerMemberId                 String                    @map("owner_member_id") @db.Uuid
+  status                        CommerceOfferStatus       @default(DRAFT)
+  rowVersion                    Int                       @default(1) @map("row_version")
+  catalogSnapshotHash           String                    @map("catalog_snapshot_hash")
+  offerContentHash              String                    @map("offer_content_hash")
+  reviewedByMemberId            String?                   @map("reviewed_by_member_id") @db.Uuid
+  reviewReason                  String?                   @map("review_reason")
+  approvedAt                    DateTime?                 @map("approved_at") @db.Timestamptz(6)
+  archivedAt                    DateTime?                 @map("archived_at") @db.Timestamptz(6)
+  createdAt                     DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                     DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization                  Organization              @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_offer_organization_id_fkey")
+  catalogItem                   CommerceCatalogItem       @relation(fields: [organizationId, catalogItemId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_offer_org_catalog_item_fkey")
+  ownerMember                   OrganizationMember        @relation("CommerceOfferOwner", fields: [organizationId, ownerMemberId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_offer_org_owner_fkey")
+  reviewedByMember              OrganizationMember?       @relation("CommerceOfferReviewer", fields: [organizationId, reviewedByMemberId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_offer_org_reviewer_fkey")
+
+  @@unique([organizationId, id], map: "commerce_offer_org_id_key")
+  @@index([organizationId, catalogItemId, status, createdAt, id], map: "commerce_offer_org_catalog_status_idx")
+  @@map("commerce_offer")
 }

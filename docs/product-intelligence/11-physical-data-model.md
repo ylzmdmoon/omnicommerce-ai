@@ -234,8 +234,17 @@ CW-004E-D通过唯一前向Migration
 Payload使用规范JSON/SHA-256，编号以父行锁分配，Check与Trigger保护状态、历史、
 Reason、时间和禁止删除。四个跨表Trigger额外验证Ready/Complete条件及Run、Measurement、
 Learning父状态和Tenant/父对象关系；Hypothesis与Experiment父行锁序关闭Snapshot和
-Create Run并发窗口。正式Migration总数为28；CW-004E-D等待人工复审，CW-004E-E与
-CW-004F仍未实施。
+Create Run并发窗口。CW-004E-D与CW-004E-E已完成人工验收。
+
+CW-004F-A通过唯一前向Migration
+`20260803000100_cw004f_catalog_offer_foundation`实现`commerce_catalog_item`与
+`commerce_offer`。两表使用非空Tenant ID、复合外键、强制RLS、初始状态与历史Trigger、
+禁止删除及父对象状态/快照Guard。Catalog冻结APPROVED Intent与可选COMPLETED Adapter；
+Offer冻结ACTIVE Catalog版本、来源Hash与Revision Hash，进入READY和审核时重新验证。
+Catalog存在开放Offer时禁止下架；数据库精确重算三类治理Hash，并要求Catalog/Offer写入
+具有同版本且Payload Hash一致的Entity Revision。状态转换和父对象写入采用
+`Intent → optional Adapter`及`Catalog → Offer`的确定性锁顺序，Retire/Create/READY共享
+Catalog父行锁。正式Migration总数为30；CW-004F-A等待人工复审，CW-004F-B/C/D仍未实施。
 
 ## 11. 相关文档链接
 

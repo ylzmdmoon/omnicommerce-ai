@@ -1324,6 +1324,134 @@ export interface CommerceIntentListResponse { data: CommerceIntentResource[]; me
 export interface CommerceAdapterRequestResponse { data: CommerceAdapterRequestResource; meta: ResponseMeta }
 export interface CommerceAdapterRequestListResponse { data: CommerceAdapterRequestResource[]; meta: MarketPageMeta }
 
+export type CommercialCatalogItemType = "PRODUCT" | "SERVICE" | "HYBRID" | "INTERNAL_CAPABILITY" | "OTHER";
+export type CommercialCatalogItemStatus = "DRAFT" | "PENDING_REVIEW" | "ACTIVE" | "REJECTED" | "RETIRED";
+export type CommercialOfferType = "ONE_TIME" | "SUBSCRIPTION" | "USAGE_BASED" | "PROJECT_BASED" | "FRAMEWORK_AGREEMENT" | "OTHER";
+export type CommercialFulfillmentModel = "DIGITAL" | "REMOTE_SERVICE" | "ON_SITE_SERVICE" | "PHYSICAL_DELIVERY" | "HYBRID" | "INTERNAL" | "OTHER";
+export type CommercialOfferStatus = "DRAFT" | "READY" | "PENDING_REVIEW" | "APPROVED" | "REJECTED" | "ARCHIVED";
+
+export interface CreateCommercialCatalogItemRequest {
+  sourceIntentId: string;
+  sourceAdapterRequestId?: string | null;
+  itemType: CommercialCatalogItemType;
+  classificationKey: string;
+  title: string;
+  description: string;
+  specificationSchema: Record<string, unknown>;
+  ownerMemberId: string;
+}
+export interface UpdateCommercialCatalogItemRequest {
+  itemType?: CommercialCatalogItemType;
+  classificationKey?: string;
+  title?: string;
+  description?: string;
+  specificationSchema?: Record<string, unknown>;
+  ownerMemberId?: string;
+}
+export interface CreateCommercialOfferRequest {
+  catalogItemId: string;
+  offerType: CommercialOfferType;
+  fulfillmentModel: CommercialFulfillmentModel;
+  title: string;
+  summary: string;
+  scopeOfSupply: string;
+  eligibilityCriteria: string;
+  serviceLevelTerms: string;
+  customerResponsibilities: string;
+  providerResponsibilities: string;
+  exclusions: string;
+  ownerMemberId: string;
+}
+export interface UpdateCommercialOfferRequest {
+  offerType?: CommercialOfferType;
+  fulfillmentModel?: CommercialFulfillmentModel;
+  title?: string;
+  summary?: string;
+  scopeOfSupply?: string;
+  eligibilityCriteria?: string;
+  serviceLevelTerms?: string;
+  customerResponsibilities?: string;
+  providerResponsibilities?: string;
+  exclusions?: string;
+  ownerMemberId?: string;
+}
+export interface CommercialReviewReasonRequest { reason: string }
+export interface CommercialCatalogItemResource {
+  id: string;
+  sourceIntentId: string;
+  sourceAdapterRequestId: string | null;
+  itemType: CommercialCatalogItemType;
+  classificationKey: string;
+  title: string;
+  status: CommercialCatalogItemStatus;
+  ownerMemberId: string;
+  sourceSnapshotHash: string;
+  version: number;
+  activatedAt: string | null;
+  retiredAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface CommercialCatalogItemDetailResource extends CommercialCatalogItemResource {
+  description: string;
+  specificationSchema: Record<string, unknown>;
+  reviewedByMemberId: string | null;
+  reviewReason: string | null;
+  sourceIntentVersion: number;
+  sourceIntentStatus: CommerceIntentStatus;
+  sourceIntentSnapshotHash: string;
+  sourceAdapterRequestVersion: number | null;
+  sourceAdapterRequestStatus: CommerceAdapterRequestStatus | null;
+}
+export interface CommercialOfferResource {
+  id: string;
+  catalogItemId: string;
+  offerType: CommercialOfferType;
+  fulfillmentModel: CommercialFulfillmentModel;
+  title: string;
+  summary: string;
+  status: CommercialOfferStatus;
+  ownerMemberId: string;
+  catalogSnapshotHash: string;
+  offerContentHash: string;
+  version: number;
+  approvedAt: string | null;
+  archivedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface CommercialOfferDetailResource extends CommercialOfferResource {
+  scopeOfSupply: string;
+  eligibilityCriteria: string;
+  serviceLevelTerms: string;
+  customerResponsibilities: string;
+  providerResponsibilities: string;
+  exclusions: string;
+  reviewedByMemberId: string | null;
+  reviewReason: string | null;
+  catalogItemVersion: number;
+  catalogItemStatus: CommercialCatalogItemStatus;
+  catalogItemSourceSnapshotHash: string;
+  catalogItemPayloadHash: string;
+}
+export interface CommercialCommandResponse {
+  data: {
+    id: string;
+    resourceType: "COMMERCE_CATALOG_ITEM" | "COMMERCE_OFFER";
+    status: string;
+    version: number;
+    sourceSnapshotHash?: string;
+    catalogSnapshotHash?: string;
+    offerContentHash?: string;
+    catalogItemId?: string;
+  };
+  meta: ResponseMeta;
+}
+export interface CommercialCatalogItemResponse { data: CommercialCatalogItemDetailResource; meta: ResponseMeta }
+export interface CommercialCatalogItemListResponse { data: CommercialCatalogItemResource[]; meta: MarketPageMeta }
+export interface CommercialOfferResponse { data: CommercialOfferDetailResource; meta: ResponseMeta }
+export interface CommercialOfferListResponse { data: CommercialOfferResource[]; meta: MarketPageMeta }
+
 export interface SystemInfoResponse {
   data: {
     version: string;

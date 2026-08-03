@@ -102,10 +102,12 @@ WorkingCapitalScenario
 
 ### CW-004 SCOPE
 
-CW-004E只创建Market、Channel、Marketplace、Channel Account、Offer、
-Channel Listing、Listing Version、Cost Record和Commercial Scenario骨架及不变量。
-CW-004F把Draft状态投影到Product Intelligence View。不实现真实发布、同步、税费
-或利润计算。
+当前实施链中，CW-004E建立Market Intelligence与Commerce Intent/Adapter Request执行前
+治理边界。CW-004F-A只实现内部`CommerceCatalogItem`与`CommerceOffer`定义及不变量；
+它们不等于本文件中的外部Channel Listing、实时商业条款或执行对象。CW-004F-B/C/D分别
+承接Pricing/Capacity、Order Commitment与Adapter Dispatch/External Execution。当前不
+实现真实发布、同步、税费或利润计算。Catalog存在开放Offer时不得下架；Retire、Offer
+Create和READY通过同一Catalog父行锁串行化，数据库精确验证冻结Hash和Revision绑定。
 
 ## 8. 明确延后范围
 

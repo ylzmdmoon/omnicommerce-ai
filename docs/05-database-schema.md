@@ -683,4 +683,28 @@ Tenant外键，全部`ENABLE/FORCE RLS`并绑定`omnicommerce_app`。数据库Tr
 
 Intent Snapshot Hash由Learning Revision Hash、Learning/Experiment版本和Experiment
 Snapshot Hash规范组合后以SHA-256生成；不复制Learning正文。正式Migration总数为29；
-CW-004E-E等待第一轮修复后的人工复审，CW-004F未开始。
+CW-004E-E已于2026-08-03完成人工验收。
+
+## 22. CW-004F-A Commercial Catalog与Offer物理基线
+
+唯一前向Migration `20260803000100_cw004f_catalog_offer_foundation`新增：
+
+| Prisma Model | 物理表 | 核心边界 |
+|---|---|---|
+| `CommerceCatalogItem` | `commerce_catalog_item` | 仅从APPROVED Intent创建并冻结来源快照 |
+| `CommerceOffer` | `commerce_offer` | 仅从ACTIVE Catalog创建并冻结父版本与Hash |
+
+两表Tenant ID非空，使用到Organization、Member、Intent、Adapter或Catalog的复合Tenant
+外键，全部`ENABLE/FORCE RLS`并只绑定`omnicommerce_app`。Initial INSERT Trigger强制
+`DRAFT/v1`和空审核/生命周期字段；History Trigger保护状态机、连续row version、来源、
+Snapshot、审核、生命周期、离开DRAFT后的正文和禁止删除。Offer父对象Trigger在INSERT、
+READY及审核路径验证Catalog仍ACTIVE且冻结版本/Hash未过期。Catalog下架Trigger拒绝
+任何`DRAFT/READY/PENDING_REVIEW/APPROVED`子Offer，仅允许无Offer或全部子Offer为
+`REJECTED/ARCHIVED`。
+
+Catalog创建使用`Intent → optional Adapter`锁顺序；Catalog状态转换锁Catalog；Offer命令
+统一按`Catalog → Offer`锁定；Retire、Create及READY共享Catalog父行锁。数据库与
+TypeScript使用相同递归规范JSON规则重算Catalog来源快照、Offer Catalog快照和Offer
+Content Hash；延迟约束Trigger要求治理写入存在同版本且Payload Hash一致的Entity
+Revision，阻断直接正文和Hash篡改。Migration注册六个专用权限并执行一次性旧权限Role
+映射。正式Migration总数为30；CW-004F-A等待人工复审，CW-004F-B/C/D未开始。

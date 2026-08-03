@@ -5,9 +5,9 @@ multi-tenant database, authentication, transaction kernel, RLS, reliable event,
 durable job, Party, product identity, Schema Registry, private versioned
 asset/document, synthetic import-candidate, Product Fact, Evidence and governance
 foundations. CW-004B, CW-004C, CW-004D and CW-004E-A are human-accepted.
-CW-004E-B and CW-004E-C are accepted. CW-004E-D Experiment and Learning
-Foundation is implemented and awaiting human re-review; CW-004E-E and CW-004F
-have not started. The repository still intentionally
+CW-004E-B, CW-004E-C and CW-004E-D are accepted. CW-004E-E Commerce Adapter
+Boundary is implemented and awaiting human re-review; CW-004F has not started.
+The repository still intentionally
 contains no real market-data collection, Commerce execution, food-compliance
 decisions or real platform integration.
 
@@ -25,9 +25,9 @@ reevaluation, and a verified 21-migration database baseline.
 
 CW-004E documentation foundation locks Market Intelligence, Opportunity,
 Experiment, AI Governance and Commerce Adapter boundaries. CW-004E-A is accepted;
-CW-004E-D now implements governed Experiment, Run, immutable Measurement and
-human-reviewed Learning foundations with one forward Migration, Kernel Commands,
-database cross-table guards, serialized parent locks and 23 strict APIs:
+CW-004E-D provides governed Experiment, Run, immutable Measurement and
+human-reviewed Learning foundations. CW-004E-E adds Commerce Intent and Adapter
+Request governance without implementing any provider, connector or execution:
 
 - [`ADR-019`](docs/adr/ADR-019-market-intelligence-ai-governance.md)
 - [`CW-004E Master Contract`](docs/codex/CW-004E-master-implementation-boundary.md)
@@ -36,6 +36,7 @@ database cross-table guards, serialized parent locks and 23 strict APIs:
 - [`Commerce Adapter Boundary`](docs/product-intelligence/15-commerce-adapter-boundary.md)
 - [`CW-004E-B Acceptance`](docs/acceptance/CW-004E-B-acceptance.md)
 - [`CW-004E-D Acceptance`](docs/acceptance/CW-004E-D-acceptance.md)
+- [`CW-004E-E Acceptance`](docs/acceptance/CW-004E-E-acceptance.md)
 
 ## Prerequisites
 
@@ -91,6 +92,8 @@ Endpoints:
   `/api/v1/review-tasks`, and `/api/v1/data-quality-issues`
 - Experiment API: tenant-authenticated `/api/v1/experiments`,
   `/api/v1/experiment-runs`, and `/api/v1/experiment-learnings`
+- Commerce governance API: tenant-authenticated `/api/v1/commerce-intents` and
+  `/api/v1/commerce-adapter-requests` (approval boundary only; no execution)
 - Node worker readiness: <http://localhost:3002/health/ready>
 - AI worker readiness: <http://localhost:8000/health/ready>
 - MinIO console: <http://localhost:9001>

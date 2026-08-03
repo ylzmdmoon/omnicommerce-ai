@@ -300,3 +300,30 @@ export {
   type UpdateExperimentInput,
   type VersionedExperimentInput
 } from "./experiment-learning.js";
+export {
+  acceptCommerceAdapterRequest,
+  approveCommerceIntent,
+  archiveCommerceIntent,
+  CommerceInvalidReferenceError,
+  CommerceNotFoundError,
+  CommerceStateConflictError,
+  CommerceValidationError,
+  completeCommerceAdapterRequest,
+  createCommerceAdapterRequest,
+  createCommerceIntent,
+  getCommerceAdapterRequest,
+  getCommerceIntent,
+  listCommerceAdapterRequests,
+  listCommerceIntents,
+  mapCommerceDatabaseError,
+  markCommerceAdapterRequestReady,
+  rejectCommerceAdapterRequest,
+  rejectCommerceIntent,
+  submitCommerceAdapterRequest,
+  submitCommerceIntent,
+  type CommerceCommandResult,
+  type CommerceCursorPage,
+  type CommerceCursorPageInput,
+  type CreateCommerceAdapterRequestInput,
+  type CreateCommerceIntentInput
+} from "./commerce-boundary.js";

@@ -1,6 +1,6 @@
 # CW-004E Market Intelligence & AI Governance Foundation 总实施合同
 
-Status: LOCKED — A/B/C ACCEPTED; D IMPLEMENTED, AWAITING HUMAN RE-REVIEW
+Status: LOCKED — A/B/C/D ACCEPTED; E IMPLEMENTED, AWAITING HUMAN REVIEW
 Base Commit: `cc6427fc53fb569e75b483f94a10be1c533c4103`  
 Base Status: CW-004D ACCEPTED  
 Decision Date: 2026-07-31
@@ -77,7 +77,8 @@ Experiment设计和Commerce建议共同依赖的横向能力，因此可以优�
 
 ### Commerce Boundary
 
-`MarketplaceProvider`、`CommerceAdapter`、`ChannelAccount`。
+`CommerceIntent`、`CommerceAdapterRequest`。Provider Registry、Channel Account与真实
+Adapter注册延期到独立后续合同。
 
 每个对象只有一个主要工作包。其他包只能通过明确ID、版本与只读查询引用，不能
 复制写模型责任。
@@ -119,7 +120,7 @@ Experiment设计和Commerce建议共同依赖的横向能力，因此可以优�
 | B | [Market Foundation](CW-004E-B-market-foundation-task.md) | Market/Country、Channel/Provider分离、Observation不可变 |
 | C | [Opportunity](CW-004E-C-opportunity-task.md) | 支持来源、证伪条件、AI候选人工批准 |
 | D | [Experiment](CW-004E-D-experiment-task.md) | Opportunity关联、结果历史、Learning边界 |
-| E | [Commerce Boundary](CW-004E-E-commerce-boundary-task.md) | Adapter能力注册、Secret引用、零外部调用 |
+| E | [Commerce Boundary](CW-004E-E-commerce-boundary-task.md) | Intent与Adapter Request执行前治理、零外部调用 |
 
 每个未来实施分包必须使用独立分支、独立Migration、独立Acceptance、聚焦Commit和
 测试报告。不得将A—E一次性实现为超大Migration或Commit。

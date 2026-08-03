@@ -118,7 +118,8 @@ Experiment Result和Learning引用明确Opportunity与Experiment Revision。失�
 
 CW-004E-B和CW-004E-C已经接受。CW-004E-D已经实现四个最小实验治理模型、Kernel
 Command、23个HTTP操作、规范Snapshot/Hash、数据库跨表不变量和统一父行锁序，状态为
-`IMPLEMENTED — AWAITING HUMAN RE-REVIEW`。CW-004E-E与CW-004F尚未开始。
+`ACCEPTED — HUMAN VALIDATED 2026-08-02`。CW-004E-E已实现并等待人工审查，CW-004F
+尚未开始。
 
 ## 8. 明确延后范围
 

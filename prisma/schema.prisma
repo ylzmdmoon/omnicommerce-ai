@@ -387,6 +387,39 @@ enum ExperimentLearningStatus {
   REJECTED
 }
 
+enum CommerceIntentType {
+  PRODUCT_DISCOVERY
+  SERVICE_OFFER
+  CUSTOMER_ENGAGEMENT
+  INTERNAL_PROCESS
+  OTHER
+}
+
+enum CommerceIntentStatus {
+  PROPOSED
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+  ARCHIVED
+}
+
+enum CommerceAdapterType {
+  ERP
+  CRM
+  ECOMMERCE
+  MES
+  OTHER
+}
+
+enum CommerceAdapterRequestStatus {
+  DRAFT
+  READY
+  SUBMITTED
+  ACCEPTED
+  REJECTED
+  COMPLETED
+}
+
 enum FactSubjectType {
   PRODUCT_FAMILY
   PRODUCT_MODEL
@@ -626,6 +659,8 @@ model Organization {
   experimentRuns          ExperimentRun[]
   experimentMeasurements  ExperimentMeasurement[]
   experimentLearnings     ExperimentLearning[]
+  commerceIntents         CommerceIntent[]
+  commerceAdapterRequests CommerceAdapterRequest[]
 
   @@map("organization")
 }
@@ -657,6 +692,10 @@ model OrganizationMember {
   recordedMeasurements    ExperimentMeasurement[]  @relation("ExperimentMeasurementRecorder")
   proposedLearnings       ExperimentLearning[]     @relation("ExperimentLearningProposer")
   reviewedLearnings       ExperimentLearning[]     @relation("ExperimentLearningReviewer")
+  ownedCommerceIntents    CommerceIntent[]         @relation("CommerceIntentOwner")
+  reviewedCommerceIntents CommerceIntent[]         @relation("CommerceIntentReviewer")
+  requestedAdapters       CommerceAdapterRequest[] @relation("CommerceAdapterRequester")
+  reviewedAdapters        CommerceAdapterRequest[] @relation("CommerceAdapterReviewer")
 
   @@unique([organizationId, userId])
   @@unique([organizationId, id])
@@ -2143,6 +2182,7 @@ model Experiment {
   runs                   ExperimentRun[]
   measurements           ExperimentMeasurement[]
   learnings              ExperimentLearning[]
+  commerceIntents        CommerceIntent[]
 
   @@unique([organizationId, id], map: "experiment_experiment_org_id_key")
   @@index([organizationId, hypothesisId, status, createdAt, id], map: "experiment_experiment_org_hypothesis_status_idx")
@@ -2227,9 +2267,63 @@ model ExperimentLearning {
   hypothesis             OpportunityHypothesis     @relation(fields: [organizationId, hypothesisId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "experiment_learning_org_hypothesis_fkey")
   proposedByMember       OrganizationMember        @relation("ExperimentLearningProposer", fields: [organizationId, proposedByMemberId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "experiment_learning_org_proposer_fkey")
   reviewedByMember       OrganizationMember?       @relation("ExperimentLearningReviewer", fields: [organizationId, reviewedByMemberId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "experiment_learning_org_reviewer_fkey")
+  commerceIntents        CommerceIntent[]
 
   @@unique([organizationId, id], map: "experiment_learning_org_id_key")
   @@unique([organizationId, experimentId, learningNo], map: "experiment_learning_org_experiment_no_key")
   @@index([organizationId, experimentId, status, learningNo], map: "experiment_learning_org_experiment_status_idx")
   @@map("experiment_learning")
+}
+
+model CommerceIntent {
+  id                 String                   @id @default(uuid()) @db.Uuid
+  organizationId     String                   @map("organization_id") @db.Uuid
+  sourceLearningId   String                   @map("source_learning_id") @db.Uuid
+  sourceExperimentId String                   @map("source_experiment_id") @db.Uuid
+  title              String
+  description        String
+  intentType         CommerceIntentType       @map("intent_type")
+  status             CommerceIntentStatus     @default(PROPOSED)
+  ownerMemberId      String                   @map("owner_member_id") @db.Uuid
+  approvedByMemberId String?                  @map("approved_by_member_id") @db.Uuid
+  approvalReason     String?                  @map("approval_reason")
+  snapshotHash       String                   @map("snapshot_hash")
+  rowVersion         Int                      @default(1) @map("row_version")
+  createdAt          DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization       Organization             @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_intent_organization_id_fkey")
+  sourceLearning     ExperimentLearning       @relation(fields: [organizationId, sourceLearningId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_intent_org_learning_fkey")
+  sourceExperiment   Experiment               @relation(fields: [organizationId, sourceExperimentId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_intent_org_experiment_fkey")
+  ownerMember        OrganizationMember       @relation("CommerceIntentOwner", fields: [organizationId, ownerMemberId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_intent_org_owner_fkey")
+  approvedByMember   OrganizationMember?      @relation("CommerceIntentReviewer", fields: [organizationId, approvedByMemberId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_intent_org_reviewer_fkey")
+  adapterRequests    CommerceAdapterRequest[]
+
+  @@unique([organizationId, id], map: "commerce_intent_org_id_key")
+  @@index([organizationId, status, createdAt, id], map: "commerce_intent_org_status_created_id_idx")
+  @@index([organizationId, sourceLearningId], map: "commerce_intent_org_learning_idx")
+  @@map("commerce_intent")
+}
+
+model CommerceAdapterRequest {
+  id                  String                       @id @default(uuid()) @db.Uuid
+  organizationId      String                       @map("organization_id") @db.Uuid
+  commerceIntentId    String                       @map("commerce_intent_id") @db.Uuid
+  adapterType         CommerceAdapterType          @map("adapter_type")
+  operationType       String                       @map("operation_type")
+  requestSchema       Json                         @map("request_schema")
+  status              CommerceAdapterRequestStatus @default(DRAFT)
+  requestedByMemberId String                       @map("requested_by_member_id") @db.Uuid
+  reviewedByMemberId  String?                      @map("reviewed_by_member_id") @db.Uuid
+  reviewReason        String?                      @map("review_reason")
+  rowVersion          Int                          @default(1) @map("row_version")
+  createdAt           DateTime                     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime                     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization        Organization                 @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_adapter_request_organization_id_fkey")
+  commerceIntent      CommerceIntent               @relation(fields: [organizationId, commerceIntentId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_adapter_request_org_intent_fkey")
+  requestedByMember   OrganizationMember           @relation("CommerceAdapterRequester", fields: [organizationId, requestedByMemberId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_adapter_request_org_requester_fkey")
+  reviewedByMember    OrganizationMember?          @relation("CommerceAdapterReviewer", fields: [organizationId, reviewedByMemberId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_adapter_request_org_reviewer_fkey")
+
+  @@unique([organizationId, id], map: "commerce_adapter_request_org_id_key")
+  @@index([organizationId, commerceIntentId, status, createdAt, id], map: "commerce_adapter_request_org_intent_status_idx")
+  @@map("commerce_adapter_request")
 }

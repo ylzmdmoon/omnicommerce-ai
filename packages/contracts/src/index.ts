@@ -1243,6 +1243,87 @@ export interface ExperimentMeasurementListResponse { data: ExperimentMeasurement
 export interface ExperimentLearningResponse { data: ExperimentLearningDetailResource; meta: ResponseMeta }
 export interface ExperimentLearningListResponse { data: ExperimentLearningResource[]; meta: MarketPageMeta }
 
+export type CommerceIntentType =
+  | "PRODUCT_DISCOVERY"
+  | "SERVICE_OFFER"
+  | "CUSTOMER_ENGAGEMENT"
+  | "INTERNAL_PROCESS"
+  | "OTHER";
+export type CommerceIntentStatus =
+  | "PROPOSED"
+  | "PENDING_REVIEW"
+  | "APPROVED"
+  | "REJECTED"
+  | "ARCHIVED";
+export type CommerceAdapterType = "ERP" | "CRM" | "ECOMMERCE" | "MES" | "OTHER";
+export type CommerceAdapterRequestStatus =
+  | "DRAFT"
+  | "READY"
+  | "SUBMITTED"
+  | "ACCEPTED"
+  | "REJECTED"
+  | "COMPLETED";
+
+export interface CreateCommerceIntentRequest {
+  sourceLearningId: string;
+  ownerMemberId: string;
+  title: string;
+  description: string;
+  intentType: CommerceIntentType;
+}
+export interface CreateCommerceAdapterRequestRequest {
+  commerceIntentId: string;
+  adapterType: CommerceAdapterType;
+  operationType: string;
+  requestSchema: Record<string, unknown>;
+}
+export interface CommerceReasonRequest { reason: string }
+export interface CommerceIntentResource {
+  id: string;
+  sourceLearningId: string;
+  sourceExperimentId: string;
+  title: string;
+  description: string;
+  intentType: CommerceIntentType;
+  status: CommerceIntentStatus;
+  ownerMemberId: string;
+  approvedByMemberId: string | null;
+  approvalReason: string | null;
+  snapshotHash: string;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface CommerceAdapterRequestResource {
+  id: string;
+  commerceIntentId: string;
+  adapterType: CommerceAdapterType;
+  operationType: string;
+  requestSchema: Record<string, unknown>;
+  status: CommerceAdapterRequestStatus;
+  requestedByMemberId: string;
+  reviewedByMemberId: string | null;
+  reviewReason: string | null;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface CommerceCommandResponse {
+  data: {
+    id: string;
+    resourceType: "COMMERCE_INTENT" | "COMMERCE_ADAPTER_REQUEST";
+    status: string;
+    version: number;
+    snapshotHash?: string;
+    commerceIntentId?: string;
+  };
+  meta: ResponseMeta;
+}
+export interface CommerceIntentResponse { data: CommerceIntentResource; meta: ResponseMeta }
+export interface CommerceIntentListResponse { data: CommerceIntentResource[]; meta: MarketPageMeta }
+export interface CommerceAdapterRequestResponse { data: CommerceAdapterRequestResource; meta: ResponseMeta }
+export interface CommerceAdapterRequestListResponse { data: CommerceAdapterRequestResource[]; meta: MarketPageMeta }
+
 export interface SystemInfoResponse {
   data: {
     version: string;

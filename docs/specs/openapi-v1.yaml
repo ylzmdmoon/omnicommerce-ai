@@ -1626,6 +1626,94 @@ paths:
       parameters: [{name: learningId, in: path, required: true, schema: {type: string, format: uuid}}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
       requestBody: {$ref: '#/components/requestBodies/ExperimentReason'}
       responses: {'200': {$ref: '#/components/responses/ExperimentCommandOk'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-intents:
+    post:
+      operationId: createCommerceIntent
+      description: Creates a governed intent from an ACCEPTED Learning; If-Match binds the Learning revision.
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/CreateCommerceIntentRequest'}}}}
+      responses: {'201': {$ref: '#/components/responses/CommerceCommandCreated'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+    get:
+      operationId: listCommerceIntents
+      parameters: [{$ref: '#/components/parameters/PageLimit'}, {$ref: '#/components/parameters/PageCursor'}]
+      responses: {'200': {$ref: '#/components/responses/CommerceIntentCollection'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-intents/{id}:
+    get:
+      operationId: getCommerceIntent
+      parameters: [{$ref: '#/components/parameters/ResourceId'}]
+      responses: {'200': {$ref: '#/components/responses/CommerceIntentFound'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-intents/{id}/submit:
+    post:
+      operationId: submitCommerceIntent
+      parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}
+      responses: {'200': {$ref: '#/components/responses/CommerceCommandOk'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-intents/{id}/approve:
+    post:
+      operationId: approveCommerceIntent
+      parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {$ref: '#/components/requestBodies/CommerceReason'}
+      responses: {'200': {$ref: '#/components/responses/CommerceCommandOk'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-intents/{id}/reject:
+    post:
+      operationId: rejectCommerceIntent
+      parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {$ref: '#/components/requestBodies/CommerceReason'}
+      responses: {'200': {$ref: '#/components/responses/CommerceCommandOk'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-intents/{id}/archive:
+    post:
+      operationId: archiveCommerceIntent
+      parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}
+      responses: {'200': {$ref: '#/components/responses/CommerceCommandOk'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-adapter-requests:
+    post:
+      operationId: createCommerceAdapterRequest
+      description: Registers a future adapter permission request only; no adapter is executed.
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/CreateCommerceAdapterRequest'}}}}
+      responses: {'201': {$ref: '#/components/responses/CommerceCommandCreated'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+    get:
+      operationId: listCommerceAdapterRequests
+      parameters: [{$ref: '#/components/parameters/PageLimit'}, {$ref: '#/components/parameters/PageCursor'}]
+      responses: {'200': {$ref: '#/components/responses/CommerceAdapterRequestCollection'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-adapter-requests/{id}:
+    get:
+      operationId: getCommerceAdapterRequest
+      parameters: [{$ref: '#/components/parameters/ResourceId'}]
+      responses: {'200': {$ref: '#/components/responses/CommerceAdapterRequestFound'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-adapter-requests/{id}/ready:
+    post:
+      operationId: markCommerceAdapterRequestReady
+      parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}
+      responses: {'200': {$ref: '#/components/responses/CommerceCommandOk'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-adapter-requests/{id}/submit:
+    post:
+      operationId: submitCommerceAdapterRequest
+      parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}
+      responses: {'200': {$ref: '#/components/responses/CommerceCommandOk'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-adapter-requests/{id}/accept:
+    post:
+      operationId: acceptCommerceAdapterRequest
+      description: Accepts a future integration boundary only; it never performs commerce execution.
+      parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {$ref: '#/components/requestBodies/CommerceReason'}
+      responses: {'200': {$ref: '#/components/responses/CommerceCommandOk'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-adapter-requests/{id}/reject:
+    post:
+      operationId: rejectCommerceAdapterRequest
+      parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {$ref: '#/components/requestBodies/CommerceReason'}
+      responses: {'200': {$ref: '#/components/responses/CommerceCommandOk'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-adapter-requests/{id}/complete:
+    post:
+      operationId: completeCommerceAdapterRequest
+      description: Closes the governance request; it does not assert or invoke adapter execution.
+      parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}
+      responses: {'200': {$ref: '#/components/responses/CommerceCommandOk'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
 components:
   parameters:
     ResourceId:
@@ -1679,7 +1767,36 @@ components:
       content:
         application/json:
           schema: {$ref: '#/components/schemas/ExperimentReasonRequest'}
+    CommerceReason:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/CommerceReasonRequest'}
   responses:
+    CommerceCommandCreated:
+      description: Commerce boundary resource created atomically with Audit, Revision, Outbox and Idempotency.
+      headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/CommerceCommandResponse'}}}
+    CommerceCommandOk:
+      description: Versioned Commerce boundary command completed atomically.
+      headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/CommerceCommandResponse'}}}
+    CommerceIntentCollection:
+      description: Tenant-scoped Commerce Intent collection.
+      headers: {ETag: {schema: {type: string, pattern: '^"sha256-[0-9a-f]{64}"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/CommerceIntentListResponse'}}}
+    CommerceIntentFound:
+      description: One governed Commerce Intent.
+      headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/CommerceIntentResponse'}}}
+    CommerceAdapterRequestCollection:
+      description: Tenant-scoped Commerce Adapter Request collection.
+      headers: {ETag: {schema: {type: string, pattern: '^"sha256-[0-9a-f]{64}"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/CommerceAdapterRequestListResponse'}}}
+    CommerceAdapterRequestFound:
+      description: One governed Commerce Adapter Request; no execution result is represented.
+      headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/CommerceAdapterRequestResponse'}}}
     ExperimentCommandCreated:
       description: Experiment resource created atomically with Audit, Revision, Outbox and Idempotency.
       headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
@@ -3777,3 +3894,105 @@ components:
             properties:
               field: {type: [string, 'null']}
               reason: {type: string}
+    CreateCommerceIntentRequest:
+      type: object
+      additionalProperties: false
+      required: [sourceLearningId, ownerMemberId, title, description, intentType]
+      properties:
+        sourceLearningId: {type: string, format: uuid}
+        ownerMemberId: {type: string, format: uuid}
+        title: {type: string, minLength: 1, maxLength: 200}
+        description: {type: string, minLength: 1, maxLength: 5000}
+        intentType: {type: string, enum: [PRODUCT_DISCOVERY, SERVICE_OFFER, CUSTOMER_ENGAGEMENT, INTERNAL_PROCESS, OTHER]}
+    CreateCommerceAdapterRequest:
+      type: object
+      additionalProperties: false
+      required: [commerceIntentId, adapterType, operationType, requestSchema]
+      properties:
+        commerceIntentId: {type: string, format: uuid}
+        adapterType: {type: string, enum: [ERP, CRM, ECOMMERCE, MES, OTHER]}
+        operationType: {type: string, minLength: 1, maxLength: 100, pattern: '^[a-z][a-z0-9._-]{0,99}$'}
+        requestSchema: {type: object}
+    CommerceReasonRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: {type: string, minLength: 1, maxLength: 2000}
+    CommerceCommandResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [id, resourceType, status, version]
+          properties:
+            id: {type: string, format: uuid}
+            resourceType: {type: string, enum: [COMMERCE_INTENT, COMMERCE_ADAPTER_REQUEST]}
+            status: {type: string}
+            version: {type: integer, minimum: 1}
+            snapshotHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+            commerceIntentId: {type: string, format: uuid}
+        meta: {$ref: '#/components/schemas/ResponseMeta'}
+    CommerceIntentResource:
+      type: object
+      additionalProperties: false
+      required: [id, sourceLearningId, sourceExperimentId, title, description, intentType, status, ownerMemberId, approvedByMemberId, approvalReason, snapshotHash, version, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        sourceLearningId: {type: string, format: uuid}
+        sourceExperimentId: {type: string, format: uuid}
+        title: {type: string}
+        description: {type: string}
+        intentType: {type: string, enum: [PRODUCT_DISCOVERY, SERVICE_OFFER, CUSTOMER_ENGAGEMENT, INTERNAL_PROCESS, OTHER]}
+        status: {type: string, enum: [PROPOSED, PENDING_REVIEW, APPROVED, REJECTED, ARCHIVED]}
+        ownerMemberId: {type: string, format: uuid}
+        approvedByMemberId: {type: [string, 'null'], format: uuid}
+        approvalReason: {type: [string, 'null']}
+        snapshotHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+        version: {type: integer, minimum: 1}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    CommerceAdapterRequestResource:
+      type: object
+      additionalProperties: false
+      required: [id, commerceIntentId, adapterType, operationType, requestSchema, status, requestedByMemberId, reviewedByMemberId, reviewReason, version, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        commerceIntentId: {type: string, format: uuid}
+        adapterType: {type: string, enum: [ERP, CRM, ECOMMERCE, MES, OTHER]}
+        operationType: {type: string}
+        requestSchema: {type: object}
+        status: {type: string, enum: [DRAFT, READY, SUBMITTED, ACCEPTED, REJECTED, COMPLETED]}
+        requestedByMemberId: {type: string, format: uuid}
+        reviewedByMemberId: {type: [string, 'null'], format: uuid}
+        reviewReason: {type: [string, 'null']}
+        version: {type: integer, minimum: 1}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    CommerceIntentResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties: {data: {$ref: '#/components/schemas/CommerceIntentResource'}, meta: {$ref: '#/components/schemas/ResponseMeta'}}
+    CommerceIntentListResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {type: array, items: {$ref: '#/components/schemas/CommerceIntentResource'}}
+        meta: {$ref: '#/components/schemas/MarketPageMeta'}
+    CommerceAdapterRequestResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties: {data: {$ref: '#/components/schemas/CommerceAdapterRequestResource'}, meta: {$ref: '#/components/schemas/ResponseMeta'}}
+    CommerceAdapterRequestListResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {type: array, items: {$ref: '#/components/schemas/CommerceAdapterRequestResource'}}
+        meta: {$ref: '#/components/schemas/MarketPageMeta'}

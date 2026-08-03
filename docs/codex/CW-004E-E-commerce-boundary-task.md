@@ -1,72 +1,95 @@
 # CW-004E-E Commerce Adapter Boundary 实施合同
 
-Status: LOCKED — DOCUMENTATION PHASE  
-Parent: [CW-004E Master](CW-004E-master-implementation-boundary.md)  
-Decision Date: 2026-07-31
+Status: IMPLEMENTED — AWAITING HUMAN RE-REVIEW
+Branch: `codex/cw-004e-commerce-adapter`
+Base: `cw-004e-d-accepted-20260802` / `9e04a170aae831e291b023c3d43c0c4b50cff21f`
+Date: 2026-08-02
 
-## 1. 目的
+## 1. 目的与边界
 
-定义外部Commerce Provider、Adapter能力和Tenant Channel Account的注册边界，供
-CW-004F执行层未来引用。本包不连接平台、不验证真实凭据，也不执行销售操作。
-
-## 2. 模型归属
-
-- `MarketplaceProvider`：平台级Provider标识、版本策略、区域和能力词汇。
-- `CommerceAdapter`：内部Adapter类型、实现版本、支持能力和启停状态声明。
-- `ChannelAccount`：Tenant对Provider的账号引用、市场范围、权限声明和Secret
-  Reference；不保存Secret值。
-
-`Channel`表达企业触达/销售渠道；`MarketplaceProvider`表达具体外部平台；
-`ChannelAccount`表达Tenant在该Provider下的受控账号。三者不能合并。
-
-## 3. 锁定不变量
-
-- Commerce Adapter与Commerce Execution分离。
-- Provider和Adapter注册可以是GLOBAL只读；Channel Account必须属于Tenant。
-- Channel Account只保存Secret Manager引用、Key版本和到期元数据，不保存Token、
-  API Key、Client Secret或Cookie正文。
-- Adapter能力采用显式白名单，例如`CATALOG_READ`、`LISTING_WRITE`、
-  `ORDER_READ`；能力声明不代表当前阶段允许调用。
-- CW-004E禁止Connectivity Test、Token Exchange、Webhook、Polling和任何网络请求。
-- 平台DTO不能进入Product Knowledge；未来回写必须经过CW-004F
-  Anti-Corruption Layer和Candidate/Command边界。
-- Channel Account删除、授权变更和Secret轮换必须可审计；当前只定义合同。
-
-## 4. CW-004F所有权
-
-以下对象和行为全部由CW-004F或更后阶段拥有：
+本包建立`Experiment Learning → Commerce Intent → Commerce Adapter Request →
+Future Commerce Execution`的最后一道治理闸门。它只表达商业意图、未来Adapter接入
+请求及其人工审批，不表达也不调用商业执行。
 
 ```text
-Offer
-Listing / ListingVersion
-Order
-Inventory
-Pricing
-Payment
-Advertisement
-Publication / Synchronization / Marketplace execution
+Experiment Learning != Commerce Intent
+Commerce Intent != Commerce Execution
+Commerce Adapter Request != Adapter Execution
 ```
 
-CW-004E-E不得创建这些表、API、Job或Stub执行逻辑。
+## 2. 实施对象
 
-## 5. 未来验收合同
+- `CommerceIntent`只能从同Tenant、状态为`ACCEPTED`的`ExperimentLearning`创建；
+- `CommerceIntent`冻结Learning Revision Hash、Learning中的Experiment Snapshot Hash及
+  关联版本形成的规范复合SHA-256，不复制Learning正文；
+- `CommerceAdapterRequest`只能从`APPROVED` Intent创建，仅表示未来集成许可；
+- 所有正文、Reason和Request Schema都不进入Audit Summary、Revision Change Summary或
+  Outbox Payload。
 
-1. Provider、Adapter、Channel和Channel Account身份独立。
-2. Tenant只能读取和管理自己的Channel Account。
-3. GLOBAL Provider/Adapter对普通Tenant只读。
-4. Secret正文永不进入数据库、日志、Audit、事件或API响应。
-5. 能力白名单、版本和市场范围可验证。
-6. 测试环境阻断所有DNS/HTTP请求并证明零平台调用。
-7. 不存在Listing、Order、Inventory或Pricing写模型。
-8. 不引用真实Amazon、Ozon、Shopify账号或凭据。
+Intent状态机：
+
+```text
+PROPOSED → PENDING_REVIEW → APPROVED → ARCHIVED
+                          ↘ REJECTED
+```
+
+Adapter Request状态机：
+
+```text
+DRAFT → READY → SUBMITTED → ACCEPTED → COMPLETED
+                         ↘ REJECTED
+```
+
+`COMPLETED`只关闭治理请求，不证明Adapter执行成功。
+
+## 3. 数据库与安全合同
+
+- 唯一Migration：`20260802000300_cw004e_commerce_adapter_boundary`；
+- 正式Migration总数从28增加为29，CW-004E-E不得增加第二个Migration；
+- 两表都使用非空`organization_id`、Tenant复合外键、`ENABLE/FORCE RLS`及只绑定
+  `omnicommerce_app`的Tenant Policy；
+- 数据库Trigger阻断删除、非法状态转换、版本跳跃、源关系错配及正文/Reason/Schema
+  篡改，Owner与Runtime Role都不能绕过；
+- `BEFORE INSERT` Trigger要求Intent只能以`PROPOSED/v1`、Adapter Request只能以
+  `DRAFT/v1`创建，且初始审核人与Reason必须为空；直接SQL不能伪造终态或跳跃版本；
+- 六个专用Permission通过Migration注册；旧权限只作一次性Role Permission快照，
+  不存在动态同步、Trigger或后台补权。
+
+## 4. Kernel与API合同
+
+每个写Command都在一个Tenant Transaction中提交Domain、`AuditEvent`、
+`EntityRevision`、`OutboxEvent`和`IdempotencyRecord`。同Key、规范化等价Payload返回
+原结果；同Key不同Payload返回`IDEMPOTENCY_KEY_REUSED`；状态更新使用强`If-Match`，
+并发竞争只有一个成功。
+
+HTTP基础路径为`/api/v1`，实现7个Intent操作和8个Adapter Request操作。所有POST均
+要求`Idempotency-Key`、`If-Match`和认证Tenant Context；客户端不能传入Tenant、状态、
+版本、Snapshot或审核人字段。
+
+## 5. 事件白名单
+
+- `commerce.intent.created.v1`
+- `commerce.intent.status.changed.v1`
+- `commerce.adapter.request.created.v1`
+- `commerce.adapter.request.status.changed.v1`
+
+事件只包含ID、状态、Aggregate Version、Snapshot Hash（仅Intent）和Domain；禁止
+Learning正文、商业描述、客户数据、Request Schema和执行参数。
 
 ## 6. 明确排除
 
-Amazon、Ozon、Shopify和其他外部API；OAuth/API Key交换；Webhook；自动发布；
-订单、库存、价格、支付、广告和销售执行均禁止。
+未实现Product、SKU、Listing、Offer、Pricing、Inventory、Order、Payment、CRM/ERP/
+MES/电商调用、平台API、真实AI、自动销售、Worker或任何CW-004F对象。数据库事务中
+不存在外部调用，HTTP验收使用拒绝型`fetch` Mock证明零网络访问。
 
-## 7. 相关文档
+## 7. 验收
 
-- [Commerce Adapter Boundary](../product-intelligence/15-commerce-adapter-boundary.md)
-- [Market Foundation Contract](CW-004E-B-market-foundation-task.md)
+详见[CW-004E-E验收记录](../acceptance/CW-004E-E-acceptance.md)。当前状态仅表示实现和
+自动验证及第一轮修复已完成，必须等待人工复审，不得写为`ACCEPTED`。
+
+## 8. 相关文档
+
 - [ADR-019](../adr/ADR-019-market-intelligence-ai-governance.md)
+- [Commerce Adapter Boundary](../product-intelligence/15-commerce-adapter-boundary.md)
+- [Database Schema](../05-database-schema.md)
+- [CW-004E Master](CW-004E-master-implementation-boundary.md)

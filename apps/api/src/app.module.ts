@@ -6,6 +6,7 @@ import { AIGovernanceModule } from "./ai-governance/ai-governance.module.js";
 import { AssetsModule } from "./assets/assets.module.js";
 import { apiConfigFactory, API_CONFIG } from "./config.js";
 import { CorrelationMiddleware } from "./correlation.middleware.js";
+import { CommerceBoundaryModule } from "./commerce-boundary/commerce-boundary.module.js";
 import { DependencyHealthService } from "./dependency-health.service.js";
 import { HealthController } from "./health.controller.js";
 import { HttpProblemFilter } from "./http-problem.filter.js";
@@ -28,7 +29,8 @@ import { SystemController } from "./system.controller.js";
     KnowledgeModule,
     MarketIntelligenceModule,
     OpportunityModule,
-    ExperimentLearningModule
+    ExperimentLearningModule,
+    CommerceBoundaryModule
   ],
   controllers: [HealthController, SystemController],
   providers: [

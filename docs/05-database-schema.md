@@ -664,5 +664,23 @@ Learning只从COMPLETED Experiment产生并使用独立人工审核状态机。�
 Hypothesis；所有Experiment状态转换与Create Run先以相同顺序锁定Experiment，Complete
 还要求不存在非终态Run。Run、Measurement和Learning分别以父Experiment或Run行
 `FOR UPDATE`锁分配严格递增编号。Measurement Payload、Hypothesis Snapshot和
-Experiment Snapshot使用规范JSON及SHA-256。当前正式Migration总数为28；CW-004E-D
-等待人工复审，CW-004E-E与CW-004F未开始。
+Experiment Snapshot使用规范JSON及SHA-256。CW-004E-D已经人工接受。
+
+## 21. CW-004E-E Commerce Adapter Boundary物理基线
+
+Migration `20260802000300_cw004e_commerce_adapter_boundary`新增：
+
+| Prisma Model | 物理表 | 核心边界 |
+|---|---|---|
+| `CommerceIntent` | `commerce_intent` | 仅从ACCEPTED Learning创建并冻结来源Snapshot Hash |
+| `CommerceAdapterRequest` | `commerce_adapter_request` | 只表达未来Adapter许可，不表达执行 |
+
+两表Tenant ID非空，使用到Organization、Member、Learning、Experiment或Intent的复合
+Tenant外键，全部`ENABLE/FORCE RLS`并绑定`omnicommerce_app`。数据库Trigger直接保护
+父对象状态、生命周期、row version、Reason/Snapshot/Request Schema不可篡改及禁止
+物理删除；Initial INSERT还强制Intent=`PROPOSED/v1`、Adapter Request=`DRAFT/v1`且
+审核字段为空。Migration同时注册六个专用权限和一次性旧权限Role映射，不建立持续同步。
+
+Intent Snapshot Hash由Learning Revision Hash、Learning/Experiment版本和Experiment
+Snapshot Hash规范组合后以SHA-256生成；不复制Learning正文。正式Migration总数为29；
+CW-004E-E等待第一轮修复后的人工复审，CW-004F未开始。

@@ -1,6 +1,6 @@
 # ADR-019：Market Intelligence 与 AI Governance 边界
 
-Status: LOCKED — CW-004E-A/B/C ACCEPTED; CW-004E-D IMPLEMENTED, AWAITING HUMAN RE-REVIEW
+Status: LOCKED — CW-004E-A/B/C/D ACCEPTED; CW-004E-E IMPLEMENTED, AWAITING HUMAN RE-REVIEW
 Date: 2026-07-31  
 Implementation Milestone: CW-004E
 
@@ -65,8 +65,9 @@ Commerce执行对象。
 
 ### 5. Commerce Adapter与Commerce Execution分离
 
-CW-004E只定义`MarketplaceProvider`、`CommerceAdapter`和`ChannelAccount`的注册、
-能力声明、Tenant归属及Secret引用边界。它不调用外部平台，也不表达平台执行状态。
+CW-004E只定义`CommerceIntent`和`CommerceAdapterRequest`的执行前治理边界。Provider
+Registry、Channel Account、Secret引用和真实Adapter注册继续延期；本阶段不调用外部
+平台，也不表达平台执行状态。
 
 CW-004F拥有Listing、Offer、Order、Inventory、Pricing、Payment、Advertisement和
 Marketplace Execution，包括其版本、同步、发布和回写语义。
@@ -131,6 +132,20 @@ Complete/Create Run竞态。Run、Measurement和Learning编号以父行锁串行
 被接受只表示组织学习完成治理确认，不自动改变Hypothesis、Fact、Evidence、Observation
 或Commerce对象。本阶段不实现统计分析、流量分配、自动Winner或外部执行。
 
+### Decision 010: Commerce Intent与Adapter Request是执行前治理边界
+
+CW-004E-E以`CommerceIntent`表达从已接受Learning衍生、但仍独立于Learning的商业
+意图；以`CommerceAdapterRequest`表达未来接入某类Adapter与Operation的审批请求。
+Intent冻结Learning Revision Hash与Experiment Snapshot身份，不复制Learning正文；
+Adapter Request只可从已批准Intent创建。两个对象均使用数据库状态/历史Trigger、
+Tenant RLS、Kernel原子事务及事件白名单。
+Initial INSERT Trigger额外强制Intent从`PROPOSED/v1`、Adapter Request从`DRAFT/v1`
+开始，防止Runtime直接INSERT伪造已审核或已完成对象。
+
+`CommerceAdapterRequest.ACCEPTED`和`COMPLETED`都不代表Adapter已经执行。Provider
+SDK、CRM/ERP/MES/电商调用、Listing、Offer、Pricing、Inventory、Order和Payment仍由
+CW-004F或更晚工作包负责。
+
 ## Work-package ownership
 
 | 工作包 | 唯一主要责任 |
@@ -139,7 +154,7 @@ Complete/Create Run竞态。Run、Measurement和Learning编号以父行锁串行
 | CW-004E-B | Country、Market、Segment、Channel和Market Observation |
 | CW-004E-C | Opportunity Hypothesis、支持关系、Assessment和Candidate |
 | CW-004E-D | Experiment结构、Result和Learning Record |
-| CW-004E-E | Marketplace Provider、Adapter和Channel Account边界 |
+| CW-004E-E | Commerce Intent与Commerce Adapter Request执行前治理边界 |
 | CW-004F | Commerce执行写模型、Readiness和后续端到端执行验收 |
 
 本ADR与[CW-004E Master Contract](../codex/CW-004E-master-implementation-boundary.md)

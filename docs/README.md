@@ -64,6 +64,7 @@
 - [ADR-018 CW-004D Facts、Evidence与Governance](adr/ADR-018-cw004d-facts-evidence-governance.md)
 - [CW-004E-B Market Foundation验收](acceptance/CW-004E-B-acceptance.md)
 - [CW-004E-D Experiment and Learning Foundation验收](acceptance/CW-004E-D-acceptance.md)
+- [CW-004E-E Commerce Adapter Boundary验收](acceptance/CW-004E-E-acceptance.md)
 - [ADR-019 Market Intelligence与AI Governance](adr/ADR-019-market-intelligence-ai-governance.md)
 - [Market Intelligence Model](product-intelligence/13-market-intelligence-model.md)
 - [AI Governance Model](product-intelligence/14-ai-governance-model.md)
@@ -77,11 +78,11 @@
 - CW-004E-A：`ACCEPTED — HUMAN VALIDATED 2026-08-01`。
 - CW-004E-B：`ACCEPTED — HUMAN VALIDATED 2026-08-02`。
 - CW-004E-C：`ACCEPTED — HUMAN VALIDATED 2026-08-02`。
-- CW-004E-D：`IMPLEMENTED — AWAITING HUMAN RE-REVIEW`。
-- CW-004E-E：`NOT STARTED`。
+- CW-004E-D：`ACCEPTED — HUMAN VALIDATED 2026-08-02`。
+- CW-004E-E：`IMPLEMENTED — AWAITING HUMAN RE-REVIEW`。
 - CW-004F：`NOT STARTED`。
 
-CW-004整体尚未完成。CW-004E-D必须完成人工复审，CW-004E-E仍须独立迁移和验收。
+CW-004整体尚未完成。CW-004E-E必须完成第一轮修复后的人工复审，CW-004F仍未开始。
 
 ## 3. 重要边界
 

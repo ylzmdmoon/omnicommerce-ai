@@ -1,68 +1,66 @@
 # 15 — Commerce Adapter Boundary
 
-Status: LOCKED — DOCUMENTATION PHASE  
+Status: LOCKED — CW-004E-E IMPLEMENTED, AWAITING HUMAN RE-REVIEW
 Version: Product Intelligence Model v0.1  
 Decision Date: 2026-07-31  
 Implementation Milestone: CW-004E
 
 ## 1. 文档目的
 
-固化Commerce Provider、Adapter和Tenant Channel Account的注册边界，并将外部平台
+固化Commerce Intent与Adapter Request的执行前治理边界，并将外部平台
 执行对象明确移交CW-004F，防止“声明存在Adapter”被误解为“已经可以发布或销售”。
 
 ## 2. 适用范围
 
-适用于`MarketplaceProvider`、`CommerceAdapter`、`ChannelAccount`以及它们与
-Market、Channel、Tenant Secret引用和未来CW-004F执行模块的关系。
+适用于`CommerceIntent`、`CommerceAdapterRequest`以及它们与Experiment Learning和
+未来CW-004F执行模块的关系。
 
 ## 3. 已锁定决策
 
 ### LOCKED DECISION
 
 - Commerce Adapter与Commerce Execution分离。
-- CW-004E只定义Adapter边界，不实现外部平台API。
-- Channel不是Marketplace Provider；Channel Account不是Channel。
-- Channel Account只保存Secret Reference和授权元数据，不保存真实凭据。
+- CW-004E只定义Intent和Adapter Request治理边界，不实现外部平台API。
+- `CommerceIntent`只从已接受Learning派生，但不是Learning或Verified Knowledge。
+- `CommerceAdapterRequest`只表示未来接入许可，不是连接器或执行结果。
 - 外部平台DTO通过Anti-Corruption Layer转换，不进入Product Knowledge。
 - 能力声明不等于执行授权、连接成功或平台支持已经验证。
 
 ## 4. 核心对象及边界
 
 ```text
-Channel (business route)
+Accepted Experiment Learning
         ↓
-MarketplaceProvider (external platform identity)
+CommerceIntent (governed business intent)
         ↓
-CommerceAdapter (internal capability contract + version)
+CommerceAdapterRequest (future integration approval)
         ↓
-ChannelAccount (tenant-owned account + secret reference)
-        ↓
-CW-004F Commerce Execution
+CW-004F or later Commerce Execution
 ```
 
-- Provider描述稳定平台Key、区域、版本策略和能力词汇。
-- Adapter描述内部实现Key、版本、支持能力、Provider兼容性和启停声明。
-- Channel Account描述Tenant账号外部引用、Market范围、请求能力、Secret版本与到期
-  元数据。
+- Intent冻结Learning Revision和Experiment Snapshot身份，不复制Learning正文。
+- Adapter Request保存受控Adapter Type、Operation Type和Request Schema；Schema一经创建
+  不可修改。
+- Provider Registry、真实Channel Account与Secret Reference仍然延期，当前Schema中不
+  创建这些对象。
 
 ## 5. 关键状态和不变量
 
-- Provider/Adapter可采用GLOBAL平台注册，普通Tenant只读。
-- Channel Account为Tenant对象，必须RLS、Tenant复合约束和无Tenant默认拒绝。
-- Secret值不落库；Secret Reference与账号身份分离并可轮换。
-- Adapter版本不可原地覆盖；兼容性或能力变化创建新版本。
-- 当前阶段不允许`CONNECTED`、`SYNCED`或`PUBLISHED`等暗示真实调用的状态。
-- 删除或禁用账号只能影响注册边界，不能伪造平台侧撤销成功。
+- 两个对象都是Tenant对象，必须RLS、Tenant复合约束和无Tenant默认拒绝。
+- Intent只允许`PROPOSED → PENDING_REVIEW → APPROVED/REJECTED`以及Approved归档。
+- Adapter Request只允许`DRAFT → READY → SUBMITTED → ACCEPTED/REJECTED`及Accepted关闭。
+- `ACCEPTED`和`COMPLETED`都不得解释为已连接、同步、发布或执行。
+- Snapshot、正文、Reason与Request Schema受到数据库历史Trigger保护，两个对象禁止
+  物理删除。
+- 数据库Initial INSERT Trigger强制Intent从`PROPOSED/v1`、Adapter Request从
+  `DRAFT/v1`开始，禁止直接写入伪造审核状态、终态或初始版本。
 
 ## 6. CW-004E与CW-004F明确边界
 
 Commerce Adapter是集成边界（integration boundary），不是商业执行模块。
 
-CW-004E提供：
-
-- Commerce Adapter Contract；
-- Provider Registry；
-- Capability Discovery。
+CW-004E提供Intent与Adapter Request治理合同，不提供Provider Registry、Capability
+Discovery或连接执行。上述注册能力如有需要，必须由后续独立合同重新授权。
 
 CW-004F提供：
 
@@ -94,8 +92,9 @@ Marketplace execution and controlled write-back
 
 ### CW-004E-E SCOPE
 
-未来只实现Provider、Adapter和Channel Account注册、能力白名单、Secret引用、Tenant
-隔离和零网络调用测试。当前Documentation Phase不实施模型或连接器。
+实现`CommerceIntent`与`CommerceAdapterRequest`、状态审批、Learning/Experiment
+Snapshot Hash、Tenant隔离、Kernel事务、严格HTTP合同和零网络调用测试。该边界不注册
+真实Provider，不保存Secret，也不实施连接器或执行。
 
 ## 8. 明确延后范围
 
@@ -117,10 +116,10 @@ Order、Inventory、Pricing、Payment、Advertisement、发布、同步和平台
 
 ## 10. 验收或验证要点
 
-- Provider、Adapter、Channel与Channel Account身份和责任清晰；
-- GLOBAL注册只读和Tenant Account隔离合同完整；
-- Secret只保存引用且不进入日志、Audit、Event或响应；
-- 能力词汇和Adapter版本可验证；
+- Learning、Intent、Adapter Request和执行身份与责任清晰；
+- 两个Tenant对象强制RLS且跨Tenant引用被阻断；
+- Snapshot Hash可重算，正文、Reason及Schema不进入治理摘要或事件；
+- Permission只作一次性Migration快照，不持续同步；
 - 测试默认阻断DNS/HTTP且证明零网络调用；
 - Schema和API不存在Offer、Listing、Order、Inventory或Pricing；
 - 文档不声称真实平台集成已完成。

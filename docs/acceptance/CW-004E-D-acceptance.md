@@ -1,6 +1,6 @@
 # CW-004E-D Experiment and Learning Foundation 验收记录
 
-Status: IMPLEMENTED — AWAITING HUMAN RE-REVIEW
+Status: ACCEPTED — HUMAN VALIDATED 2026-08-02
 Branch: `codex/cw-004e-experiment-learning`
 Base: `a90dbe5faa612d65d9a11b7518d05ac87daeb11c`
 Date: 2026-08-02
@@ -57,12 +57,11 @@ Migration为`20260802000200_cw004e_experiment_learning_foundation`，正式总�
 - Fresh临时数据库：成功删除；
 - 原始本机日志、临时连接信息和凭据不写入仓库。
 
-## 5. 待人工审查
+## 5. 最终人工验收
 
-人工复审需复核唯一Migration、跨表Check/Trigger、RLS与权限映射、Snapshot白名单、
-事件脱敏、Ready/Support与Complete/Create Run锁序、并发编号、23个HTTP合同、Fresh
-Replay、长期库升级及完整CI证据。当前不得写为
-`ACCEPTED`。
+2026-08-02已人工复核唯一Migration、跨表Check/Trigger、RLS与权限映射、Snapshot
+白名单、事件脱敏、Ready/Support与Complete/Create Run锁序、并发编号、23个HTTP
+合同、Fresh Replay、长期库升级及完整CI证据，并接受CW-004E-D基线。
 
 ## 6. 明确排除
 

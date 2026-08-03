@@ -7,8 +7,8 @@
 - CW-004C Assets, Documents, and Import Foundation was human validated and
   accepted on 2026-07-30. CW-004D Facts, Evidence, and Governance Foundation
   was human validated and accepted on 2026-07-31. CW-004E-A is accepted;
-  CW-004E-B and CW-004E-C are accepted. CW-004E-D is implemented and awaiting
-  human re-review; CW-004E-E and CW-004F have not started.
+  CW-004E-B, CW-004E-C and CW-004E-D are accepted. CW-004E-E is implemented
+  and awaiting human re-review; CW-004F has not started.
 
 ### Documentation
 
@@ -22,6 +22,12 @@
   Marketplace execution to CW-004F; real AI and platform APIs remain prohibited.
 
 ### Added
+
+- CW-004E-E Commerce Intent and Adapter Request execution-boundary governance
+  with one forward Migration, forced Tenant RLS, database history/state guards,
+  six dedicated permissions, Kernel Commands, four redacted event types and 15
+  strict HTTP operations. No provider, connector or commerce execution is
+  implemented.
 
 - CW-004E-D governed Experiment, Run, immutable Measurement and independently
   reviewed Learning foundation with deterministic Hypothesis/Experiment
@@ -45,7 +51,7 @@
   Revision state machines, final Review commands, canonical database hashes,
   REFERENCE targets, Evidence propagation, governance atomicity, Stewardship
   overlap and Data Quality actors/reasons. CW-004D is human-accepted;
-  CW-004E/F are excluded and have not started.
+  CW-004E/F were excluded from that work package.
 - CW-004C private/versioned Storage Object, immutable Digital Asset and Document
   versions, closed same-tenant Asset Subject Links, Source Anchors, and
   synthetic XLSX Import Row/Candidate/Issue foundations.
@@ -67,6 +73,10 @@
   acceptance coverage.
 
 ### Fixed
+
+- Close the CW-004E-E direct-INSERT state-machine gap: database guards now
+  require Commerce Intent `PROPOSED/v1` and Adapter Request `DRAFT/v1` initial
+  states, with direct Runtime bypass coverage and stable domain error mapping.
 
 - Harden CW-004E-B review findings with isolated full-migration test databases,
   deterministic representation ETags, exact Market event payload allowlists,

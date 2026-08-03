@@ -1,6 +1,6 @@
 # ADR-021：CW-004F Pricing与Capacity治理边界
 
-Status: LOCKED — CW-004F-B IMPLEMENTED, AWAITING HUMAN REVIEW
+Status: ACCEPTED — HUMAN VALIDATED 2026-08-03
 Date: 2026-08-03
 Implementation Milestone: CW-004F-B
 

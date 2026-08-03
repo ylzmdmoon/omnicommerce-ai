@@ -497,6 +497,25 @@ enum CommerceCapacityPlanStatus {
   RETIRED
 }
 
+enum CommerceOrderStatus {
+  DRAFT
+  READY
+  PENDING_REVIEW
+  COMMITTED
+  REJECTED
+  CANCELLED
+}
+
+enum CommerceOrderLineStatus {
+  ACTIVE
+  REMOVED
+}
+
+enum CommerceCapacityReservationStatus {
+  ACTIVE
+  RELEASED
+}
+
 enum FactSubjectType {
   PRODUCT_FAMILY
   PRODUCT_MODEL
@@ -661,17 +680,17 @@ model AuthSession {
 }
 
 model Organization {
-  id                       String                    @id @default(uuid()) @db.Uuid
+  id                       String                        @id @default(uuid()) @db.Uuid
   name                     String
-  legalName                String?                   @map("legal_name")
-  defaultCurrency          String                    @default("CNY") @map("default_currency")
-  defaultLocale            String                    @default("zh-CN") @map("default_locale")
-  timezone                 String                    @default("Asia/Shanghai")
-  dataRetentionDays        Int?                      @map("data_retention_days")
-  status                   OrganizationStatus        @default(ACTIVE)
-  createdAt                DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt                DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(6)
-  rowVersion               Int                       @default(1) @map("row_version")
+  legalName                String?                       @map("legal_name")
+  defaultCurrency          String                        @default("CNY") @map("default_currency")
+  defaultLocale            String                        @default("zh-CN") @map("default_locale")
+  timezone                 String                        @default("Asia/Shanghai")
+  dataRetentionDays        Int?                          @map("data_retention_days")
+  status                   OrganizationStatus            @default(ACTIVE)
+  createdAt                DateTime                      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime                      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  rowVersion               Int                           @default(1) @map("row_version")
   members                  OrganizationMember[]
   roles                    Role[]
   auditEvents              AuditEvent[]
@@ -742,6 +761,9 @@ model Organization {
   commerceOffers           CommerceOffer[]
   commercePriceDefinitions CommercePriceDefinition[]
   commerceCapacityPlans    CommerceCapacityPlan[]
+  commerceOrders           CommerceOrder[]
+  commerceOrderLines       CommerceOrderLine[]
+  capacityReservations     CommerceCapacityReservation[]
 
   @@map("organization")
 }
@@ -785,6 +807,8 @@ model OrganizationMember {
   reviewedCommercePriceDefinitions CommercePriceDefinition[] @relation("CommercePriceDefinitionReviewer")
   ownedCommerceCapacityPlans       CommerceCapacityPlan[]    @relation("CommerceCapacityPlanOwner")
   reviewedCommerceCapacityPlans    CommerceCapacityPlan[]    @relation("CommerceCapacityPlanReviewer")
+  ownedCommerceOrders              CommerceOrder[]           @relation("CommerceOrderOwner")
+  reviewedCommerceOrders           CommerceOrder[]           @relation("CommerceOrderReviewer")
 
   @@unique([organizationId, userId])
   @@unique([organizationId, id])
@@ -1036,18 +1060,19 @@ model ExternalIdentifier {
 }
 
 model Party {
-  id             String       @id @default(uuid()) @db.Uuid
-  organizationId String       @map("organization_id") @db.Uuid
+  id             String          @id @default(uuid()) @db.Uuid
+  organizationId String          @map("organization_id") @db.Uuid
   code           String
   type           PartyType
   name           String
-  status         PartyStatus  @default(ACTIVE)
-  rowVersion     Int          @default(1) @map("row_version")
-  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  status         PartyStatus     @default(ACTIVE)
+  rowVersion     Int             @default(1) @map("row_version")
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   facilities     Facility[]
   ownedBrands    Brand[]
+  commerceOrders CommerceOrder[]
 
   @@unique([organizationId, code])
   @@unique([organizationId, id])
@@ -2493,6 +2518,7 @@ model CommerceOffer {
   reviewedByMember              OrganizationMember?       @relation("CommerceOfferReviewer", fields: [organizationId, reviewedByMemberId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_offer_org_reviewer_fkey")
   priceDefinitions              CommercePriceDefinition[]
   capacityPlans                 CommerceCapacityPlan[]
+  orderLines                    CommerceOrderLine[]
 
   @@unique([organizationId, id], map: "commerce_offer_org_id_key")
   @@index([organizationId, catalogItemId, status, createdAt, id], map: "commerce_offer_org_catalog_status_idx")
@@ -2530,6 +2556,7 @@ model CommercePriceDefinition {
   offer                    CommerceOffer                 @relation(fields: [organizationId, offerId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_price_definition_org_offer_fkey")
   ownerMember              OrganizationMember            @relation("CommercePriceDefinitionOwner", fields: [organizationId, ownerMemberId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_price_definition_org_owner_fkey")
   reviewedByMember         OrganizationMember?           @relation("CommercePriceDefinitionReviewer", fields: [organizationId, reviewedByMemberId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_price_definition_org_reviewer_fkey")
+  orderLines               CommerceOrderLine[]
 
   @@unique([organizationId, id], map: "commerce_price_definition_org_id_key")
   @@index([organizationId, offerId, status, createdAt, id], map: "commerce_price_definition_org_offer_status_idx")
@@ -2537,37 +2564,156 @@ model CommercePriceDefinition {
 }
 
 model CommerceCapacityPlan {
-  id                       String                     @id @default(uuid()) @db.Uuid
-  organizationId           String                     @map("organization_id") @db.Uuid
-  offerId                  String                     @map("offer_id") @db.Uuid
-  capacityKey              String                     @map("capacity_key")
-  capacityModel            CommerceCapacityModel      @map("capacity_model")
-  capacityUnitKey          String                     @map("capacity_unit_key")
-  capacityLimit            Decimal?                   @map("capacity_limit") @db.Decimal(30, 6)
-  windowStart              DateTime?                  @map("window_start") @db.Timestamptz(6)
-  windowEnd                DateTime?                  @map("window_end") @db.Timestamptz(6)
-  capacityTerms            Json                       @map("capacity_terms")
-  ownerMemberId            String                     @map("owner_member_id") @db.Uuid
-  status                   CommerceCapacityPlanStatus @default(DRAFT)
-  rowVersion               Int                        @default(1) @map("row_version")
-  offerVersion             Int                        @map("offer_version")
-  offerStatus              CommerceOfferStatus        @map("offer_status")
-  offerContentHash         String                     @map("offer_content_hash")
-  offerCatalogSnapshotHash String                     @map("offer_catalog_snapshot_hash")
-  offerSnapshotHash        String                     @map("offer_snapshot_hash")
-  capacityContentHash      String                     @map("capacity_content_hash")
-  reviewedByMemberId       String?                    @map("reviewed_by_member_id") @db.Uuid
-  reviewReason             String?                    @map("review_reason")
-  activatedAt              DateTime?                  @map("activated_at") @db.Timestamptz(6)
-  retiredAt                DateTime?                  @map("retired_at") @db.Timestamptz(6)
-  createdAt                DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt                DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(6)
-  organization             Organization               @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_capacity_plan_organization_id_fkey")
-  offer                    CommerceOffer              @relation(fields: [organizationId, offerId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_capacity_plan_org_offer_fkey")
-  ownerMember              OrganizationMember         @relation("CommerceCapacityPlanOwner", fields: [organizationId, ownerMemberId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_capacity_plan_org_owner_fkey")
-  reviewedByMember         OrganizationMember?        @relation("CommerceCapacityPlanReviewer", fields: [organizationId, reviewedByMemberId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_capacity_plan_org_reviewer_fkey")
+  id                       String                        @id @default(uuid()) @db.Uuid
+  organizationId           String                        @map("organization_id") @db.Uuid
+  offerId                  String                        @map("offer_id") @db.Uuid
+  capacityKey              String                        @map("capacity_key")
+  capacityModel            CommerceCapacityModel         @map("capacity_model")
+  capacityUnitKey          String                        @map("capacity_unit_key")
+  capacityLimit            Decimal?                      @map("capacity_limit") @db.Decimal(30, 6)
+  windowStart              DateTime?                     @map("window_start") @db.Timestamptz(6)
+  windowEnd                DateTime?                     @map("window_end") @db.Timestamptz(6)
+  capacityTerms            Json                          @map("capacity_terms")
+  ownerMemberId            String                        @map("owner_member_id") @db.Uuid
+  status                   CommerceCapacityPlanStatus    @default(DRAFT)
+  rowVersion               Int                           @default(1) @map("row_version")
+  offerVersion             Int                           @map("offer_version")
+  offerStatus              CommerceOfferStatus           @map("offer_status")
+  offerContentHash         String                        @map("offer_content_hash")
+  offerCatalogSnapshotHash String                        @map("offer_catalog_snapshot_hash")
+  offerSnapshotHash        String                        @map("offer_snapshot_hash")
+  capacityContentHash      String                        @map("capacity_content_hash")
+  reviewedByMemberId       String?                       @map("reviewed_by_member_id") @db.Uuid
+  reviewReason             String?                       @map("review_reason")
+  activatedAt              DateTime?                     @map("activated_at") @db.Timestamptz(6)
+  retiredAt                DateTime?                     @map("retired_at") @db.Timestamptz(6)
+  createdAt                DateTime                      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime                      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization             Organization                  @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_capacity_plan_organization_id_fkey")
+  offer                    CommerceOffer                 @relation(fields: [organizationId, offerId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_capacity_plan_org_offer_fkey")
+  ownerMember              OrganizationMember            @relation("CommerceCapacityPlanOwner", fields: [organizationId, ownerMemberId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_capacity_plan_org_owner_fkey")
+  reviewedByMember         OrganizationMember?           @relation("CommerceCapacityPlanReviewer", fields: [organizationId, reviewedByMemberId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_capacity_plan_org_reviewer_fkey")
+  orderLines               CommerceOrderLine[]
+  reservations             CommerceCapacityReservation[]
 
   @@unique([organizationId, id], map: "commerce_capacity_plan_org_id_key")
   @@index([organizationId, offerId, status, createdAt, id], map: "commerce_capacity_plan_org_offer_status_idx")
   @@map("commerce_capacity_plan")
+}
+
+model CommerceOrder {
+  id                   String                        @id @default(uuid()) @db.Uuid
+  organizationId       String                        @map("organization_id") @db.Uuid
+  customerPartyId      String                        @map("customer_party_id") @db.Uuid
+  customerReference    String?                       @map("customer_reference")
+  orderPurpose         String                        @map("order_purpose")
+  currencyCode         String                        @map("currency_code") @db.Char(3)
+  totalAmountMinor     BigInt                        @default(0) @map("total_amount_minor")
+  activeLineCount      Int                           @default(0) @map("active_line_count")
+  ownerMemberId        String                        @map("owner_member_id") @db.Uuid
+  status               CommerceOrderStatus           @default(DRAFT)
+  rowVersion           Int                           @default(1) @map("row_version")
+  orderContentHash     String                        @map("order_content_hash")
+  reviewedByMemberId   String?                       @map("reviewed_by_member_id") @db.Uuid
+  reviewReason         String?                       @map("review_reason")
+  committedAt          DateTime?                     @map("committed_at") @db.Timestamptz(6)
+  rejectedAt           DateTime?                     @map("rejected_at") @db.Timestamptz(6)
+  cancelledAt          DateTime?                     @map("cancelled_at") @db.Timestamptz(6)
+  cancellationReason   String?                       @map("cancellation_reason")
+  createdAt            DateTime                      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime                      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization         Organization                  @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_order_organization_id_fkey")
+  customerParty        Party                         @relation(fields: [organizationId, customerPartyId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_order_org_customer_party_fkey")
+  ownerMember          OrganizationMember            @relation("CommerceOrderOwner", fields: [organizationId, ownerMemberId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_order_org_owner_fkey")
+  reviewedByMember     OrganizationMember?           @relation("CommerceOrderReviewer", fields: [organizationId, reviewedByMemberId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_order_org_reviewer_fkey")
+  lines                CommerceOrderLine[]
+  capacityReservations CommerceCapacityReservation[]
+
+  @@unique([organizationId, id], map: "commerce_order_org_id_key")
+  @@index([organizationId, customerPartyId, status, createdAt, id], map: "commerce_order_org_customer_status_idx")
+  @@map("commerce_order")
+}
+
+model CommerceOrderLine {
+  id                        String                        @id @default(uuid()) @db.Uuid
+  organizationId            String                        @map("organization_id") @db.Uuid
+  orderId                   String                        @map("order_id") @db.Uuid
+  lineNo                    Int                           @map("line_no")
+  offerId                   String                        @map("offer_id") @db.Uuid
+  priceDefinitionId         String                        @map("price_definition_id") @db.Uuid
+  capacityPlanId            String                        @map("capacity_plan_id") @db.Uuid
+  unitQuantity              BigInt                        @map("unit_quantity")
+  capacityQuantity          Decimal                       @map("capacity_quantity") @db.Decimal(30, 6)
+  currencyCode              String                        @map("currency_code") @db.Char(3)
+  unitAmountMinor           BigInt                        @map("unit_amount_minor")
+  lineAmountMinor           BigInt                        @map("line_amount_minor")
+  offerVersion              Int                           @map("offer_version")
+  offerStatus               CommerceOfferStatus           @map("offer_status")
+  offerContentHash          String                        @map("offer_content_hash")
+  offerCatalogSnapshotHash  String                        @map("offer_catalog_snapshot_hash")
+  priceVersion              Int                           @map("price_version")
+  priceStatus               CommercePriceDefinitionStatus @map("price_status")
+  priceKey                  String                        @map("price_key")
+  pricingModel              CommercePricingModel          @map("pricing_model")
+  priceOfferSnapshotHash    String                        @map("price_offer_snapshot_hash")
+  priceContentHash          String                        @map("price_content_hash")
+  priceBillingUnitKey       String?                       @map("price_billing_unit_key")
+  priceValidFrom            DateTime?                     @map("price_valid_from") @db.Timestamptz(6)
+  priceValidUntil           DateTime?                     @map("price_valid_until") @db.Timestamptz(6)
+  capacityVersion           Int                           @map("capacity_version")
+  capacityStatus            CommerceCapacityPlanStatus    @map("capacity_status")
+  capacityKey               String                        @map("capacity_key")
+  capacityModel             CommerceCapacityModel         @map("capacity_model")
+  capacityUnitKey           String                        @map("capacity_unit_key")
+  capacityLimit             Decimal?                      @map("capacity_limit") @db.Decimal(30, 6)
+  capacityOfferSnapshotHash String                        @map("capacity_offer_snapshot_hash")
+  capacityContentHash       String                        @map("capacity_content_hash")
+  capacityWindowStart       DateTime?                     @map("capacity_window_start") @db.Timestamptz(6)
+  capacityWindowEnd         DateTime?                     @map("capacity_window_end") @db.Timestamptz(6)
+  sourceSnapshotHash        String                        @map("source_snapshot_hash")
+  lineContentHash           String                        @map("line_content_hash")
+  status                    CommerceOrderLineStatus       @default(ACTIVE)
+  rowVersion                Int                           @default(1) @map("row_version")
+  removedAt                 DateTime?                     @map("removed_at") @db.Timestamptz(6)
+  createdAt                 DateTime                      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                 DateTime                      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization              Organization                  @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_order_line_organization_id_fkey")
+  order                     CommerceOrder                 @relation(fields: [organizationId, orderId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_order_line_org_order_fkey")
+  offer                     CommerceOffer                 @relation(fields: [organizationId, offerId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_order_line_org_offer_fkey")
+  priceDefinition           CommercePriceDefinition       @relation(fields: [organizationId, priceDefinitionId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_order_line_org_price_fkey")
+  capacityPlan              CommerceCapacityPlan          @relation(fields: [organizationId, capacityPlanId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_order_line_org_capacity_fkey")
+  reservations              CommerceCapacityReservation[]
+
+  @@unique([organizationId, id], map: "commerce_order_line_org_id_key")
+  @@unique([organizationId, orderId, lineNo], map: "commerce_order_line_org_order_line_no_key")
+  @@index([organizationId, priceDefinitionId, status], map: "commerce_order_line_org_price_status_idx")
+  @@index([organizationId, capacityPlanId, status], map: "commerce_order_line_org_capacity_status_idx")
+  @@map("commerce_order_line")
+}
+
+model CommerceCapacityReservation {
+  id               String                            @id @default(uuid()) @db.Uuid
+  organizationId   String                            @map("organization_id") @db.Uuid
+  orderId          String                            @map("order_id") @db.Uuid
+  orderLineId      String                            @map("order_line_id") @db.Uuid
+  capacityPlanId   String                            @map("capacity_plan_id") @db.Uuid
+  capacityModel    CommerceCapacityModel             @map("capacity_model")
+  capacityUnitKey  String                            @map("capacity_unit_key")
+  reservedQuantity Decimal                           @map("reserved_quantity") @db.Decimal(30, 6)
+  status           CommerceCapacityReservationStatus @default(ACTIVE)
+  rowVersion       Int                               @default(1) @map("row_version")
+  reservationHash  String                            @map("reservation_hash")
+  releasedAt       DateTime?                         @map("released_at") @db.Timestamptz(6)
+  createdAt        DateTime                          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime                          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization     Organization                      @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_capacity_reservation_organization_id_fkey")
+  order            CommerceOrder                     @relation(fields: [organizationId, orderId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_capacity_reservation_org_order_fkey")
+  orderLine        CommerceOrderLine                 @relation(fields: [organizationId, orderLineId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_capacity_reservation_org_line_fkey")
+  capacityPlan     CommerceCapacityPlan              @relation(fields: [organizationId, capacityPlanId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_capacity_reservation_org_capacity_fkey")
+
+  @@unique([organizationId, id], map: "commerce_capacity_reservation_org_id_key")
+  @@unique([organizationId, orderLineId], map: "commerce_capacity_reservation_org_order_line_key")
+  @@index([organizationId, capacityPlanId, status], map: "commerce_capacity_reservation_org_capacity_status_idx")
+  @@index([organizationId, orderId, status], map: "commerce_capacity_reservation_org_order_status_idx")
+  @@map("commerce_capacity_reservation")
 }

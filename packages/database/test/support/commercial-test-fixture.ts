@@ -9,6 +9,8 @@ import {
   acceptOpportunityCandidate,
   activateMarket,
   activateOpportunityHypothesis,
+  activateCapacityPlan,
+  approvePriceDefinition,
   approveCommerceIntent,
   completeCommerceAdapterRequest,
   completeExperiment,
@@ -22,10 +24,13 @@ import {
   createMarket,
   createMarketObservation,
   createOpportunityAssessment,
+  createCapacityPlan,
+  createPriceDefinition,
   markCommerceAdapterRequestReady,
   markCommercialOfferReady,
   markExperimentReady,
   markOpportunityHypothesisReady,
+  markPriceDefinitionReady,
   proposeExperimentLearning,
   publishMarketObservation,
   recordExperimentMeasurement,
@@ -37,6 +42,8 @@ import {
   submitCommerceIntent,
   submitExperimentLearning,
   submitOpportunityCandidate,
+  submitCapacityPlan,
+  submitPriceDefinition,
   succeedExperimentRun
 } from "../../src/index.js";
 import { activateCommercialCatalogItem, approveCommercialOffer } from "../../src/index.js";
@@ -127,4 +134,44 @@ export async function createApprovedCommercialOffer(prisma: PrismaClient, value:
   await submitCommercialOffer(prisma, value.context, randomUUID(), { id: offer.id, expectedVersion: 2 });
   await approveCommercialOffer(prisma, value.context, randomUUID(), { id: offer.id, expectedVersion: 3, reason: "Synthetic approval for governed pricing and capacity definitions." });
   return offer.id;
+}
+
+export async function createApprovedPriceAndActiveCapacity(
+  prisma: PrismaClient,
+  value: CommercialTestFixture,
+  options: { amountMinor?: string; capacityLimit?: string; capacityModel?: "FINITE" | "UNLIMITED" | "MANUAL_APPROVAL" | "OTHER" } = {}
+): Promise<{ offerId: string; priceDefinitionId: string; capacityPlanId: string }> {
+  const offerId = await createApprovedCommercialOffer(prisma, value);
+  const price = await createPriceDefinition(prisma, value.context, randomUUID(), {
+    offerId,
+    expectedVersion: 4,
+    priceKey: `price.${randomUUID().replaceAll("-", "")}`,
+    pricingModel: "FIXED",
+    currencyCode: "USD",
+    amountMinor: options.amountMinor ?? "1250",
+    billingUnitKey: "unit",
+    pricingTerms: { mode: "synthetic" },
+    validFrom: "2026-08-03T00:00:00.000Z",
+    validUntil: "2030-08-03T00:00:00.000Z",
+    ownerMemberId: value.memberId
+  });
+  await markPriceDefinitionReady(prisma, value.context, randomUUID(), { id: price.id, expectedVersion: 1 });
+  await submitPriceDefinition(prisma, value.context, randomUUID(), { id: price.id, expectedVersion: 2 });
+  await approvePriceDefinition(prisma, value.context, randomUUID(), { id: price.id, expectedVersion: 3, reason: "Synthetic price approval for Order tests." });
+  const capacityModel = options.capacityModel ?? "FINITE";
+  const capacity = await createCapacityPlan(prisma, value.context, randomUUID(), {
+    offerId,
+    expectedVersion: 4,
+    capacityKey: `capacity.${randomUUID().replaceAll("-", "")}`,
+    capacityModel,
+    capacityUnitKey: "unit",
+    capacityLimit: capacityModel === "FINITE" ? options.capacityLimit ?? "100" : capacityModel === "OTHER" ? options.capacityLimit ?? null : null,
+    windowStart: "2026-08-03T00:00:00.000Z",
+    windowEnd: "2030-08-03T00:00:00.000Z",
+    capacityTerms: { mode: "synthetic" },
+    ownerMemberId: value.memberId
+  });
+  await submitCapacityPlan(prisma, value.context, randomUUID(), { id: capacity.id, expectedVersion: 1 });
+  await activateCapacityPlan(prisma, value.context, randomUUID(), { id: capacity.id, expectedVersion: 2, reason: "Synthetic capacity activation for Order tests." });
+  return { offerId, priceDefinitionId: price.id, capacityPlanId: capacity.id };
 }

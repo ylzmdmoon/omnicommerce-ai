@@ -1,6 +1,6 @@
 # CW-004F-B Pricing and Capacity Foundation 验收记录
 
-Status: CW-004F-B IMPLEMENTED — AWAITING HUMAN REVIEW
+Status: CW-004F-B ACCEPTED — HUMAN VALIDATED 2026-08-03
 Branch: `codex/cw-004f-b-pricing-capacity`
 Base: `88c4f05430137358a27391d1fed78000bc4e4679`
 Date: 2026-08-03
@@ -46,7 +46,7 @@ If-Match控制乐观并发。HTTP共17个操作，列表脱敏、详情保留受
   已成功删除；
 - 30个历史Migration SHA-256保持一致，正式Migration总数31，CW-004F-B仅1个；
 - `git diff --check`通过；
-- 本记录不是人工接受结论。
+- 该自动验证基线已于2026-08-03完成人工复核并接受。
 
 ## 5. 人工审查重点
 

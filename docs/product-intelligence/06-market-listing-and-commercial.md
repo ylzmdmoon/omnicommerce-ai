@@ -104,12 +104,14 @@ WorkingCapitalScenario
 
 当前实施链中，CW-004E建立Market Intelligence与Commerce Intent/Adapter Request执行前
 治理边界。CW-004F-A实现内部`CommerceCatalogItem`与`CommerceOffer`定义；CW-004F-B
-实现Offer下独立的`CommercePriceDefinition`与`CommerceCapacityPlan`治理对象。Price
+实现Offer下独立的`CommercePriceDefinition`与`CommerceCapacityPlan`治理对象。CW-004F-C
+实现内部`CommerceOrder`、冻结商业来源的`CommerceOrderLine`以及由Commit/Cancel系统管理的
+`CommerceCapacityReservation`。Price
 使用BIGINT最小币种单位，Capacity使用NUMERIC(30,6)，两者均冻结APPROVED Offer版本和
 Hash，通过独立人工审核状态机、强制RLS、数据库Hash/Revision Trigger及父行锁保护。
-Approved Price不是客户报价或支付请求，Active Capacity不是预留、库存或履约承诺。
-CW-004F-C/D继续承接Order Commitment与Adapter Dispatch/External Execution；当前不
-实现真实发布、同步、税费或利润计算。
+Approved Price不是客户报价或支付请求，Active Capacity不是库存或履约承诺；Order
+`COMMITTED`只表示内部人工承诺，Capacity Reservation不是库存扣减。CW-004F-D及后续
+里程碑继续承接外部执行；当前不实现支付、库存、发票、履约、真实发布、同步、税费或利润计算。
 
 ## 8. 明确延后范围
 

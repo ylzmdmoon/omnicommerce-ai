@@ -7,8 +7,8 @@
 - CW-004C Assets, Documents, and Import Foundation was human validated and
   accepted on 2026-07-30. CW-004D Facts, Evidence, and Governance Foundation
   was human validated and accepted on 2026-07-31. CW-004E-A is accepted;
-  CW-004E-B through CW-004E-E and CW-004F-A are accepted. CW-004F-B is
-  implemented and awaiting human review; CW-004F-C/D have not started.
+  CW-004E-B through CW-004E-E and CW-004F-A/B are accepted. CW-004F-C is
+  implemented and awaiting human review; CW-004F-D has not started.
 
 ### Documentation
 
@@ -22,6 +22,13 @@
   Marketplace execution to CW-004F; real AI and platform APIs remain prohibited.
 
 ### Added
+
+- CW-004F-C governed internal Order, Order Line and Capacity Reservation
+  foundations with one forward Migration, exact BIGINT/NUMERIC string
+  contracts, forced Tenant RLS, database initial/history/hash/revision/parent
+  guards, finite-capacity anti-oversell locking, four dedicated permissions,
+  Kernel Commands, eight redacted event types and 14 strict HTTP operations.
+  Payment, inventory, fulfillment and external dispatch remain excluded.
 
 - CW-004F-B governed Price Definition and Capacity Plan foundations with one
   forward Migration, exact BIGINT/NUMERIC string contracts, forced Tenant RLS,
@@ -89,6 +96,12 @@
   acceptance coverage.
 
 ### Fixed
+
+- Scope legacy F-B and E-E no-external-execution regression assertions to the
+  still-forbidden external Order, Payment, Invoice, Shipment, Inventory and
+  Dispatch objects now that governed internal Orders are implemented. Disambiguate
+  the PostgreSQL Order-line aggregation function parameters so each Order hash
+  includes only its own active Lines.
 
 - Close the CW-004E-E direct-INSERT state-machine gap: database guards now
   require Commerce Intent `PROPOSED/v1` and Adapter Request `DRAFT/v1` initial

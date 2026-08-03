@@ -279,8 +279,8 @@ describe("CW-004A RLS manifest", () => {
     ]);
   });
 
-  it("covers both CW-004F-B pricing and capacity tables with forced runtime-role policies", async () => {
-    const tables = ["commerce_capacity_plan", "commerce_price_definition"];
+  it("covers CW-004F-B pricing/capacity and CW-004F-C order tables with forced runtime-role policies", async () => {
+    const tables = ["commerce_capacity_plan", "commerce_price_definition", "commerce_order", "commerce_order_line", "commerce_capacity_reservation"];
     expect(
       RLS_MANIFEST.filter(({ table }) => tables.includes(table)).map(
         ({ table, policy }) => ({ table, policy })
@@ -293,6 +293,18 @@ describe("CW-004A RLS manifest", () => {
       {
         table: "commerce_capacity_plan",
         policy: "tenant_isolation_commerce_capacity_plan"
+      },
+      {
+        table: "commerce_order",
+        policy: "tenant_isolation_commerce_order"
+      },
+      {
+        table: "commerce_order_line",
+        policy: "tenant_isolation_commerce_order_line"
+      },
+      {
+        table: "commerce_capacity_reservation",
+        policy: "tenant_isolation_commerce_capacity_reservation"
       }
     ]);
     const rows = await prisma.$queryRaw<
@@ -308,6 +320,9 @@ describe("CW-004A RLS manifest", () => {
     `;
     expect(rows).toEqual([
       { table: "commerce_capacity_plan", enabled: true, forced: true, command: "ALL", roles: [RLS_POLICY_ROLE] },
+      { table: "commerce_capacity_reservation", enabled: true, forced: true, command: "ALL", roles: [RLS_POLICY_ROLE] },
+      { table: "commerce_order", enabled: true, forced: true, command: "ALL", roles: [RLS_POLICY_ROLE] },
+      { table: "commerce_order_line", enabled: true, forced: true, command: "ALL", roles: [RLS_POLICY_ROLE] },
       { table: "commerce_price_definition", enabled: true, forced: true, command: "ALL", roles: [RLS_POLICY_ROLE] }
     ]);
   });

@@ -28,3 +28,9 @@ export function requireExpectedVersion(
     );
   }
 }
+
+export function requireIfNoneMatch(value: string | undefined): void {
+  if (value !== "*") {
+    throw validationFailed('If-None-Match must be "*" when creating a new aggregate.');
+  }
+}

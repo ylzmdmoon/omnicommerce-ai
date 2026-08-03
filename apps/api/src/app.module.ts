@@ -14,6 +14,7 @@ import { HttpProblemFilter } from "./http-problem.filter.js";
 import { KnowledgeModule } from "./knowledge/knowledge.module.js";
 import { MarketIntelligenceModule } from "./market-intelligence/market-intelligence.module.js";
 import { OpportunityModule } from "./opportunity/opportunity.module.js";
+import { OrderCommitmentModule } from "./order-commitment/order-commitment.module.js";
 import { ExperimentLearningModule } from "./experiment-learning/experiment-learning.module.js";
 import { PlatformModule } from "./platform/platform.module.js";
 import { PricingCapacityModule } from "./pricing-capacity/pricing-capacity.module.js";
@@ -34,7 +35,8 @@ import { SystemController } from "./system.controller.js";
     ExperimentLearningModule,
     CommerceBoundaryModule,
     CommercialCatalogModule,
-    PricingCapacityModule
+    PricingCapacityModule,
+    OrderCommitmentModule
   ],
   controllers: [HealthController, SystemController],
   providers: [

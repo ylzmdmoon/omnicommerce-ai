@@ -726,4 +726,26 @@ Delete Trigger保护初始状态、状态机、连续版本、正文、冻结Off
 Command按`Offer → Price/Capacity`锁序执行；Offer归档同样先锁Offer，因此归档与创建或
 转换不会产生已归档父对象下的开放子对象。同一Offer内非终态业务Key由部分唯一索引并发
 保护。Migration注册六个专用权限并按既有Offer/治理权限执行一次性Role快照。正式
-Migration总数为31；CW-004F-B等待人工审查，CW-004F-C/D尚未开始。
+Migration总数为31；CW-004F-B已于2026-08-03完成人工验收。
+
+## 24. CW-004F-C Order Commitment物理基线
+
+唯一前向Migration `20260803000300_cw004f_order_commitment_foundation`新增：
+
+| Prisma Model | 物理表 | 核心边界 |
+|---|---|---|
+| `CommerceOrder` | `commerce_order` | 内部治理Order聚合，精确总金额与人工承诺状态机 |
+| `CommerceOrderLine` | `commerce_order_line` | 冻结Offer、Price、Capacity来源的不可删除订单行 |
+| `CommerceCapacityReservation` | `commerce_capacity_reservation` | Commit创建、Cancel释放的内部容量预留 |
+
+三表Tenant ID非空，Party、Member、Offer、Price、Capacity及父子关系使用Tenant复合外键，
+全部`ENABLE/FORCE RLS`并只绑定`omnicommerce_app`。Initial INSERT、History、Source、
+规范Hash、Deferred Entity Revision和Delete Trigger保护初态、连续版本、状态机、正文、
+父子Revision及禁止物理删除；COMMITTED与CANCELLED状态在提交点核对Reservation集合。
+
+金额与单位数量使用`BIGINT`，Capacity数量使用`NUMERIC(30,6)`；数据库重算Line来源、
+Line内容、Order聚合及Reservation Hash。Order Line集合函数使用无歧义的目标Tenant/Order
+参数并只按`lineNo`聚合活动Line。Commit按Order、Price、Capacity及Line的确定性锁序创建
+Reservation，FINITE父Capacity锁和总量检查防止超售；Price Archive和Capacity Retire
+Trigger阻断开放Order或活动Reservation。Migration注册四个专用权限并执行一次性Role
+快照。正式Migration总数为32；CW-004F-C等待人工审查，CW-004F-D尚未开始。

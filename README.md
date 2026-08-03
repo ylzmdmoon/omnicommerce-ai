@@ -5,8 +5,8 @@ multi-tenant database, authentication, transaction kernel, RLS, reliable event,
 durable job, Party, product identity, Schema Registry, private versioned
 asset/document, synthetic import-candidate, Product Fact, Evidence and governance
 foundations. CW-004B, CW-004C, CW-004D and CW-004E-A are human-accepted.
-CW-004E-B through CW-004E-E and CW-004F-A are accepted. CW-004F-B Pricing and
-Capacity Foundation is implemented and awaiting human review; CW-004F-C/D have not started.
+CW-004E-B through CW-004E-E and CW-004F-A/B are accepted. CW-004F-C Order
+Commitment Foundation is implemented and awaiting human review; CW-004F-D has not started.
 The repository still intentionally
 contains no real market-data collection, Commerce execution, food-compliance
 decisions or real platform integration.
@@ -29,7 +29,9 @@ CW-004E-D provides governed Experiment, Run, immutable Measurement and
 human-reviewed Learning foundations. CW-004E-E adds Commerce Intent and Adapter
 Request governance without implementing any provider or connector execution.
 CW-004F-A adds internal Catalog Item and Offer definitions. CW-004F-B adds
-governed internal Price Definition and Capacity Plan records without downstream commercial execution:
+governed internal Price Definition and Capacity Plan records. CW-004F-C adds
+governed internal Orders, Lines and Capacity Reservations without payment,
+inventory, fulfillment or external execution:
 
 - [`ADR-019`](docs/adr/ADR-019-market-intelligence-ai-governance.md)
 - [`CW-004E Master Contract`](docs/codex/CW-004E-master-implementation-boundary.md)
@@ -45,6 +47,9 @@ governed internal Price Definition and Capacity Plan records without downstream 
 - [`CW-004F-B Contract`](docs/codex/CW-004F-B-pricing-capacity-task.md)
 - [`CW-004F-B Acceptance`](docs/acceptance/CW-004F-B-acceptance.md)
 - [`ADR-021`](docs/adr/ADR-021-cw004f-pricing-capacity.md)
+- [`CW-004F-C Contract`](docs/codex/CW-004F-C-order-commitment-task.md)
+- [`CW-004F-C Acceptance`](docs/acceptance/CW-004F-C-acceptance.md)
+- [`ADR-022`](docs/adr/ADR-022-cw004f-order-commitment.md)
 
 ## Prerequisites
 
@@ -105,7 +110,10 @@ Endpoints:
 - Commercial Catalog API: tenant-authenticated `/api/v1/commerce-catalog-items`
   and `/api/v1/commerce-offers` (internal definitions only; no external execution)
 - Pricing and Capacity API: tenant-authenticated `/api/v1/commerce-price-definitions`
-  and `/api/v1/commerce-capacity-plans` (governed definitions only; no orders or reservations)
+  and `/api/v1/commerce-capacity-plans` (governed definitions only)
+- Order Commitment API: tenant-authenticated `/api/v1/commerce-orders`,
+  `/api/v1/commerce-order-lines` and `/api/v1/commerce-capacity-reservations`
+  (internal commitment only; no payment, inventory, fulfillment or external dispatch)
 - Node worker readiness: <http://localhost:3002/health/ready>
 - AI worker readiness: <http://localhost:8000/health/ready>
 - MinIO console: <http://localhost:9001>

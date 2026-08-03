@@ -251,8 +251,18 @@ CW-004F-B通过唯一前向Migration
 `commerce_capacity_plan`。两表使用非空Tenant ID、Offer与Member复合外键、FORCE RLS、
 Initial/History/Hash/Deferred Revision/Delete Trigger；Price金额为BIGINT，Capacity上限
 为NUMERIC(30,6)。创建与状态转换先锁Offer，Offer归档同样先锁父行并拒绝开放子对象，
-关闭归档与创建/转换竞争窗口。正式Migration总数为31；CW-004F-B等待人工审查，
-CW-004F-C/D尚未开始。
+关闭归档与创建/转换竞争窗口。正式Migration总数为31；CW-004F-B已于2026-08-03
+完成人工验收。
+
+CW-004F-C通过唯一前向Migration
+`20260803000300_cw004f_order_commitment_foundation`实现`commerce_order`、
+`commerce_order_line`与`commerce_capacity_reservation`。三表使用非空Tenant ID、复合
+外键、FORCE RLS及Initial/History/Hash/Deferred Revision/Delete Trigger。Order Line冻结
+Approved Offer、Approved Price和Active Capacity版本/状态/Hash；Order聚合Hash只包含目标
+订单的活动Line并按`lineNo`排序。Commit锁定Capacity并原子创建Reservation，FINITE总量
+不得超过上限；Cancel原子释放全部活动Reservation。Price Archive与Capacity Retire受到
+开放Order/Reservation Guard保护。正式Migration总数为32；CW-004F-C等待人工审查，
+CW-004F-D尚未开始。
 
 ## 11. 相关文档链接
 

@@ -408,5 +408,20 @@ export const RLS_MANIFEST: readonly RlsManifestEntry[] = [
     table: "commerce_capacity_plan",
     tenantColumn: "organization_id",
     policy: "tenant_isolation_commerce_capacity_plan"
+  },
+  {
+    table: "commerce_order",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_commerce_order"
+  },
+  {
+    table: "commerce_order_line",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_commerce_order_line"
+  },
+  {
+    table: "commerce_capacity_reservation",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_commerce_capacity_reservation"
   }
 ];

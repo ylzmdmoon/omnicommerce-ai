@@ -1,6 +1,6 @@
 # CW-004F-B Pricing and Capacity Foundation
 
-Status: IMPLEMENTED — AWAITING HUMAN REVIEW
+Status: ACCEPTED — HUMAN VALIDATED 2026-08-03
 Version: Product Intelligence Model v0.1
 Decision Date: 2026-08-03
 Implementation Milestone: CW-004F-B
@@ -71,7 +71,7 @@ External Listing/Dispatch、ERP/CRM/MES写入、真实AI与平台API均未开始
 
 验收要求包括31个Migration完整重放与无Drift、RLS门禁、数据库/API/Schema/OpenAPI
 专项、CW-004F-A及CW-004E-D/E回归、完整CI、历史Migration校验及干净暂存区。自动验收
-结果记录在[CW-004F-B验收记录](../acceptance/CW-004F-B-acceptance.md)，最终人工接受尚未完成。
+结果记录在[CW-004F-B验收记录](../acceptance/CW-004F-B-acceptance.md)，最终人工接受已经完成。
 
 ## 9. 相关文档
 

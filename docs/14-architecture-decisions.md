@@ -230,12 +230,24 @@ Dispatch/External Execution继续独立延期。详见
 
 ## ADR-021 CW-004F Pricing与Capacity治理边界
 
-**状态：** Locked — CW-004F-B Implemented，等待人工审查
+**状态：** Accepted — Human Validated 2026-08-03
 
 **决定：** `CommercePriceDefinition`与`CommerceCapacityPlan`是已批准Offer之上的独立
 内部治理对象；金额使用BIGINT字符串，Capacity使用NUMERIC(30,6)字符串。两对象冻结父
 Offer身份，使用独立状态机、数据库Hash/Revision/历史保护、强制RLS、父行锁和Kernel原子
 事务。Approved Price不等于报价或支付，Active Capacity不等于预留、库存或履约承诺。
 
-**后果：** Order、Reservation、Inventory、Payment和外部执行继续由CW-004F-C/D承接。
+**后果：** Order与Reservation由CW-004F-C承接；Inventory、Payment和外部执行继续延期。
 详见`docs/adr/ADR-021-cw004f-pricing-capacity.md`。
+
+## ADR-022 CW-004F内部订单承诺与容量预留边界
+
+**状态：** Locked — CW-004F-C Implemented，等待人工审查
+
+**决定：** `CommerceOrder`、`CommerceOrderLine`与`CommerceCapacityReservation`表达内部
+治理订单、冻结商业来源的订单行及内部容量占用。金额/数量采用BIGINT与NUMERIC字符串，
+数据库通过规范Hash、Deferred Revision、状态/历史Trigger、父级归档Guard及Capacity父行锁
+证明完整性和防超售；COMMITTED不是履约，Reservation不是库存扣减。
+
+**后果：** Payment、Inventory、Invoice、Shipment、Fulfillment和External Dispatch继续由
+后续独立里程碑承接。详见`docs/adr/ADR-022-cw004f-order-commitment.md`。

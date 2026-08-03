@@ -1534,6 +1534,116 @@ export interface PriceDefinitionListResponse { data: PriceDefinitionResource[]; 
 export interface CapacityPlanResponse { data: CapacityPlanDetailResource; meta: ResponseMeta }
 export interface CapacityPlanListResponse { data: CapacityPlanResource[]; meta: MarketPageMeta }
 
+export type CommerceOrderStatus = "DRAFT" | "READY" | "PENDING_REVIEW" | "COMMITTED" | "REJECTED" | "CANCELLED";
+export type CommerceOrderLineStatus = "ACTIVE" | "REMOVED";
+export type CommerceCapacityReservationStatus = "ACTIVE" | "RELEASED";
+
+export interface CreateCommerceOrderRequest {
+  customerPartyId: string;
+  customerReference?: string | null;
+  orderPurpose: string;
+  currencyCode: string;
+  ownerMemberId: string;
+}
+export interface UpdateCommerceOrderRequest {
+  customerPartyId?: string;
+  customerReference?: string | null;
+  orderPurpose?: string;
+  ownerMemberId?: string;
+}
+export interface AddCommerceOrderLineRequest {
+  priceDefinitionId: string;
+  capacityPlanId: string;
+  unitQuantity: string;
+  capacityQuantity: string;
+}
+export interface UpdateCommerceOrderLineRequest {
+  lineExpectedVersion: number;
+  priceDefinitionId?: string;
+  capacityPlanId?: string;
+  unitQuantity?: string;
+  capacityQuantity?: string;
+}
+export interface RemoveCommerceOrderLineRequest { lineExpectedVersion: number }
+export interface CommerceOrderReasonRequest { reason: string }
+
+export interface CommerceOrderResource {
+  id: string;
+  customerPartyId: string;
+  customerReference: string | null;
+  currencyCode: string;
+  totalAmountMinor: string;
+  activeLineCount: number;
+  status: CommerceOrderStatus;
+  ownerMemberId: string;
+  version: number;
+  committedAt: string | null;
+  cancelledAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface CommerceOrderLineResource {
+  id: string;
+  orderId: string;
+  lineNo: number;
+  offerId: string;
+  priceDefinitionId: string;
+  capacityPlanId: string;
+  unitQuantity: string;
+  capacityQuantity: string;
+  currencyCode: string;
+  unitAmountMinor: string;
+  lineAmountMinor: string;
+  status: CommerceOrderLineStatus;
+  version: number;
+  sourceSnapshotHash: string;
+  lineContentHash: string;
+  removedAt: string | null;
+}
+export interface CommerceCapacityReservationResource {
+  id: string;
+  orderId: string;
+  orderLineId: string;
+  capacityPlanId: string;
+  capacityModel: CapacityModel;
+  capacityUnitKey: string;
+  reservedQuantity: string;
+  status: CommerceCapacityReservationStatus;
+  version: number;
+  reservationHash: string;
+  releasedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface CommerceOrderDetailResource extends CommerceOrderResource {
+  orderPurpose: string;
+  orderContentHash: string;
+  reviewedByMemberId: string | null;
+  reviewReason: string | null;
+  rejectedAt: string | null;
+  cancellationReason: string | null;
+  lines: CommerceOrderLineResource[];
+  capacityReservations: CommerceCapacityReservationResource[];
+}
+export interface CommerceOrderCommandResponse {
+  data: {
+    id: string;
+    resourceType: "COMMERCE_ORDER" | "COMMERCE_ORDER_LINE";
+    status: string;
+    version: number;
+    orderId: string;
+    orderContentHash: string;
+    lineId: string | null;
+    lineVersion: number | null;
+    reservationCount: number;
+  };
+  meta: ResponseMeta;
+}
+export interface CommerceOrderResponse { data: CommerceOrderDetailResource; meta: ResponseMeta }
+export interface CommerceOrderListResponse { data: CommerceOrderResource[]; meta: MarketPageMeta }
+export interface CommerceCapacityReservationResponse { data: CommerceCapacityReservationResource; meta: ResponseMeta }
+export interface CommerceCapacityReservationListResponse { data: CommerceCapacityReservationResource[]; meta: ResponseMeta }
+
 export interface SystemInfoResponse {
   data: {
     version: string;

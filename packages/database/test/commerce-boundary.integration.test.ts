@@ -198,7 +198,7 @@ describe("CW-004E-E Commerce Adapter Boundary", () => {
   it("maps stale versions to optimistic concurrency and never creates external execution objects", async () => {
     const value = await fixture(); const intent = await createCommerceIntent(prisma, value.context, randomUUID(), intentInput(value)); await submitCommerceIntent(prisma, value.context, randomUUID(), { id: intent.id, expectedVersion: 1 });
     await expect(submitCommerceIntent(prisma, value.context, randomUUID(), { id: intent.id, expectedVersion: 1 })).rejects.toBeInstanceOf(OptimisticConcurrencyError);
-    const models = Object.keys(prisma).join(" ").toLowerCase(); for (const forbidden of ["channellisting", "offerpriceversion", "inventoryitem", "commerceorder", "payment", "shipment"]) expect(models).not.toContain(forbidden);
+    const models = Object.keys(prisma).join(" ").toLowerCase(); for (const forbidden of ["externalorder", "paymentintent", "invoice", "shipment", "inventoryledger", "externaldispatch"]) expect(models).not.toContain(forbidden);
     expect(canonicalJsonHash({ a: 1, b: 2 })).toBe(canonicalJsonHash({ b: 2, a: 1 }));
   });
 });

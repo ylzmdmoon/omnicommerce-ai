@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: OmniCommerce AI Internal API
-  version: 0.8.0
+  version: 0.9.0
   description: Contract baseline for the modular monolith. Business endpoints are expanded sprint by sprint.
 servers:
   - url: /
@@ -1870,6 +1870,65 @@ paths:
     post: {operationId: rejectCapacityPlan, parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}], requestBody: {$ref: '#/components/requestBodies/PricingCapacityReason'}, responses: {'200': {$ref: '#/components/responses/PricingCapacityCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}}
   /api/v1/commerce-capacity-plans/{id}/retire:
     post: {operationId: retireCapacityPlan, parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}], requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}, responses: {'200': {$ref: '#/components/responses/PricingCapacityCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}}
+  /api/v1/commerce-orders:
+    post:
+      operationId: createCommerceOrder
+      description: Creates an internal governed Order only; no payment, inventory mutation, fulfillment or external dispatch occurs.
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfNoneMatch'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/CreateCommerceOrderRequest'}}}}
+      responses: {'201': {$ref: '#/components/responses/OrderCommandCreated'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+    get:
+      operationId: listCommerceOrders
+      parameters: [{$ref: '#/components/parameters/PageLimit'}, {$ref: '#/components/parameters/PageCursor'}]
+      responses: {'200': {$ref: '#/components/responses/OrderCollection'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-orders/{id}:
+    patch:
+      operationId: updateCommerceOrder
+      parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/UpdateCommerceOrderRequest'}}}}
+      responses: {'200': {$ref: '#/components/responses/OrderCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+    get:
+      operationId: getCommerceOrder
+      parameters: [{$ref: '#/components/parameters/ResourceId'}]
+      responses: {'200': {$ref: '#/components/responses/OrderFound'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-orders/{id}/lines:
+    post:
+      operationId: addCommerceOrderLine
+      parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/AddCommerceOrderLineRequest'}}}}
+      responses: {'201': {$ref: '#/components/responses/OrderCommandCreated'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-order-lines/{lineId}:
+    patch:
+      operationId: updateCommerceOrderLine
+      parameters: [{name: lineId, in: path, required: true, schema: {type: string, format: uuid}}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/UpdateCommerceOrderLineRequest'}}}}
+      responses: {'200': {$ref: '#/components/responses/OrderCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-order-lines/{lineId}/remove:
+    post:
+      operationId: removeCommerceOrderLine
+      parameters: [{name: lineId, in: path, required: true, schema: {type: string, format: uuid}}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/RemoveCommerceOrderLineRequest'}}}}
+      responses: {'200': {$ref: '#/components/responses/OrderCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-orders/{id}/ready:
+    post: {operationId: markCommerceOrderReady, parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}], requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}, responses: {'200': {$ref: '#/components/responses/OrderCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}}
+  /api/v1/commerce-orders/{id}/submit:
+    post: {operationId: submitCommerceOrder, parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}], requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}, responses: {'200': {$ref: '#/components/responses/OrderCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}}
+  /api/v1/commerce-orders/{id}/commit:
+    post: {operationId: commitCommerceOrder, parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}], requestBody: {$ref: '#/components/requestBodies/OrderReason'}, responses: {'200': {$ref: '#/components/responses/OrderCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}}
+  /api/v1/commerce-orders/{id}/reject:
+    post: {operationId: rejectCommerceOrder, parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}], requestBody: {$ref: '#/components/requestBodies/OrderReason'}, responses: {'200': {$ref: '#/components/responses/OrderCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}}
+  /api/v1/commerce-orders/{id}/cancel:
+    post: {operationId: cancelCommerceOrder, parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}], requestBody: {$ref: '#/components/requestBodies/OrderReason'}, responses: {'200': {$ref: '#/components/responses/OrderCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}}
+  /api/v1/commerce-orders/{id}/capacity-reservations:
+    get:
+      operationId: listCommerceOrderCapacityReservations
+      parameters: [{$ref: '#/components/parameters/ResourceId'}]
+      responses: {'200': {$ref: '#/components/responses/CapacityReservationCollection'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-capacity-reservations/{id}:
+    get:
+      operationId: getCommerceCapacityReservation
+      parameters: [{$ref: '#/components/parameters/ResourceId'}]
+      responses: {'200': {$ref: '#/components/responses/CapacityReservationFound'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
 components:
   parameters:
     ResourceId:
@@ -1895,6 +1954,12 @@ components:
       schema:
         type: string
         pattern: '^"v[1-9][0-9]*"$'
+    IfNoneMatch:
+      name: If-None-Match
+      in: header
+      required: true
+      description: New aggregate precondition; the only accepted value is `*`.
+      schema: {type: string, const: '*'}
     PageLimit:
       name: limit
       in: query
@@ -1938,7 +2003,36 @@ components:
       content:
         application/json:
           schema: {$ref: '#/components/schemas/PricingCapacityReviewRequest'}
+    OrderReason:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/CommerceOrderReasonRequest'}
   responses:
+    OrderCommandCreated:
+      description: Order aggregate or Line created atomically with Audit, Revision, Outbox and Idempotency.
+      headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/CommerceOrderCommandResponse'}}}
+    OrderCommandOk:
+      description: Versioned Order command completed atomically.
+      headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/CommerceOrderCommandResponse'}}}
+    OrderCollection:
+      description: Redacted tenant-scoped Order collection.
+      headers: {ETag: {schema: {type: string, pattern: '^"sha256-[0-9a-f]{64}"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/CommerceOrderListResponse'}}}
+    OrderFound:
+      description: Full governed internal Order detail without source bodies or external execution information.
+      headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/CommerceOrderResponse'}}}
+    CapacityReservationCollection:
+      description: Internal Capacity Reservations created only by Order commitment.
+      headers: {ETag: {schema: {type: string, pattern: '^"sha256-[0-9a-f]{64}"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/CommerceCapacityReservationListResponse'}}}
+    CapacityReservationFound:
+      description: One internal Capacity Reservation.
+      headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/CommerceCapacityReservationResponse'}}}
     PricingCapacityCommandCreated:
       description: Pricing or capacity definition created atomically with Audit, Revision, Outbox and Idempotency.
       headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
@@ -4562,3 +4656,164 @@ components:
       additionalProperties: false
       required: [data, meta]
       properties: {data: {type: array, items: {$ref: '#/components/schemas/CapacityPlanResource'}}, meta: {$ref: '#/components/schemas/MarketPageMeta'}}
+    CreateCommerceOrderRequest:
+      type: object
+      additionalProperties: false
+      required: [customerPartyId, orderPurpose, currencyCode, ownerMemberId]
+      properties:
+        customerPartyId: {type: string, format: uuid}
+        customerReference: {type: [string, 'null'], minLength: 1, maxLength: 200}
+        orderPurpose: {type: string, minLength: 20, maxLength: 4000}
+        currencyCode: {type: string, pattern: '^[A-Z]{3}$'}
+        ownerMemberId: {type: string, format: uuid}
+    UpdateCommerceOrderRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        customerPartyId: {type: string, format: uuid}
+        customerReference: {type: [string, 'null'], minLength: 1, maxLength: 200}
+        orderPurpose: {type: string, minLength: 20, maxLength: 4000}
+        ownerMemberId: {type: string, format: uuid}
+    AddCommerceOrderLineRequest:
+      type: object
+      additionalProperties: false
+      required: [priceDefinitionId, capacityPlanId, unitQuantity, capacityQuantity]
+      properties:
+        priceDefinitionId: {type: string, format: uuid}
+        capacityPlanId: {type: string, format: uuid}
+        unitQuantity: {type: string, pattern: '^[1-9][0-9]*$', maxLength: 19, description: Positive canonical PostgreSQL BIGINT string; never a JSON number.}
+        capacityQuantity: {type: string, pattern: '^(?:0|[1-9][0-9]*)(?:\.[0-9]{1,6})?$', maxLength: 31, description: Positive canonical NUMERIC(30,6) string; never exponent notation or a JSON number.}
+    UpdateCommerceOrderLineRequest:
+      type: object
+      additionalProperties: false
+      required: [lineExpectedVersion]
+      minProperties: 2
+      properties:
+        lineExpectedVersion: {type: integer, minimum: 1}
+        priceDefinitionId: {type: string, format: uuid}
+        capacityPlanId: {type: string, format: uuid}
+        unitQuantity: {type: string, pattern: '^[1-9][0-9]*$', maxLength: 19}
+        capacityQuantity: {type: string, pattern: '^(?:0|[1-9][0-9]*)(?:\.[0-9]{1,6})?$', maxLength: 31}
+    RemoveCommerceOrderLineRequest:
+      type: object
+      additionalProperties: false
+      required: [lineExpectedVersion]
+      properties: {lineExpectedVersion: {type: integer, minimum: 1}}
+    CommerceOrderReasonRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties: {reason: {type: string, minLength: 1, maxLength: 2000}}
+    CommerceOrderCommandResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [id, resourceType, status, version, orderId, orderContentHash, lineId, lineVersion, reservationCount]
+          properties:
+            id: {type: string, format: uuid}
+            resourceType: {type: string, enum: [COMMERCE_ORDER, COMMERCE_ORDER_LINE]}
+            status: {type: string}
+            version: {type: integer, minimum: 1}
+            orderId: {type: string, format: uuid}
+            orderContentHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+            lineId: {type: [string, 'null'], format: uuid}
+            lineVersion: {type: [integer, 'null'], minimum: 1}
+            reservationCount: {type: integer, minimum: 0}
+        meta: {$ref: '#/components/schemas/ResponseMeta'}
+    CommerceOrderResource:
+      type: object
+      additionalProperties: false
+      required: [id, customerPartyId, customerReference, currencyCode, totalAmountMinor, activeLineCount, status, ownerMemberId, version, committedAt, cancelledAt, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        customerPartyId: {type: string, format: uuid}
+        customerReference: {type: [string, 'null']}
+        currencyCode: {type: string, pattern: '^[A-Z]{3}$'}
+        totalAmountMinor: {type: string, pattern: '^[0-9]+$'}
+        activeLineCount: {type: integer, minimum: 0}
+        status: {type: string, enum: [DRAFT, READY, PENDING_REVIEW, COMMITTED, REJECTED, CANCELLED]}
+        ownerMemberId: {type: string, format: uuid}
+        version: {type: integer, minimum: 1}
+        committedAt: {type: [string, 'null'], format: date-time}
+        cancelledAt: {type: [string, 'null'], format: date-time}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    CommerceOrderLineResource:
+      type: object
+      additionalProperties: false
+      required: [id, orderId, lineNo, offerId, priceDefinitionId, capacityPlanId, unitQuantity, capacityQuantity, currencyCode, unitAmountMinor, lineAmountMinor, status, version, sourceSnapshotHash, lineContentHash, removedAt]
+      properties:
+        id: {type: string, format: uuid}
+        orderId: {type: string, format: uuid}
+        lineNo: {type: integer, minimum: 1}
+        offerId: {type: string, format: uuid}
+        priceDefinitionId: {type: string, format: uuid}
+        capacityPlanId: {type: string, format: uuid}
+        unitQuantity: {type: string, pattern: '^[1-9][0-9]*$'}
+        capacityQuantity: {type: string}
+        currencyCode: {type: string, pattern: '^[A-Z]{3}$'}
+        unitAmountMinor: {type: string, pattern: '^[0-9]+$'}
+        lineAmountMinor: {type: string, pattern: '^[0-9]+$'}
+        status: {type: string, enum: [ACTIVE, REMOVED]}
+        version: {type: integer, minimum: 1}
+        sourceSnapshotHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+        lineContentHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+        removedAt: {type: [string, 'null'], format: date-time}
+    CommerceCapacityReservationResource:
+      type: object
+      additionalProperties: false
+      required: [id, orderId, orderLineId, capacityPlanId, capacityModel, capacityUnitKey, reservedQuantity, status, version, reservationHash, releasedAt, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        orderId: {type: string, format: uuid}
+        orderLineId: {type: string, format: uuid}
+        capacityPlanId: {type: string, format: uuid}
+        capacityModel: {type: string, enum: [FINITE, UNLIMITED, MANUAL_APPROVAL, OTHER]}
+        capacityUnitKey: {type: string}
+        reservedQuantity: {type: string}
+        status: {type: string, enum: [ACTIVE, RELEASED]}
+        version: {type: integer, minimum: 1}
+        reservationHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+        releasedAt: {type: [string, 'null'], format: date-time}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    CommerceOrderDetailResource:
+      allOf:
+        - {$ref: '#/components/schemas/CommerceOrderResource'}
+        - type: object
+          additionalProperties: false
+          required: [orderPurpose, orderContentHash, reviewedByMemberId, reviewReason, rejectedAt, cancellationReason, lines, capacityReservations]
+          properties:
+            orderPurpose: {type: string}
+            orderContentHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+            reviewedByMemberId: {type: [string, 'null'], format: uuid}
+            reviewReason: {type: [string, 'null']}
+            rejectedAt: {type: [string, 'null'], format: date-time}
+            cancellationReason: {type: [string, 'null']}
+            lines: {type: array, items: {$ref: '#/components/schemas/CommerceOrderLineResource'}}
+            capacityReservations: {type: array, items: {$ref: '#/components/schemas/CommerceCapacityReservationResource'}}
+    CommerceOrderResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties: {data: {$ref: '#/components/schemas/CommerceOrderDetailResource'}, meta: {$ref: '#/components/schemas/ResponseMeta'}}
+    CommerceOrderListResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties: {data: {type: array, items: {$ref: '#/components/schemas/CommerceOrderResource'}}, meta: {$ref: '#/components/schemas/MarketPageMeta'}}
+    CommerceCapacityReservationResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties: {data: {$ref: '#/components/schemas/CommerceCapacityReservationResource'}, meta: {$ref: '#/components/schemas/ResponseMeta'}}
+    CommerceCapacityReservationListResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties: {data: {type: array, items: {$ref: '#/components/schemas/CommerceCapacityReservationResource'}}, meta: {$ref: '#/components/schemas/ResponseMeta'}}

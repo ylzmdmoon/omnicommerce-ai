@@ -359,6 +359,7 @@ export async function getCapacityReservation(prisma: PrismaClient, tenant: Tenan
 
 export function mapOrderDatabaseError(error: unknown): unknown {
   const message = error instanceof Error ? error.message : String(error);
+  if (message.includes("CW004FD_ORDER_HAS_OPEN_DISPATCH")) return new OrderStateConflictError("COMMERCE_ORDER_HAS_OPEN_DISPATCH", "The COMMITTED Order has an open Adapter Dispatch.");
   if (message.includes("VERSION_CONFLICT")) return new OptimisticConcurrencyError();
   if (message.includes("ORDER_AGGREGATE_INVALID")) return new OrderStateConflictError("COMMERCE_ORDER_AGGREGATE_INVALID", "Order totals and active Line count must match the ACTIVE Line collection.");
   if (message.includes("CAPACITY_LIMIT_EXCEEDED")) return new OrderStateConflictError("COMMERCE_CAPACITY_LIMIT_EXCEEDED", "The Capacity Plan cannot satisfy this commitment.");

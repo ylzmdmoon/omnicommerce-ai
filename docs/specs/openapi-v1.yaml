@@ -1929,6 +1929,66 @@ paths:
       operationId: getCommerceCapacityReservation
       parameters: [{$ref: '#/components/parameters/ResourceId'}]
       responses: {'200': {$ref: '#/components/responses/CapacityReservationFound'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-adapter-dispatches:
+    post:
+      operationId: createCommerceAdapterDispatch
+      description: Creates an internal dispatch authorization only; no network request, credential read or external execution occurs.
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfNoneMatch'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/CreateCommerceAdapterDispatchRequest'}}}}
+      responses: {'201': {$ref: '#/components/responses/DispatchCommandCreated'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+    get:
+      operationId: listCommerceAdapterDispatches
+      parameters: [{$ref: '#/components/parameters/PageLimit'}, {$ref: '#/components/parameters/PageCursor'}]
+      responses: {'200': {$ref: '#/components/responses/DispatchCollection'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-adapter-dispatches/{id}:
+    patch:
+      operationId: updateCommerceAdapterDispatch
+      parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/UpdateCommerceAdapterDispatchRequest'}}}}
+      responses: {'200': {$ref: '#/components/responses/DispatchCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+    get:
+      operationId: getCommerceAdapterDispatch
+      parameters: [{$ref: '#/components/parameters/ResourceId'}]
+      responses: {'200': {$ref: '#/components/responses/DispatchFound'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-adapter-dispatches/{id}/lines:
+    post:
+      operationId: addCommerceAdapterDispatchLine
+      parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/AddCommerceAdapterDispatchLineRequest'}}}}
+      responses: {'201': {$ref: '#/components/responses/DispatchCommandCreated'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-adapter-dispatch-lines/{lineId}/remove:
+    post:
+      operationId: removeCommerceAdapterDispatchLine
+      parameters: [{name: lineId, in: path, required: true, schema: {type: string, format: uuid}}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/RemoveCommerceAdapterDispatchLineRequest'}}}}
+      responses: {'200': {$ref: '#/components/responses/DispatchCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-adapter-dispatches/{id}/ready:
+    post: {operationId: markCommerceAdapterDispatchReady, parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}], requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}, responses: {'200': {$ref: '#/components/responses/DispatchCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}}
+  /api/v1/commerce-adapter-dispatches/{id}/submit:
+    post: {operationId: submitCommerceAdapterDispatch, parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}], requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}, responses: {'200': {$ref: '#/components/responses/DispatchCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}}
+  /api/v1/commerce-adapter-dispatches/{id}/approve:
+    post: {operationId: approveCommerceAdapterDispatch, parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}], requestBody: {$ref: '#/components/requestBodies/DispatchReason'}, responses: {'200': {$ref: '#/components/responses/DispatchCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}}
+  /api/v1/commerce-adapter-dispatches/{id}/reject:
+    post: {operationId: rejectCommerceAdapterDispatch, parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}], requestBody: {$ref: '#/components/requestBodies/DispatchReason'}, responses: {'200': {$ref: '#/components/responses/DispatchCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}}
+  /api/v1/commerce-adapter-dispatches/{id}/queue:
+    post:
+      operationId: queueCommerceAdapterDispatch
+      description: Creates one immutable internal QUEUED execution ticket; it does not contact or execute an external adapter.
+      parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}
+      responses: {'200': {$ref: '#/components/responses/DispatchCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-adapter-dispatches/{id}/cancel:
+    post: {operationId: cancelCommerceAdapterDispatch, description: Cancels only an unexecuted QUEUED ticket; no external compensation occurs., parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}], requestBody: {$ref: '#/components/requestBodies/DispatchReason'}, responses: {'200': {$ref: '#/components/responses/DispatchCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}}
+  /api/v1/commerce-execution-tickets:
+    get:
+      operationId: listCommerceExecutionTickets
+      parameters: [{$ref: '#/components/parameters/PageLimit'}, {$ref: '#/components/parameters/PageCursor'}]
+      responses: {'200': {$ref: '#/components/responses/ExecutionTicketCollection'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-execution-tickets/{id}:
+    get:
+      operationId: getCommerceExecutionTicket
+      parameters: [{$ref: '#/components/parameters/ResourceId'}]
+      responses: {'200': {$ref: '#/components/responses/ExecutionTicketFound'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
 components:
   parameters:
     ResourceId:
@@ -2008,7 +2068,36 @@ components:
       content:
         application/json:
           schema: {$ref: '#/components/schemas/CommerceOrderReasonRequest'}
+    DispatchReason:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/CommerceAdapterDispatchReasonRequest'}
   responses:
+    DispatchCommandCreated:
+      description: Dispatch or Dispatch Line created atomically with Audit, Revision, Outbox and Idempotency; no external execution occurs.
+      headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/CommerceAdapterDispatchCommandResponse'}}}
+    DispatchCommandOk:
+      description: Versioned Dispatch command completed atomically without external execution.
+      headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/CommerceAdapterDispatchCommandResponse'}}}
+    DispatchCollection:
+      description: Redacted tenant-scoped Dispatch collection.
+      headers: {ETag: {schema: {type: string, pattern: '^"sha256-[0-9a-f]{64}"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/CommerceAdapterDispatchListResponse'}}}
+    DispatchFound:
+      description: Full governed internal Dispatch detail and immutable ticket, if queued.
+      headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/CommerceAdapterDispatchResponse'}}}
+    ExecutionTicketCollection:
+      description: Tenant-scoped internal execution authorization ticket collection; tickets are not external requests.
+      headers: {ETag: {schema: {type: string, pattern: '^"sha256-[0-9a-f]{64}"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/CommerceExecutionTicketListResponse'}}}
+    ExecutionTicketFound:
+      description: One internal execution authorization ticket; QUEUED does not mean executed.
+      headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/CommerceExecutionTicketResponse'}}}
     OrderCommandCreated:
       description: Order aggregate or Line created atomically with Audit, Revision, Outbox and Idempotency.
       headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
@@ -4817,3 +4906,202 @@ components:
       additionalProperties: false
       required: [data, meta]
       properties: {data: {type: array, items: {$ref: '#/components/schemas/CommerceCapacityReservationResource'}}, meta: {$ref: '#/components/schemas/ResponseMeta'}}
+    CreateCommerceAdapterDispatchRequest:
+      type: object
+      additionalProperties: false
+      required: [orderId, adapterRequestId, dispatchKey, operationKey, targetKey, dispatchParameters, ownerMemberId]
+      properties:
+        orderId: {type: string, format: uuid}
+        adapterRequestId: {type: string, format: uuid}
+        dispatchKey: {type: string, minLength: 1, maxLength: 100, pattern: '^[a-z][a-z0-9._-]{0,99}$'}
+        operationKey: {type: string, minLength: 1, maxLength: 100, pattern: '^[a-z][a-z0-9._-]{0,99}$'}
+        targetKey: {type: string, minLength: 1, maxLength: 100, pattern: '^[a-z][a-z0-9._-]{0,99}$', description: Logical target key only; never a URL, host, address or credential reference.}
+        dispatchParameters:
+          type: object
+          description: Canonical non-secret internal parameters with maximum nesting depth 20; network and credential keys are rejected.
+          not:
+            anyOf:
+              - {required: [url]}
+              - {required: [uri]}
+              - {required: [host]}
+              - {required: [hostname]}
+              - {required: [ip]}
+              - {required: [port]}
+              - {required: [username]}
+              - {required: [password]}
+              - {required: [token]}
+              - {required: [apiKey]}
+              - {required: [secret]}
+              - {required: [authorization]}
+              - {required: [cookie]}
+              - {required: [privateKey]}
+              - {required: [certificate]}
+              - {required: [credential]}
+              - {required: [externalPayload]}
+              - {required: [rawRequest]}
+              - {required: [rawResponse]}
+        ownerMemberId: {type: string, format: uuid}
+    UpdateCommerceAdapterDispatchRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        dispatchKey: {type: string, minLength: 1, maxLength: 100, pattern: '^[a-z][a-z0-9._-]{0,99}$'}
+        operationKey: {type: string, minLength: 1, maxLength: 100, pattern: '^[a-z][a-z0-9._-]{0,99}$'}
+        targetKey: {type: string, minLength: 1, maxLength: 100, pattern: '^[a-z][a-z0-9._-]{0,99}$'}
+        dispatchParameters: {$ref: '#/components/schemas/CreateCommerceAdapterDispatchRequest/properties/dispatchParameters'}
+        ownerMemberId: {type: string, format: uuid}
+    AddCommerceAdapterDispatchLineRequest:
+      type: object
+      additionalProperties: false
+      required: [orderLineId]
+      properties: {orderLineId: {type: string, format: uuid}}
+    RemoveCommerceAdapterDispatchLineRequest:
+      type: object
+      additionalProperties: false
+      required: [lineExpectedVersion]
+      properties: {lineExpectedVersion: {type: integer, minimum: 1}}
+    CommerceAdapterDispatchReasonRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties: {reason: {type: string, minLength: 1, maxLength: 2000}}
+    CommerceAdapterDispatchCommandResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [id, resourceType, status, version, dispatchId, dispatchManifestHash, dispatchContentHash, lineId, lineVersion, ticketId, ticketVersion]
+          properties:
+            id: {type: string, format: uuid}
+            resourceType: {type: string, enum: [COMMERCE_ADAPTER_DISPATCH, COMMERCE_ADAPTER_DISPATCH_LINE, COMMERCE_EXECUTION_TICKET]}
+            status: {type: string}
+            version: {type: integer, minimum: 1}
+            dispatchId: {type: string, format: uuid}
+            dispatchManifestHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+            dispatchContentHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+            lineId: {type: [string, 'null'], format: uuid}
+            lineVersion: {type: [integer, 'null'], minimum: 1}
+            ticketId: {type: [string, 'null'], format: uuid}
+            ticketVersion: {type: [integer, 'null'], minimum: 1}
+        meta: {$ref: '#/components/schemas/ResponseMeta'}
+    CommerceAdapterDispatchResource:
+      type: object
+      additionalProperties: false
+      required: [id, orderId, adapterRequestId, dispatchKey, operationKey, targetKey, ownerMemberId, status, version, approvedAt, queuedAt, cancelledAt, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        orderId: {type: string, format: uuid}
+        adapterRequestId: {type: string, format: uuid}
+        dispatchKey: {type: string}
+        operationKey: {type: string}
+        targetKey: {type: string}
+        ownerMemberId: {type: string, format: uuid}
+        status: {type: string, enum: [DRAFT, READY, PENDING_REVIEW, APPROVED, REJECTED, QUEUED, CANCELLED]}
+        version: {type: integer, minimum: 1}
+        approvedAt: {type: [string, 'null'], format: date-time}
+        queuedAt: {type: [string, 'null'], format: date-time}
+        cancelledAt: {type: [string, 'null'], format: date-time}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    CommerceAdapterDispatchLineResource:
+      type: object
+      additionalProperties: false
+      required: [id, dispatchId, orderLineId, reservationId, lineNo, orderLineVersion, orderLineStatus, orderLineSourceSnapshotHash, orderLineContentHash, reservationVersion, reservationStatus, reservationHash, adapterRequestId, dispatchLineHash, status, version, removedAt, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        dispatchId: {type: string, format: uuid}
+        orderLineId: {type: string, format: uuid}
+        reservationId: {type: string, format: uuid}
+        lineNo: {type: integer, minimum: 1}
+        orderLineVersion: {type: integer, minimum: 1}
+        orderLineStatus: {type: string, enum: [ACTIVE]}
+        orderLineSourceSnapshotHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+        orderLineContentHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+        reservationVersion: {type: integer, minimum: 1}
+        reservationStatus: {type: string, enum: [ACTIVE]}
+        reservationHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+        adapterRequestId: {type: string, format: uuid}
+        dispatchLineHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+        status: {type: string, enum: [ACTIVE, REMOVED]}
+        version: {type: integer, minimum: 1}
+        removedAt: {type: [string, 'null'], format: date-time}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    CommerceExecutionTicketResource:
+      type: object
+      additionalProperties: false
+      required: [id, dispatchId, ticketKey, status, version, dispatchVersion, dispatchContentHash, dispatchManifestHash, ticketHash, queuedAt, cancelledAt, cancellationReason, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        dispatchId: {type: string, format: uuid}
+        ticketKey: {type: string}
+        status: {type: string, enum: [QUEUED, CANCELLED]}
+        version: {type: integer, minimum: 1}
+        dispatchVersion: {type: integer, minimum: 1}
+        dispatchContentHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+        dispatchManifestHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+        ticketHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+        queuedAt: {type: string, format: date-time}
+        cancelledAt: {type: [string, 'null'], format: date-time}
+        cancellationReason: {type: [string, 'null']}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    CommerceExecutionTicketSummaryResource:
+      type: object
+      additionalProperties: false
+      required: [id, dispatchId, ticketKey, status, version, queuedAt, cancelledAt, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        dispatchId: {type: string, format: uuid}
+        ticketKey: {type: string}
+        status: {type: string, enum: [QUEUED, CANCELLED]}
+        version: {type: integer, minimum: 1}
+        queuedAt: {type: string, format: date-time}
+        cancelledAt: {oneOf: [{type: string, format: date-time}, {type: 'null'}]}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    CommerceAdapterDispatchDetailResource:
+      allOf:
+        - {$ref: '#/components/schemas/CommerceAdapterDispatchResource'}
+        - type: object
+          additionalProperties: false
+          required: [dispatchParameters, orderVersion, orderStatus, orderContentHash, adapterRequestVersion, adapterRequestStatus, adapterRequestPayloadHash, dispatchManifestHash, dispatchContentHash, reviewedByMemberId, reviewReason, cancellationReason, lines, executionTicket]
+          properties:
+            dispatchParameters: {type: object}
+            orderVersion: {type: integer, minimum: 1}
+            orderStatus: {type: string, enum: [COMMITTED]}
+            orderContentHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+            adapterRequestVersion: {type: integer, minimum: 1}
+            adapterRequestStatus: {type: string, enum: [COMPLETED]}
+            adapterRequestPayloadHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+            dispatchManifestHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+            dispatchContentHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+            reviewedByMemberId: {type: [string, 'null'], format: uuid}
+            reviewReason: {type: [string, 'null']}
+            cancellationReason: {type: [string, 'null']}
+            lines: {type: array, items: {$ref: '#/components/schemas/CommerceAdapterDispatchLineResource'}}
+            executionTicket: {oneOf: [{$ref: '#/components/schemas/CommerceExecutionTicketResource'}, {type: 'null'}]}
+    CommerceAdapterDispatchResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties: {data: {$ref: '#/components/schemas/CommerceAdapterDispatchDetailResource'}, meta: {$ref: '#/components/schemas/ResponseMeta'}}
+    CommerceAdapterDispatchListResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties: {data: {type: array, items: {$ref: '#/components/schemas/CommerceAdapterDispatchResource'}}, meta: {$ref: '#/components/schemas/MarketPageMeta'}}
+    CommerceExecutionTicketResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties: {data: {$ref: '#/components/schemas/CommerceExecutionTicketResource'}, meta: {$ref: '#/components/schemas/ResponseMeta'}}
+    CommerceExecutionTicketListResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties: {data: {type: array, items: {$ref: '#/components/schemas/CommerceExecutionTicketSummaryResource'}}, meta: {$ref: '#/components/schemas/MarketPageMeta'}}

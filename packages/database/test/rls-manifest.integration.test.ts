@@ -327,6 +327,25 @@ describe("CW-004A RLS manifest", () => {
     ]);
   });
 
+  it("covers CW-004F-D1 dispatch queue tables with forced runtime-role policies", async () => {
+    const tables = ["commerce_adapter_dispatch", "commerce_adapter_dispatch_line", "commerce_execution_ticket"];
+    expect(RLS_MANIFEST.filter(({ table }) => tables.includes(table)).map(({ table, policy }) => ({ table, policy }))).toEqual([
+      { table: "commerce_adapter_dispatch", policy: "tenant_isolation_commerce_adapter_dispatch" },
+      { table: "commerce_adapter_dispatch_line", policy: "tenant_isolation_commerce_adapter_dispatch_line" },
+      { table: "commerce_execution_ticket", policy: "tenant_isolation_commerce_execution_ticket" }
+    ]);
+    const rows = await prisma.$queryRaw<Array<{ table: string; enabled: boolean; forced: boolean; command: string; roles: string[] }>>`
+      SELECT c.relname AS "table", c.relrowsecurity AS "enabled", c.relforcerowsecurity AS "forced", p.cmd AS "command", p.roles AS "roles"
+      FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace JOIN pg_policies p ON p.schemaname=n.nspname AND p.tablename=c.relname
+      WHERE n.nspname='public' AND c.relname=ANY(${tables}) ORDER BY c.relname
+    `;
+    expect(rows).toEqual([
+      { table: "commerce_adapter_dispatch", enabled: true, forced: true, command: "ALL", roles: [RLS_POLICY_ROLE] },
+      { table: "commerce_adapter_dispatch_line", enabled: true, forced: true, command: "ALL", roles: [RLS_POLICY_ROLE] },
+      { table: "commerce_execution_ticket", enabled: true, forced: true, command: "ALL", roles: [RLS_POLICY_ROLE] }
+    ]);
+  });
+
   it("uses a non-owner, non-superuser, non-BYPASSRLS policy role", async () => {
     const roles = await prisma.$queryRaw<
       Array<{

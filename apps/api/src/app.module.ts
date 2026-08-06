@@ -7,6 +7,7 @@ import { AssetsModule } from "./assets/assets.module.js";
 import { apiConfigFactory, API_CONFIG } from "./config.js";
 import { CorrelationMiddleware } from "./correlation.middleware.js";
 import { CommerceBoundaryModule } from "./commerce-boundary/commerce-boundary.module.js";
+import { CommerceDispatchModule } from "./commerce-dispatch/commerce-dispatch.module.js";
 import { CommercialCatalogModule } from "./commercial-catalog/commercial-catalog.module.js";
 import { DependencyHealthService } from "./dependency-health.service.js";
 import { HealthController } from "./health.controller.js";
@@ -36,7 +37,8 @@ import { SystemController } from "./system.controller.js";
     CommerceBoundaryModule,
     CommercialCatalogModule,
     PricingCapacityModule,
-    OrderCommitmentModule
+    OrderCommitmentModule,
+    CommerceDispatchModule
   ],
   controllers: [HealthController, SystemController],
   providers: [

@@ -1644,6 +1644,38 @@ export interface CommerceOrderListResponse { data: CommerceOrderResource[]; meta
 export interface CommerceCapacityReservationResponse { data: CommerceCapacityReservationResource; meta: ResponseMeta }
 export interface CommerceCapacityReservationListResponse { data: CommerceCapacityReservationResource[]; meta: ResponseMeta }
 
+export type CommerceAdapterDispatchStatus = "DRAFT" | "READY" | "PENDING_REVIEW" | "APPROVED" | "REJECTED" | "QUEUED" | "CANCELLED";
+export type CommerceAdapterDispatchLineStatus = "ACTIVE" | "REMOVED";
+export type CommerceExecutionTicketStatus = "QUEUED" | "CANCELLED";
+export interface CreateCommerceAdapterDispatchRequest { orderId: string; adapterRequestId: string; dispatchKey: string; operationKey: string; targetKey: string; dispatchParameters: Record<string, unknown>; ownerMemberId: string }
+export interface UpdateCommerceAdapterDispatchRequest { dispatchKey?: string; operationKey?: string; targetKey?: string; dispatchParameters?: Record<string, unknown>; ownerMemberId?: string }
+export interface AddCommerceAdapterDispatchLineRequest { orderLineId: string }
+export interface RemoveCommerceAdapterDispatchLineRequest { lineExpectedVersion: number }
+export interface CommerceAdapterDispatchReasonRequest { reason: string }
+export interface CommerceAdapterDispatchResource {
+  id: string; orderId: string; adapterRequestId: string; dispatchKey: string; operationKey: string; targetKey: string; ownerMemberId: string; status: CommerceAdapterDispatchStatus; version: number; approvedAt: string | null; queuedAt: string | null; cancelledAt: string | null; createdAt: string; updatedAt: string;
+}
+export interface CommerceAdapterDispatchLineResource {
+  id: string; dispatchId: string; orderLineId: string; reservationId: string; lineNo: number; orderLineVersion: number; orderLineStatus: CommerceOrderLineStatus; orderLineSourceSnapshotHash: string; orderLineContentHash: string; reservationVersion: number; reservationStatus: CommerceCapacityReservationStatus; reservationHash: string; adapterRequestId: string; dispatchLineHash: string; status: CommerceAdapterDispatchLineStatus; version: number; removedAt: string | null; createdAt: string; updatedAt: string;
+}
+export interface CommerceExecutionTicketResource {
+  id: string; dispatchId: string; ticketKey: string; status: CommerceExecutionTicketStatus; version: number; dispatchVersion: number; dispatchContentHash: string; dispatchManifestHash: string; ticketHash: string; queuedAt: string; cancelledAt: string | null; cancellationReason: string | null; createdAt: string; updatedAt: string;
+}
+export interface CommerceExecutionTicketSummaryResource {
+  id: string; dispatchId: string; ticketKey: string; status: CommerceExecutionTicketStatus; version: number; queuedAt: string; cancelledAt: string | null; createdAt: string; updatedAt: string;
+}
+export interface CommerceAdapterDispatchDetailResource extends CommerceAdapterDispatchResource {
+  dispatchParameters: Record<string, unknown>; orderVersion: number; orderStatus: CommerceOrderStatus; orderContentHash: string; adapterRequestVersion: number; adapterRequestStatus: CommerceAdapterRequestStatus; adapterRequestPayloadHash: string; dispatchManifestHash: string; dispatchContentHash: string; reviewedByMemberId: string | null; reviewReason: string | null; cancellationReason: string | null; lines: CommerceAdapterDispatchLineResource[]; executionTicket: CommerceExecutionTicketResource | null;
+}
+export interface CommerceAdapterDispatchCommandResponse {
+  data: { id: string; resourceType: "COMMERCE_ADAPTER_DISPATCH" | "COMMERCE_ADAPTER_DISPATCH_LINE" | "COMMERCE_EXECUTION_TICKET"; status: string; version: number; dispatchId: string; dispatchManifestHash: string; dispatchContentHash: string; lineId: string | null; lineVersion: number | null; ticketId: string | null; ticketVersion: number | null };
+  meta: ResponseMeta;
+}
+export interface CommerceAdapterDispatchResponse { data: CommerceAdapterDispatchDetailResource; meta: ResponseMeta }
+export interface CommerceAdapterDispatchListResponse { data: CommerceAdapterDispatchResource[]; meta: MarketPageMeta }
+export interface CommerceExecutionTicketResponse { data: CommerceExecutionTicketResource; meta: ResponseMeta }
+export interface CommerceExecutionTicketListResponse { data: CommerceExecutionTicketSummaryResource[]; meta: MarketPageMeta }
+
 export interface SystemInfoResponse {
   data: {
     version: string;

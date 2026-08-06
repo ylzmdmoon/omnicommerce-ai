@@ -136,6 +136,55 @@ export async function createApprovedCommercialOffer(prisma: PrismaClient, value:
   return offer.id;
 }
 
+export async function createApprovedAdapterCommercialOffer(prisma: PrismaClient, value: CommercialTestFixture): Promise<{ offerId: string; adapterRequestId: string }> {
+  const intentId = await createApprovedCommerceIntent(prisma, value);
+  const adapterRequestId = await createCompletedCommerceAdapter(prisma, value, intentId);
+  const catalog = await createCommercialCatalogItem(prisma, value.context, randomUUID(), {
+    sourceIntentId: intentId,
+    sourceAdapterRequestId: adapterRequestId,
+    expectedVersion: 3,
+    itemType: "SERVICE",
+    classificationKey: `synthetic.dispatch.${randomUUID().replaceAll("-", "")}`,
+    title: "Synthetic governed dispatch catalog",
+    description: "A synthetic active catalog connected to one completed Adapter Request for dispatch tests.",
+    specificationSchema: { type: "object" },
+    ownerMemberId: value.memberId
+  });
+  await submitCommercialCatalogItem(prisma, value.context, randomUUID(), { id: catalog.id, expectedVersion: 1 });
+  await activateCommercialCatalogItem(prisma, value.context, randomUUID(), { id: catalog.id, expectedVersion: 2, reason: "Synthetic activation for dispatch governance." });
+  const offer = await createCommercialOffer(prisma, value.context, randomUUID(), {
+    catalogItemId: catalog.id,
+    expectedVersion: 3,
+    offerType: "ONE_TIME",
+    fulfillmentModel: "REMOTE_SERVICE",
+    title: "Synthetic approved dispatch offer",
+    summary: "A governed internal offer used only for deterministic dispatch authorization tests.",
+    scopeOfSupply: "Provide a bounded synthetic service definition without external execution.",
+    eligibilityCriteria: "Only synthetic tenant-scoped test actors are eligible.",
+    serviceLevelTerms: "No external service-level commitment or execution is created.",
+    customerResponsibilities: "The synthetic customer provides deterministic non-secret test inputs.",
+    providerResponsibilities: "The synthetic provider preserves the internal queue boundary.",
+    exclusions: "Network calls, credentials, external payloads and execution attempts are excluded.",
+    ownerMemberId: value.memberId
+  });
+  await markCommercialOfferReady(prisma, value.context, randomUUID(), { id: offer.id, expectedVersion: 1 });
+  await submitCommercialOffer(prisma, value.context, randomUUID(), { id: offer.id, expectedVersion: 2 });
+  await approveCommercialOffer(prisma, value.context, randomUUID(), { id: offer.id, expectedVersion: 3, reason: "Synthetic approval for dispatch authorization." });
+  return { offerId: offer.id, adapterRequestId };
+}
+
+export async function createApprovedPriceAndActiveCapacityForAdapter(prisma: PrismaClient, value: CommercialTestFixture): Promise<{ offerId: string; adapterRequestId: string; priceDefinitionId: string; capacityPlanId: string }> {
+  const parent = await createApprovedAdapterCommercialOffer(prisma, value);
+  const price = await createPriceDefinition(prisma, value.context, randomUUID(), { offerId: parent.offerId, expectedVersion: 4, priceKey: `dispatch.price.${randomUUID().replaceAll("-", "")}`, pricingModel: "FIXED", currencyCode: "USD", amountMinor: "1250", billingUnitKey: "unit", pricingTerms: { mode: "synthetic" }, validFrom: "2026-08-03T00:00:00.000Z", validUntil: "2030-08-03T00:00:00.000Z", ownerMemberId: value.memberId });
+  await markPriceDefinitionReady(prisma, value.context, randomUUID(), { id: price.id, expectedVersion: 1 });
+  await submitPriceDefinition(prisma, value.context, randomUUID(), { id: price.id, expectedVersion: 2 });
+  await approvePriceDefinition(prisma, value.context, randomUUID(), { id: price.id, expectedVersion: 3, reason: "Synthetic dispatch price approval." });
+  const capacity = await createCapacityPlan(prisma, value.context, randomUUID(), { offerId: parent.offerId, expectedVersion: 4, capacityKey: `dispatch.capacity.${randomUUID().replaceAll("-", "")}`, capacityModel: "FINITE", capacityUnitKey: "unit", capacityLimit: "100", windowStart: "2026-08-03T00:00:00.000Z", windowEnd: "2030-08-03T00:00:00.000Z", capacityTerms: { mode: "synthetic" }, ownerMemberId: value.memberId });
+  await submitCapacityPlan(prisma, value.context, randomUUID(), { id: capacity.id, expectedVersion: 1 });
+  await activateCapacityPlan(prisma, value.context, randomUUID(), { id: capacity.id, expectedVersion: 2, reason: "Synthetic dispatch capacity activation." });
+  return { ...parent, priceDefinitionId: price.id, capacityPlanId: capacity.id };
+}
+
 export async function createApprovedPriceAndActiveCapacity(
   prisma: PrismaClient,
   value: CommercialTestFixture,

@@ -222,7 +222,32 @@ CREATE FUNCTION cw004fc_order_ready_valid(row_value "commerce_order") RETURNS BO
 BEGIN
   IF row_value."active_line_count" < 1 OR NOT cw004fc_order_aggregate_valid(row_value) THEN RETURN FALSE; END IF;
   IF row_value."order_content_hash" IS DISTINCT FROM cw004fc_order_content_hash(row_value) THEN RETURN FALSE; END IF;
-  RETURN NOT EXISTS (SELECT 1 FROM "commerce_order_line" line JOIN "commerce_offer" offer ON offer."organization_id"=line."organization_id" AND offer."id"=line."offer_id" JOIN "commerce_price_definition" price ON price."organization_id"=line."organization_id" AND price."id"=line."price_definition_id" JOIN "commerce_capacity_plan" capacity ON capacity."organization_id"=line."organization_id" AND capacity."id"=line."capacity_plan_id" WHERE line."organization_id"=row_value."organization_id" AND line."order_id"=row_value."id" AND line."status"='ACTIVE' AND (offer."status" <> 'APPROVED' OR offer."row_version" <> line."offer_version" OR offer."offer_content_hash" <> line."offer_content_hash" OR offer."catalog_snapshot_hash" <> line."offer_catalog_snapshot_hash" OR price."status" <> 'APPROVED' OR price."row_version" <> line."price_version" OR price."price_content_hash" <> line."price_content_hash" OR capacity."status" <> 'ACTIVE' OR capacity."row_version" <> line."capacity_version" OR capacity."capacity_content_hash" <> line."capacity_content_hash"));
+  RETURN NOT EXISTS (
+    SELECT 1
+    FROM "commerce_order_line" line
+    JOIN "commerce_offer" offer ON offer."organization_id"=line."organization_id" AND offer."id"=line."offer_id"
+    JOIN "commerce_price_definition" price ON price."organization_id"=line."organization_id" AND price."id"=line."price_definition_id"
+    JOIN "commerce_capacity_plan" capacity ON capacity."organization_id"=line."organization_id" AND capacity."id"=line."capacity_plan_id"
+    WHERE line."organization_id"=row_value."organization_id"
+      AND line."order_id"=row_value."id"
+      AND line."status"='ACTIVE'
+      AND (
+        offer."status" <> 'APPROVED'
+        OR offer."row_version" <> line."offer_version"
+        OR offer."offer_content_hash" <> line."offer_content_hash"
+        OR offer."catalog_snapshot_hash" <> line."offer_catalog_snapshot_hash"
+        OR price."status" <> 'APPROVED'
+        OR price."row_version" <> line."price_version"
+        OR price."price_content_hash" <> line."price_content_hash"
+        OR (price."valid_from" IS NOT NULL AND transaction_timestamp() < price."valid_from")
+        OR (price."valid_until" IS NOT NULL AND transaction_timestamp() > price."valid_until")
+        OR capacity."status" <> 'ACTIVE'
+        OR capacity."row_version" <> line."capacity_version"
+        OR capacity."capacity_content_hash" <> line."capacity_content_hash"
+        OR (capacity."window_start" IS NOT NULL AND transaction_timestamp() < capacity."window_start")
+        OR (capacity."window_end" IS NOT NULL AND transaction_timestamp() > capacity."window_end")
+      )
+  );
 END $$;
 
 CREATE FUNCTION cw004fc_order_history_guard() RETURNS TRIGGER LANGUAGE plpgsql AS $$ BEGIN

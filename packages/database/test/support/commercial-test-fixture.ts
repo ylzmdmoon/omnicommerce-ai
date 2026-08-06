@@ -139,7 +139,7 @@ export async function createApprovedCommercialOffer(prisma: PrismaClient, value:
 export async function createApprovedPriceAndActiveCapacity(
   prisma: PrismaClient,
   value: CommercialTestFixture,
-  options: { amountMinor?: string; capacityLimit?: string; capacityModel?: "FINITE" | "UNLIMITED" | "MANUAL_APPROVAL" | "OTHER" } = {}
+  options: { amountMinor?: string; capacityLimit?: string; capacityModel?: "FINITE" | "UNLIMITED" | "MANUAL_APPROVAL" | "OTHER"; capacityWindowDurationMs?: number } = {}
 ): Promise<{ offerId: string; priceDefinitionId: string; capacityPlanId: string }> {
   const offerId = await createApprovedCommercialOffer(prisma, value);
   const price = await createPriceDefinition(prisma, value.context, randomUUID(), {
@@ -167,7 +167,7 @@ export async function createApprovedPriceAndActiveCapacity(
     capacityUnitKey: "unit",
     capacityLimit: capacityModel === "FINITE" ? options.capacityLimit ?? "100" : capacityModel === "OTHER" ? options.capacityLimit ?? null : null,
     windowStart: "2026-08-03T00:00:00.000Z",
-    windowEnd: "2030-08-03T00:00:00.000Z",
+    windowEnd: options.capacityWindowDurationMs === undefined ? "2030-08-03T00:00:00.000Z" : new Date(Date.now() + options.capacityWindowDurationMs).toISOString(),
     capacityTerms: { mode: "synthetic" },
     ownerMemberId: value.memberId
   });

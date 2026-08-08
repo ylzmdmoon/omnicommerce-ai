@@ -470,3 +470,29 @@ export {
   type UpdateCommerceAdapterDispatchInput,
   type VersionedDispatchInput
 } from "./commerce-dispatch.js";
+export {
+  activateCommerceExecutionProfile,
+  createCommerceExecutionProfile,
+  disableCommerceExecutionProfile,
+  ExecutionProfileInvalidReferenceError,
+  ExecutionProfileNotFoundError,
+  ExecutionProfileStateConflictError,
+  ExecutionProfileValidationError,
+  getCommerceExecutionProfile,
+  listCommerceExecutionProfiles,
+  mapExecutionProfileDatabaseError,
+  markCommerceExecutionProfileReady,
+  rejectCommerceExecutionProfile,
+  submitCommerceExecutionProfile,
+  updateCommerceExecutionProfile,
+  type CreateCommerceExecutionProfileInput,
+  type ExecutionProfileAuthMode,
+  type ExecutionProfileCommandOptions,
+  type ExecutionProfileCommandResult,
+  type ExecutionProfilePage,
+  type ExecutionProfilePageInput,
+  type ExecutionProfileStatus,
+  type ReviewedExecutionProfileInput,
+  type UpdateCommerceExecutionProfileInput,
+  type VersionedExecutionProfileInput
+} from "./commerce-execution-profile.js";

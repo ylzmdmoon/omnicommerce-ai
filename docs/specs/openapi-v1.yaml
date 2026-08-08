@@ -1989,6 +1989,37 @@ paths:
       operationId: getCommerceExecutionTicket
       parameters: [{$ref: '#/components/parameters/ResourceId'}]
       responses: {'200': {$ref: '#/components/responses/ExecutionTicketFound'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-execution-profiles:
+    post:
+      operationId: createCommerceExecutionProfile
+      description: Creates governed HTTPS configuration and an opaque credential reference only; no credential is resolved and no network operation occurs.
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfNoneMatch'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/CreateCommerceExecutionProfileRequest'}}}}
+      responses: {'201': {$ref: '#/components/responses/ExecutionProfileCommandCreated'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+    get:
+      operationId: listCommerceExecutionProfiles
+      parameters: [{$ref: '#/components/parameters/PageLimit'}, {$ref: '#/components/parameters/PageCursor'}]
+      responses: {'200': {$ref: '#/components/responses/ExecutionProfileCollection'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-execution-profiles/{id}:
+    patch:
+      operationId: updateCommerceExecutionProfile
+      parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/UpdateCommerceExecutionProfileRequest'}}}}
+      responses: {'200': {$ref: '#/components/responses/ExecutionProfileCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+    get:
+      operationId: getCommerceExecutionProfile
+      parameters: [{$ref: '#/components/parameters/ResourceId'}]
+      responses: {'200': {$ref: '#/components/responses/ExecutionProfileFound'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-execution-profiles/{id}/ready:
+    post: {operationId: markCommerceExecutionProfileReady, description: Validates static profile policy without DNS, credential access or network activity., parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}], requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}, responses: {'200': {$ref: '#/components/responses/ExecutionProfileCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}}
+  /api/v1/commerce-execution-profiles/{id}/submit:
+    post: {operationId: submitCommerceExecutionProfile, parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}], requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}, responses: {'200': {$ref: '#/components/responses/ExecutionProfileCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}}
+  /api/v1/commerce-execution-profiles/{id}/activate:
+    post: {operationId: activateCommerceExecutionProfile, description: Activates configuration for future D2B use without resolving credentials or performing network activity., parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}], requestBody: {$ref: '#/components/requestBodies/ExecutionProfileReason'}, responses: {'200': {$ref: '#/components/responses/ExecutionProfileCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}}
+  /api/v1/commerce-execution-profiles/{id}/reject:
+    post: {operationId: rejectCommerceExecutionProfile, parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}], requestBody: {$ref: '#/components/requestBodies/ExecutionProfileReason'}, responses: {'200': {$ref: '#/components/responses/ExecutionProfileCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}}
+  /api/v1/commerce-execution-profiles/{id}/disable:
+    post: {operationId: disableCommerceExecutionProfile, description: Disables future claims only; D2A has no worker or external execution to cancel., parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}], requestBody: {$ref: '#/components/requestBodies/ExecutionProfileReason'}, responses: {'200': {$ref: '#/components/responses/ExecutionProfileCommandOk'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}}
 components:
   parameters:
     ResourceId:
@@ -2073,6 +2104,11 @@ components:
       content:
         application/json:
           schema: {$ref: '#/components/schemas/CommerceAdapterDispatchReasonRequest'}
+    ExecutionProfileReason:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/CommerceExecutionProfileReasonRequest'}
   responses:
     DispatchCommandCreated:
       description: Dispatch or Dispatch Line created atomically with Audit, Revision, Outbox and Idempotency; no external execution occurs.
@@ -2098,6 +2134,22 @@ components:
       description: One internal execution authorization ticket; QUEUED does not mean executed.
       headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
       content: {application/json: {schema: {$ref: '#/components/schemas/CommerceExecutionTicketResponse'}}}
+    ExecutionProfileCommandCreated:
+      description: Execution Profile created atomically with Kernel records; no credential lookup or network activity occurs.
+      headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/CommerceExecutionProfileCommandResponse'}}}
+    ExecutionProfileCommandOk:
+      description: Versioned Execution Profile governance command completed without credential lookup or external execution.
+      headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/CommerceExecutionProfileCommandResponse'}}}
+    ExecutionProfileCollection:
+      description: Redacted tenant-scoped Execution Profile collection; credential aliases and endpoint details are omitted.
+      headers: {ETag: {schema: {type: string, pattern: '^"sha256-[0-9a-f]{64}"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/CommerceExecutionProfileListResponse'}}}
+    ExecutionProfileFound:
+      description: Governed HTTPS profile detail with credentialConfigured instead of the opaque credential reference.
+      headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/CommerceExecutionProfileResponse'}}}
     OrderCommandCreated:
       description: Order aggregate or Line created atomically with Audit, Revision, Outbox and Idempotency.
       headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
@@ -5105,3 +5157,105 @@ components:
       additionalProperties: false
       required: [data, meta]
       properties: {data: {type: array, items: {$ref: '#/components/schemas/CommerceExecutionTicketSummaryResource'}}, meta: {$ref: '#/components/schemas/MarketPageMeta'}}
+    CreateCommerceExecutionProfileRequest:
+      type: object
+      additionalProperties: false
+      required: [targetKey, operationKey, host, path, authMode, requestBuilderKey, responseParserKey, ownerMemberId]
+      properties:
+        targetKey: {type: string, minLength: 1, maxLength: 100, pattern: '^[a-z][a-z0-9._-]{0,99}$'}
+        operationKey: {type: string, minLength: 1, maxLength: 100, pattern: '^[a-z][a-z0-9._-]{0,99}$'}
+        host: {type: string, minLength: 1, maxLength: 253, pattern: '^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$', description: ASCII DNS hostname only; IP literals, localhost and private naming suffixes are rejected without DNS lookup.}
+        path: {type: string, minLength: 1, maxLength: 500, pattern: '^/(?!/)(?!.*(?:\?|#|\\|//)).*$', description: Query-free absolute HTTPS path without dot segments or encoded traversal.}
+        authMode: {type: string, enum: [NONE, BEARER_TOKEN]}
+        credentialRef: {type: [string, 'null'], minLength: 1, maxLength: 100, pattern: '^[a-z][a-z0-9._-]{0,99}$', description: Opaque credential alias only; never a token, password, API key or secret value.}
+        requestBuilderKey: {type: string, minLength: 1, maxLength: 100, pattern: '^[a-z][a-z0-9._-]{0,99}$'}
+        responseParserKey: {type: string, minLength: 1, maxLength: 100, pattern: '^[a-z][a-z0-9._-]{0,99}$'}
+        requestTimeoutMs: {type: integer, minimum: 1000, maximum: 30000, default: 10000}
+        maxRequestBytes: {type: integer, minimum: 1024, maximum: 1048576, default: 262144}
+        maxResponseBytes: {type: integer, minimum: 1024, maximum: 8388608, default: 1048576}
+        ownerMemberId: {type: string, format: uuid}
+    UpdateCommerceExecutionProfileRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        targetKey: {$ref: '#/components/schemas/CreateCommerceExecutionProfileRequest/properties/targetKey'}
+        operationKey: {$ref: '#/components/schemas/CreateCommerceExecutionProfileRequest/properties/operationKey'}
+        host: {$ref: '#/components/schemas/CreateCommerceExecutionProfileRequest/properties/host'}
+        path: {$ref: '#/components/schemas/CreateCommerceExecutionProfileRequest/properties/path'}
+        authMode: {$ref: '#/components/schemas/CreateCommerceExecutionProfileRequest/properties/authMode'}
+        credentialRef: {$ref: '#/components/schemas/CreateCommerceExecutionProfileRequest/properties/credentialRef'}
+        requestBuilderKey: {$ref: '#/components/schemas/CreateCommerceExecutionProfileRequest/properties/requestBuilderKey'}
+        responseParserKey: {$ref: '#/components/schemas/CreateCommerceExecutionProfileRequest/properties/responseParserKey'}
+        requestTimeoutMs: {$ref: '#/components/schemas/CreateCommerceExecutionProfileRequest/properties/requestTimeoutMs'}
+        maxRequestBytes: {$ref: '#/components/schemas/CreateCommerceExecutionProfileRequest/properties/maxRequestBytes'}
+        maxResponseBytes: {$ref: '#/components/schemas/CreateCommerceExecutionProfileRequest/properties/maxResponseBytes'}
+        ownerMemberId: {type: string, format: uuid}
+    CommerceExecutionProfileReasonRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties: {reason: {type: string, minLength: 1, maxLength: 2000}}
+    CommerceExecutionProfileCommandResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [id, resourceType, status, version, contentHash]
+          properties:
+            id: {type: string, format: uuid}
+            resourceType: {type: string, enum: [COMMERCE_EXECUTION_PROFILE]}
+            status: {type: string, enum: [DRAFT, READY, PENDING_REVIEW, ACTIVE, REJECTED, DISABLED]}
+            version: {type: integer, minimum: 1}
+            contentHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+        meta: {$ref: '#/components/schemas/ResponseMeta'}
+    CommerceExecutionProfileResource:
+      type: object
+      additionalProperties: false
+      required: [id, targetKey, operationKey, authMode, credentialConfigured, status, version, contentHash, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        targetKey: {type: string}
+        operationKey: {type: string}
+        authMode: {type: string, enum: [NONE, BEARER_TOKEN]}
+        credentialConfigured: {type: boolean}
+        status: {type: string, enum: [DRAFT, READY, PENDING_REVIEW, ACTIVE, REJECTED, DISABLED]}
+        version: {type: integer, minimum: 1}
+        contentHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    CommerceExecutionProfileDetailResource:
+      allOf:
+        - {$ref: '#/components/schemas/CommerceExecutionProfileResource'}
+        - type: object
+          additionalProperties: false
+          required: [host, port, path, requestBuilderKey, responseParserKey, requestTimeoutMs, maxRequestBytes, maxResponseBytes, ownerMemberId, reviewedByMemberId, reviewReason, activatedAt, rejectedAt, disabledAt, disableReason]
+          properties:
+            host: {type: string}
+            port: {type: integer, const: 443}
+            path: {type: string}
+            requestBuilderKey: {type: string}
+            responseParserKey: {type: string}
+            requestTimeoutMs: {type: integer}
+            maxRequestBytes: {type: integer}
+            maxResponseBytes: {type: integer}
+            ownerMemberId: {type: string, format: uuid}
+            reviewedByMemberId: {type: [string, 'null'], format: uuid}
+            reviewReason: {type: [string, 'null']}
+            activatedAt: {type: [string, 'null'], format: date-time}
+            rejectedAt: {type: [string, 'null'], format: date-time}
+            disabledAt: {type: [string, 'null'], format: date-time}
+            disableReason: {type: [string, 'null']}
+    CommerceExecutionProfileResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties: {data: {$ref: '#/components/schemas/CommerceExecutionProfileDetailResource'}, meta: {$ref: '#/components/schemas/ResponseMeta'}}
+    CommerceExecutionProfileListResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties: {data: {type: array, items: {$ref: '#/components/schemas/CommerceExecutionProfileResource'}}, meta: {$ref: '#/components/schemas/MarketPageMeta'}}

@@ -1676,6 +1676,28 @@ export interface CommerceAdapterDispatchListResponse { data: CommerceAdapterDisp
 export interface CommerceExecutionTicketResponse { data: CommerceExecutionTicketResource; meta: ResponseMeta }
 export interface CommerceExecutionTicketListResponse { data: CommerceExecutionTicketSummaryResource[]; meta: MarketPageMeta }
 
+export type CommerceExecutionProfileAuthMode = "NONE" | "BEARER_TOKEN";
+export type CommerceExecutionProfileStatus = "DRAFT" | "READY" | "PENDING_REVIEW" | "ACTIVE" | "REJECTED" | "DISABLED";
+export interface CreateCommerceExecutionProfileRequest {
+  targetKey: string; operationKey: string; host: string; path: string; authMode: CommerceExecutionProfileAuthMode; credentialRef?: string | null; requestBuilderKey: string; responseParserKey: string; requestTimeoutMs?: number; maxRequestBytes?: number; maxResponseBytes?: number; ownerMemberId: string;
+}
+export interface UpdateCommerceExecutionProfileRequest {
+  targetKey?: string; operationKey?: string; host?: string; path?: string; authMode?: CommerceExecutionProfileAuthMode; credentialRef?: string | null; requestBuilderKey?: string; responseParserKey?: string; requestTimeoutMs?: number; maxRequestBytes?: number; maxResponseBytes?: number; ownerMemberId?: string;
+}
+export interface CommerceExecutionProfileReasonRequest { reason: string }
+export interface CommerceExecutionProfileResource {
+  id: string; targetKey: string; operationKey: string; authMode: CommerceExecutionProfileAuthMode; credentialConfigured: boolean; status: CommerceExecutionProfileStatus; version: number; contentHash: string; createdAt: string; updatedAt: string;
+}
+export interface CommerceExecutionProfileDetailResource extends CommerceExecutionProfileResource {
+  host: string; port: 443; path: string; requestBuilderKey: string; responseParserKey: string; requestTimeoutMs: number; maxRequestBytes: number; maxResponseBytes: number; ownerMemberId: string; reviewedByMemberId: string | null; reviewReason: string | null; activatedAt: string | null; rejectedAt: string | null; disabledAt: string | null; disableReason: string | null;
+}
+export interface CommerceExecutionProfileCommandResponse {
+  data: { id: string; resourceType: "COMMERCE_EXECUTION_PROFILE"; status: CommerceExecutionProfileStatus; version: number; contentHash: string };
+  meta: ResponseMeta;
+}
+export interface CommerceExecutionProfileResponse { data: CommerceExecutionProfileDetailResource; meta: ResponseMeta }
+export interface CommerceExecutionProfileListResponse { data: CommerceExecutionProfileResource[]; meta: MarketPageMeta }
+
 export interface SystemInfoResponse {
   data: {
     version: string;

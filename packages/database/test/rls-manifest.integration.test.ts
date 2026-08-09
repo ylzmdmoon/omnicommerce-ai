@@ -360,6 +360,19 @@ describe("CW-004A RLS manifest", () => {
     ]);
   });
 
+  it("covers the CW-004F-D2B Execution Attempt table with a forced runtime-role policy", async () => {
+    expect(RLS_MANIFEST.filter(({ table }) => table === "commerce_execution_attempt")).toEqual([
+      { table: "commerce_execution_attempt", tenantColumn: "organization_id", policy: "tenant_isolation_commerce_execution_attempt" }
+    ]);
+    const rows = await prisma.$queryRaw<Array<{ table: string; enabled: boolean; forced: boolean; command: string; roles: string[] }>>`
+      SELECT c.relname AS "table",c.relrowsecurity AS "enabled",c.relforcerowsecurity AS "forced",p.cmd AS "command",p.roles AS "roles"
+      FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+      JOIN pg_policies p ON p.schemaname=n.nspname AND p.tablename=c.relname
+      WHERE n.nspname='public' AND c.relname='commerce_execution_attempt'
+    `;
+    expect(rows).toEqual([{ table: "commerce_execution_attempt", enabled: true, forced: true, command: "ALL", roles: [RLS_POLICY_ROLE] }]);
+  });
+
   it("uses a non-owner, non-superuser, non-BYPASSRLS policy role", async () => {
     const roles = await prisma.$queryRaw<
       Array<{

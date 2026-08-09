@@ -112,15 +112,15 @@ afterAll(async () => {
 }, 120_000);
 
 describe("CW-004F-D2A Execution Profile foundation", () => {
-  it("installs one D2A migration, three permissions and one FORCE-RLS table without an execution runtime", async () => {
+  it("retains exactly one D2A migration, three permissions and one FORCE-RLS configuration table after D2B", async () => {
     const migrations = await prisma.$queryRaw<Array<{ name: string }>>`SELECT migration_name name FROM _prisma_migrations WHERE finished_at IS NOT NULL ORDER BY migration_name`;
-    expect(migrations).toHaveLength(34);
+    expect(migrations).toHaveLength(35);
     expect(migrations.filter(({ name }) => name === "20260808000100_cw004fd2a_execution_profile_foundation")).toHaveLength(1);
     expect(await prisma.permission.count({ where: { key: { in: ["commerce-execution-config:view", "commerce-execution-config:manage", "commerce-execution-config:review"] } } })).toBe(3);
     const rls = await prisma.$queryRaw<Array<{ enabled: boolean; forced: boolean }>>`SELECT relrowsecurity enabled,relforcerowsecurity forced FROM pg_class WHERE relname='commerce_execution_profile'`;
     expect(rls).toEqual([{ enabled: true, forced: true }]);
     const schema = readFileSync(fileURLToPath(new URL("../../../prisma/schema.prisma", import.meta.url)), "utf8");
-    for (const forbidden of ["model Credential", "model Secret", "model ExecutionAttempt", "model ExternalResponse", "model ExecutionWorker", "model RetryPolicy"]) expect(schema).not.toContain(forbidden);
+    for (const forbidden of ["model Credential", "model Secret", "model ExecutionWorker", "model RetryPolicy"]) expect(schema).not.toContain(forbidden);
   });
 
   it("creates, canonicalizes and replays one DRAFT with all five Kernel records", async () => {

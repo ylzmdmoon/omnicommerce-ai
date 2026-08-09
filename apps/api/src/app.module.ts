@@ -9,6 +9,7 @@ import { CorrelationMiddleware } from "./correlation.middleware.js";
 import { CommerceBoundaryModule } from "./commerce-boundary/commerce-boundary.module.js";
 import { CommerceDispatchModule } from "./commerce-dispatch/commerce-dispatch.module.js";
 import { CommerceExecutionModule } from "./commerce-execution/commerce-execution.module.js";
+import { CommerceExecutionRuntimeModule } from "./commerce-execution-runtime/commerce-execution-runtime.module.js";
 import { CommercialCatalogModule } from "./commercial-catalog/commercial-catalog.module.js";
 import { DependencyHealthService } from "./dependency-health.service.js";
 import { HealthController } from "./health.controller.js";
@@ -40,7 +41,8 @@ import { SystemController } from "./system.controller.js";
     PricingCapacityModule,
     OrderCommitmentModule,
     CommerceDispatchModule,
-    CommerceExecutionModule
+    CommerceExecutionModule,
+    CommerceExecutionRuntimeModule
   ],
   controllers: [HealthController, SystemController],
   providers: [

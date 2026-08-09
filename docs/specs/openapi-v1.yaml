@@ -1989,6 +1989,23 @@ paths:
       operationId: getCommerceExecutionTicket
       parameters: [{$ref: '#/components/parameters/ResourceId'}]
       responses: {'200': {$ref: '#/components/responses/ExecutionTicketFound'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-execution-tickets/{id}/execute-once:
+    post:
+      operationId: executeCommerceExecutionTicketOnce
+      description: Claims one permanent Attempt and permits at most one pinned HTTPS POST; no automatic retry is performed and uncertain post-send outcomes become UNKNOWN.
+      parameters: [{$ref: '#/components/parameters/ResourceId'}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}
+      responses: {'200': {$ref: '#/components/responses/ExecutionAttemptFound'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-execution-attempts/{id}:
+    get:
+      operationId: getCommerceExecutionAttempt
+      parameters: [{$ref: '#/components/parameters/ResourceId'}]
+      responses: {'200': {$ref: '#/components/responses/ExecutionAttemptFound'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-execution-tickets/{id}/attempt:
+    get:
+      operationId: getCommerceExecutionTicketAttempt
+      parameters: [{$ref: '#/components/parameters/ResourceId'}]
+      responses: {'200': {$ref: '#/components/responses/ExecutionAttemptFound'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
   /api/v1/commerce-execution-profiles:
     post:
       operationId: createCommerceExecutionProfile
@@ -2134,6 +2151,10 @@ components:
       description: One internal execution authorization ticket; QUEUED does not mean executed.
       headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
       content: {application/json: {schema: {$ref: '#/components/schemas/CommerceExecutionTicketResponse'}}}
+    ExecutionAttemptFound:
+      description: Redacted permanent execution Attempt result; lease, resolved address, credentials, headers and bodies are never represented.
+      headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/CommerceExecutionAttemptResponse'}}}
     ExecutionProfileCommandCreated:
       description: Execution Profile created atomically with Kernel records; no credential lookup or network activity occurs.
       headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
@@ -5091,7 +5112,7 @@ components:
         id: {type: string, format: uuid}
         dispatchId: {type: string, format: uuid}
         ticketKey: {type: string}
-        status: {type: string, enum: [QUEUED, CANCELLED]}
+        status: {type: string, enum: [QUEUED, RUNNING, SUCCEEDED, FAILED, UNKNOWN, CANCELLED]}
         version: {type: integer, minimum: 1}
         dispatchVersion: {type: integer, minimum: 1}
         dispatchContentHash: {type: string, pattern: '^[0-9a-f]{64}$'}
@@ -5110,7 +5131,7 @@ components:
         id: {type: string, format: uuid}
         dispatchId: {type: string, format: uuid}
         ticketKey: {type: string}
-        status: {type: string, enum: [QUEUED, CANCELLED]}
+        status: {type: string, enum: [QUEUED, RUNNING, SUCCEEDED, FAILED, UNKNOWN, CANCELLED]}
         version: {type: integer, minimum: 1}
         queuedAt: {type: string, format: date-time}
         cancelledAt: {oneOf: [{type: string, format: date-time}, {type: 'null'}]}
@@ -5157,6 +5178,35 @@ components:
       additionalProperties: false
       required: [data, meta]
       properties: {data: {type: array, items: {$ref: '#/components/schemas/CommerceExecutionTicketSummaryResource'}}, meta: {$ref: '#/components/schemas/MarketPageMeta'}}
+    CommerceExecutionAttemptResource:
+      type: object
+      additionalProperties: false
+      required: [id, ticketId, dispatchId, executionProfileId, executionProfileVersion, status, version, requestBodyHash, requestBytes, networkStartedAt, responseStatusCode, responseBodyHash, responseBytes, externalReference, resultCode, claimedAt, completedAt, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        ticketId: {type: string, format: uuid}
+        dispatchId: {type: string, format: uuid}
+        executionProfileId: {type: string, format: uuid}
+        executionProfileVersion: {type: integer, minimum: 1}
+        status: {type: string, enum: [CLAIMED, IN_FLIGHT, SUCCEEDED, FAILED, UNKNOWN]}
+        version: {type: integer, minimum: 1}
+        requestBodyHash: {type: [string, 'null'], pattern: '^[0-9a-f]{64}$'}
+        requestBytes: {type: [integer, 'null'], minimum: 0}
+        networkStartedAt: {type: [string, 'null'], format: date-time}
+        responseStatusCode: {type: [integer, 'null'], minimum: 100, maximum: 599}
+        responseBodyHash: {type: [string, 'null'], pattern: '^[0-9a-f]{64}$'}
+        responseBytes: {type: [integer, 'null'], minimum: 0}
+        externalReference: {type: [string, 'null'], minLength: 1, maxLength: 200}
+        resultCode: {type: [string, 'null'], pattern: '^[A-Z][A-Z0-9_]{0,99}$'}
+        claimedAt: {type: string, format: date-time}
+        completedAt: {type: [string, 'null'], format: date-time}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    CommerceExecutionAttemptResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties: {data: {$ref: '#/components/schemas/CommerceExecutionAttemptResource'}, meta: {$ref: '#/components/schemas/ResponseMeta'}}
     CreateCommerceExecutionProfileRequest:
       type: object
       additionalProperties: false

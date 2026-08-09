@@ -1646,7 +1646,7 @@ export interface CommerceCapacityReservationListResponse { data: CommerceCapacit
 
 export type CommerceAdapterDispatchStatus = "DRAFT" | "READY" | "PENDING_REVIEW" | "APPROVED" | "REJECTED" | "QUEUED" | "CANCELLED";
 export type CommerceAdapterDispatchLineStatus = "ACTIVE" | "REMOVED";
-export type CommerceExecutionTicketStatus = "QUEUED" | "CANCELLED";
+export type CommerceExecutionTicketStatus = "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED" | "UNKNOWN" | "CANCELLED";
 export interface CreateCommerceAdapterDispatchRequest { orderId: string; adapterRequestId: string; dispatchKey: string; operationKey: string; targetKey: string; dispatchParameters: Record<string, unknown>; ownerMemberId: string }
 export interface UpdateCommerceAdapterDispatchRequest { dispatchKey?: string; operationKey?: string; targetKey?: string; dispatchParameters?: Record<string, unknown>; ownerMemberId?: string }
 export interface AddCommerceAdapterDispatchLineRequest { orderLineId: string }
@@ -1661,6 +1661,34 @@ export interface CommerceAdapterDispatchLineResource {
 export interface CommerceExecutionTicketResource {
   id: string; dispatchId: string; ticketKey: string; status: CommerceExecutionTicketStatus; version: number; dispatchVersion: number; dispatchContentHash: string; dispatchManifestHash: string; ticketHash: string; queuedAt: string; cancelledAt: string | null; cancellationReason: string | null; createdAt: string; updatedAt: string;
 }
+
+export type CommerceExecutionAttemptStatus = "CLAIMED" | "IN_FLIGHT" | "SUCCEEDED" | "FAILED" | "UNKNOWN";
+export interface CommerceExecutionAttemptResource {
+  id: string;
+  ticketId: string;
+  dispatchId: string;
+  executionProfileId: string;
+  executionProfileVersion: number;
+  status: CommerceExecutionAttemptStatus;
+  version: number;
+  requestBodyHash: string | null;
+  requestBytes: number | null;
+  networkStartedAt: string | null;
+  responseStatusCode: number | null;
+  responseBodyHash: string | null;
+  responseBytes: number | null;
+  externalReference: string | null;
+  resultCode: string | null;
+  claimedAt: string;
+  completedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface CommerceExecutionAttemptResponse {
+  data: CommerceExecutionAttemptResource;
+  meta: ResponseMeta;
+}
+export type CommerceExecutionAttemptCommandResponse = CommerceExecutionAttemptResponse;
 export interface CommerceExecutionTicketSummaryResource {
   id: string; dispatchId: string; ticketKey: string; status: CommerceExecutionTicketStatus; version: number; queuedAt: string; cancelledAt: string | null; createdAt: string; updatedAt: string;
 }

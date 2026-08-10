@@ -1,0 +1,18 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+import { load } from "js-yaml";
+import { describe, expect, it } from "vitest";
+import { z } from "zod";
+
+const document = z.record(z.string(), z.unknown()).parse(load(readFileSync(fileURLToPath(new URL("../../../../docs/specs/openapi-v1.yaml", import.meta.url)), "utf8")));
+const object = (value: unknown): Record<string, unknown> => z.record(z.string(), z.unknown()).parse(value);
+const paths = object(document.paths); const components = object(document.components); const schemas = object(components.schemas); const responses = object(components.responses);
+const reconciliationPaths = ["/api/v1/commerce-execution-tickets/{ticketId}/reconciliation-case","/api/v1/commerce-execution-reconciliation-cases/{caseId}","/api/v1/commerce-execution-reconciliation-cases/{caseId}/evidence","/api/v1/commerce-execution-reconciliation-cases/{caseId}/resolve"] as const;
+
+describe("CW-004F-D3A reconciliation OpenAPI", () => {
+  it("publishes exactly six D3A operations with unique operationIds", () => { const ids = reconciliationPaths.flatMap((path) => Object.values(object(paths[path])).map((operation) => object(operation).operationId)); expect(ids).toHaveLength(6); expect(new Set(ids).size).toBe(6); });
+  it("requires Idempotency-Key and strong If-Match on all three commands", () => { const commands = [object(paths[reconciliationPaths[0]]).post,object(paths[reconciliationPaths[2]]).post,object(paths[reconciliationPaths[3]]).post]; for (const operation of commands) { const value = JSON.stringify(operation); expect(value).toContain("#/components/parameters/IdempotencyKey"); expect(value).toContain("#/components/parameters/IfMatch"); for (const name of ["BadRequest","Unauthorized","Forbidden","NotFound","Conflict","ValidationFailed"]) expect(value).toContain(`#/components/responses/${name}`); } expect(JSON.stringify(commands[0])).toContain("#/components/requestBodies/EmptyCommand"); });
+  it("locks Case, Evidence, outcome and server resolution code enums", () => { const caseSchema = JSON.stringify(schemas.CommerceExecutionReconciliationCaseResource); for (const value of ["OPEN","RESOLVED_SUCCEEDED","RESOLVED_FAILED","CONFIRMED_SUCCEEDED","CONFIRMED_FAILED"]) expect(caseSchema).toContain(value); const evidence = JSON.stringify(schemas.RecordCommerceExecutionReconciliationEvidenceRequest); for (const value of ["PARTNER_PORTAL","PARTNER_SUPPORT","INTERNAL_SYSTEM","OPERATOR_OBSERVATION","SUCCEEDED","FAILED","NOT_FOUND","INDETERMINATE"]) expect(evidence).toContain(value); const resolve = object(schemas.ResolveCommerceExecutionReconciliationCaseRequest); expect(JSON.stringify(resolve)).not.toContain("resolutionCode"); });
+  it("documents strong ETag/no-store and strictly excludes D2B transport internals", () => { for (const name of ["ReconciliationCaseFound","ReconciliationEvidenceRecorded","ReconciliationEvidenceCollection"]) { const value = JSON.stringify(responses[name]); expect(value).toContain("ETag"); expect(value).toContain("no-store"); } const surface = JSON.stringify(reconciliationPaths.map((path)=>paths[path])).toLowerCase(); const resources = JSON.stringify([schemas.CommerceExecutionReconciliationCaseResource,schemas.CommerceExecutionReconciliationEvidenceResource]).toLowerCase(); for (const forbidden of ["resolvedaddress","leaseowner","leasetoken","leaseuntil","credentialref","authorization","requestbodyhash","responsebodyhash","rawbody","headers","cookies"]) { expect(surface).not.toContain(forbidden); expect(resources).not.toContain(forbidden); } expect(surface).toContain("no network"); });
+});

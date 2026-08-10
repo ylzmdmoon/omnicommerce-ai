@@ -10,6 +10,7 @@ import { CommerceBoundaryModule } from "./commerce-boundary/commerce-boundary.mo
 import { CommerceDispatchModule } from "./commerce-dispatch/commerce-dispatch.module.js";
 import { CommerceExecutionModule } from "./commerce-execution/commerce-execution.module.js";
 import { CommerceExecutionRuntimeModule } from "./commerce-execution-runtime/commerce-execution-runtime.module.js";
+import { CommerceExecutionReconciliationModule } from "./commerce-execution-reconciliation/commerce-execution-reconciliation.module.js";
 import { CommercialCatalogModule } from "./commercial-catalog/commercial-catalog.module.js";
 import { DependencyHealthService } from "./dependency-health.service.js";
 import { HealthController } from "./health.controller.js";
@@ -42,7 +43,8 @@ import { SystemController } from "./system.controller.js";
     OrderCommitmentModule,
     CommerceDispatchModule,
     CommerceExecutionModule,
-    CommerceExecutionRuntimeModule
+    CommerceExecutionRuntimeModule,
+    CommerceExecutionReconciliationModule
   ],
   controllers: [HealthController, SystemController],
   providers: [

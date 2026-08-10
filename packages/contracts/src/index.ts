@@ -1646,7 +1646,7 @@ export interface CommerceCapacityReservationListResponse { data: CommerceCapacit
 
 export type CommerceAdapterDispatchStatus = "DRAFT" | "READY" | "PENDING_REVIEW" | "APPROVED" | "REJECTED" | "QUEUED" | "CANCELLED";
 export type CommerceAdapterDispatchLineStatus = "ACTIVE" | "REMOVED";
-export type CommerceExecutionTicketStatus = "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED" | "UNKNOWN" | "CANCELLED";
+export type CommerceExecutionTicketStatus = "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED" | "UNKNOWN" | "RECONCILED_SUCCEEDED" | "RECONCILED_FAILED" | "CANCELLED";
 export interface CreateCommerceAdapterDispatchRequest { orderId: string; adapterRequestId: string; dispatchKey: string; operationKey: string; targetKey: string; dispatchParameters: Record<string, unknown>; ownerMemberId: string }
 export interface UpdateCommerceAdapterDispatchRequest { dispatchKey?: string; operationKey?: string; targetKey?: string; dispatchParameters?: Record<string, unknown>; ownerMemberId?: string }
 export interface AddCommerceAdapterDispatchLineRequest { orderLineId: string }
@@ -1689,6 +1689,57 @@ export interface CommerceExecutionAttemptResponse {
   meta: ResponseMeta;
 }
 export type CommerceExecutionAttemptCommandResponse = CommerceExecutionAttemptResponse;
+
+export type CommerceExecutionReconciliationCaseStatus = "OPEN" | "RESOLVED_SUCCEEDED" | "RESOLVED_FAILED";
+export type CommerceExecutionReconciliationEvidenceSourceType = "PARTNER_PORTAL" | "PARTNER_SUPPORT" | "INTERNAL_SYSTEM" | "OPERATOR_OBSERVATION";
+export type CommerceExecutionReconciliationObservedOutcome = "SUCCEEDED" | "FAILED" | "NOT_FOUND" | "INDETERMINATE";
+export type CommerceExecutionReconciliationResolutionCode = "CONFIRMED_SUCCEEDED" | "CONFIRMED_FAILED";
+export interface RecordCommerceExecutionReconciliationEvidenceRequest {
+  sourceType: CommerceExecutionReconciliationEvidenceSourceType;
+  observedOutcome: CommerceExecutionReconciliationObservedOutcome;
+  observedAt: string;
+  externalReference?: string | null;
+  sourceReference: string;
+  summary: string;
+}
+export interface ResolveCommerceExecutionReconciliationCaseRequest {
+  outcome: "SUCCEEDED" | "FAILED";
+  resolutionReason: string;
+  resolvedExternalReference?: string | null;
+}
+export interface CommerceExecutionReconciliationCaseResource {
+  id: string;
+  ticketId: string;
+  attemptId: string;
+  status: CommerceExecutionReconciliationCaseStatus;
+  version: number;
+  evidenceCount: number;
+  evidenceSetHash: string;
+  resolutionCode: CommerceExecutionReconciliationResolutionCode | null;
+  resolutionReason: string | null;
+  resolvedExternalReference: string | null;
+  openedAt: string;
+  resolvedAt: string | null;
+  contentHash: string;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface CommerceExecutionReconciliationEvidenceResource {
+  id: string;
+  caseId: string;
+  sourceType: CommerceExecutionReconciliationEvidenceSourceType;
+  observedOutcome: CommerceExecutionReconciliationObservedOutcome;
+  observedAt: string;
+  externalReference: string | null;
+  sourceReference: string;
+  summary: string;
+  version: 1;
+  contentHash: string;
+  createdAt: string;
+}
+export interface CommerceExecutionReconciliationCaseResponse { data: CommerceExecutionReconciliationCaseResource; meta: ResponseMeta }
+export interface CommerceExecutionReconciliationEvidenceCommandResponse { data: CommerceExecutionReconciliationEvidenceResource; meta: ResponseMeta & { caseVersion: number; evidenceSetHash: string } }
+export interface CommerceExecutionReconciliationEvidenceListResponse { data: CommerceExecutionReconciliationEvidenceResource[]; meta: ResponseMeta & { caseVersion: number; evidenceSetHash: string } }
 export interface CommerceExecutionTicketSummaryResource {
   id: string; dispatchId: string; ticketKey: string; status: CommerceExecutionTicketStatus; version: number; queuedAt: string; cancelledAt: string | null; createdAt: string; updatedAt: string;
 }

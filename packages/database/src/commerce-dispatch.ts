@@ -22,7 +22,7 @@ const EVENT_SOURCE = "/omnicommerce/commerce-dispatch";
 
 export type DispatchStatus = "DRAFT" | "READY" | "PENDING_REVIEW" | "APPROVED" | "REJECTED" | "QUEUED" | "CANCELLED";
 export type DispatchLineStatus = "ACTIVE" | "REMOVED";
-export type ExecutionTicketStatus = "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED" | "UNKNOWN" | "CANCELLED";
+export type ExecutionTicketStatus = "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED" | "UNKNOWN" | "RECONCILED_SUCCEEDED" | "RECONCILED_FAILED" | "CANCELLED";
 export interface CreateCommerceAdapterDispatchInput { orderId: string; adapterRequestId: string; dispatchKey: string; operationKey: string; targetKey: string; dispatchParameters: unknown; ownerMemberId: string }
 export interface UpdateCommerceAdapterDispatchInput { id: string; expectedVersion: number; dispatchKey?: string; operationKey?: string; targetKey?: string; dispatchParameters?: unknown; ownerMemberId?: string }
 export interface AddCommerceAdapterDispatchLineInput { dispatchId: string; expectedVersion: number; orderLineId: string }

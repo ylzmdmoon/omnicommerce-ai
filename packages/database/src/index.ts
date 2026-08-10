@@ -517,3 +517,25 @@ export {
   type FailExecutionPreflightInput,
   type MarkExecutionInFlightInput
 } from "./commerce-execution-runtime.js";
+export {
+  getCommerceExecutionReconciliationCase,
+  getCommerceExecutionReconciliationCaseForTicket,
+  getCommerceExecutionReconciliationEvidence,
+  listCommerceExecutionReconciliationEvidence,
+  mapReconciliationDatabaseError,
+  openCommerceExecutionReconciliationCase,
+  recordCommerceExecutionReconciliationEvidence,
+  ReconciliationConflictError,
+  ReconciliationNotFoundError,
+  ReconciliationValidationError,
+  resolveCommerceExecutionReconciliationCase,
+  type OpenCommerceExecutionReconciliationCaseInput,
+  type ReconciliationCaseStatus,
+  type ReconciliationCommandResult,
+  type ReconciliationEvidencePage,
+  type ReconciliationEvidenceSourceType,
+  type ReconciliationObservedOutcome,
+  type ReconciliationOutcome,
+  type RecordCommerceExecutionReconciliationEvidenceInput,
+  type ResolveCommerceExecutionReconciliationCaseInput
+} from "./commerce-execution-reconciliation.js";

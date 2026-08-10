@@ -2006,6 +2006,40 @@ paths:
       operationId: getCommerceExecutionTicketAttempt
       parameters: [{$ref: '#/components/parameters/ResourceId'}]
       responses: {'200': {$ref: '#/components/responses/ExecutionAttemptFound'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-execution-tickets/{ticketId}/reconciliation-case:
+    post:
+      operationId: openCommerceExecutionReconciliationCase
+      description: Opens the one permanent governance Case for an UNKNOWN Ticket and its permanent UNKNOWN Attempt; no network, retry or resend occurs.
+      parameters: [{name: ticketId, in: path, required: true, schema: {type: string, format: uuid}}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}
+      responses: {'201': {$ref: '#/components/responses/ReconciliationCaseFound'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+    get:
+      operationId: getCommerceExecutionReconciliationCaseForTicket
+      parameters: [{name: ticketId, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses: {'200': {$ref: '#/components/responses/ReconciliationCaseFound'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-execution-reconciliation-cases/{caseId}:
+    get:
+      operationId: getCommerceExecutionReconciliationCase
+      parameters: [{name: caseId, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses: {'200': {$ref: '#/components/responses/ReconciliationCaseFound'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-execution-reconciliation-cases/{caseId}/evidence:
+    post:
+      operationId: recordCommerceExecutionReconciliationEvidence
+      description: Appends one immutable structured Evidence record to an OPEN Case; raw HTTP material and secrets are forbidden.
+      parameters: [{name: caseId, in: path, required: true, schema: {type: string, format: uuid}}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {$ref: '#/components/requestBodies/ReconciliationEvidence'}
+      responses: {'201': {$ref: '#/components/responses/ReconciliationEvidenceRecorded'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+    get:
+      operationId: listCommerceExecutionReconciliationEvidence
+      parameters: [{name: caseId, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses: {'200': {$ref: '#/components/responses/ReconciliationEvidenceCollection'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-execution-reconciliation-cases/{caseId}/resolve:
+    post:
+      operationId: resolveCommerceExecutionReconciliationCase
+      description: Applies one evidence-backed governed Resolution, updates only the Ticket to RECONCILED_* and permanently leaves its Attempt UNKNOWN; no network occurs.
+      parameters: [{name: caseId, in: path, required: true, schema: {type: string, format: uuid}}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {$ref: '#/components/requestBodies/ReconciliationResolution'}
+      responses: {'200': {$ref: '#/components/responses/ReconciliationCaseFound'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
   /api/v1/commerce-execution-profiles:
     post:
       operationId: createCommerceExecutionProfile
@@ -2126,6 +2160,16 @@ components:
       content:
         application/json:
           schema: {$ref: '#/components/schemas/CommerceExecutionProfileReasonRequest'}
+    ReconciliationEvidence:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/RecordCommerceExecutionReconciliationEvidenceRequest'}
+    ReconciliationResolution:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ResolveCommerceExecutionReconciliationCaseRequest'}
   responses:
     DispatchCommandCreated:
       description: Dispatch or Dispatch Line created atomically with Audit, Revision, Outbox and Idempotency; no external execution occurs.
@@ -2155,6 +2199,18 @@ components:
       description: Redacted permanent execution Attempt result; lease, resolved address, credentials, headers and bodies are never represented.
       headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
       content: {application/json: {schema: {$ref: '#/components/schemas/CommerceExecutionAttemptResponse'}}}
+    ReconciliationCaseFound:
+      description: Governed no-network Reconciliation Case state; Attempt transport, lease, address, credentials, headers and bodies are never represented.
+      headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/CommerceExecutionReconciliationCaseResponse'}}}
+    ReconciliationEvidenceRecorded:
+      description: Immutable structured Evidence recorded with the resulting Case version and deterministic Evidence Set hash.
+      headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/CommerceExecutionReconciliationEvidenceCommandResponse'}}}
+    ReconciliationEvidenceCollection:
+      description: Stable Case Evidence order with no raw HTTP response, headers, cookies, credentials or secret material.
+      headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/CommerceExecutionReconciliationEvidenceListResponse'}}}
     ExecutionProfileCommandCreated:
       description: Execution Profile created atomically with Kernel records; no credential lookup or network activity occurs.
       headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
@@ -5112,7 +5168,7 @@ components:
         id: {type: string, format: uuid}
         dispatchId: {type: string, format: uuid}
         ticketKey: {type: string}
-        status: {type: string, enum: [QUEUED, RUNNING, SUCCEEDED, FAILED, UNKNOWN, CANCELLED]}
+        status: {type: string, enum: [QUEUED, RUNNING, SUCCEEDED, FAILED, UNKNOWN, RECONCILED_SUCCEEDED, RECONCILED_FAILED, CANCELLED]}
         version: {type: integer, minimum: 1}
         dispatchVersion: {type: integer, minimum: 1}
         dispatchContentHash: {type: string, pattern: '^[0-9a-f]{64}$'}
@@ -5131,7 +5187,7 @@ components:
         id: {type: string, format: uuid}
         dispatchId: {type: string, format: uuid}
         ticketKey: {type: string}
-        status: {type: string, enum: [QUEUED, RUNNING, SUCCEEDED, FAILED, UNKNOWN, CANCELLED]}
+        status: {type: string, enum: [QUEUED, RUNNING, SUCCEEDED, FAILED, UNKNOWN, RECONCILED_SUCCEEDED, RECONCILED_FAILED, CANCELLED]}
         version: {type: integer, minimum: 1}
         queuedAt: {type: string, format: date-time}
         cancelledAt: {oneOf: [{type: string, format: date-time}, {type: 'null'}]}
@@ -5207,6 +5263,84 @@ components:
       additionalProperties: false
       required: [data, meta]
       properties: {data: {$ref: '#/components/schemas/CommerceExecutionAttemptResource'}, meta: {$ref: '#/components/schemas/ResponseMeta'}}
+    RecordCommerceExecutionReconciliationEvidenceRequest:
+      type: object
+      additionalProperties: false
+      required: [sourceType, observedOutcome, observedAt, sourceReference, summary]
+      properties:
+        sourceType: {type: string, enum: [PARTNER_PORTAL, PARTNER_SUPPORT, INTERNAL_SYSTEM, OPERATOR_OBSERVATION]}
+        observedOutcome: {type: string, enum: [SUCCEEDED, FAILED, NOT_FOUND, INDETERMINATE]}
+        observedAt: {type: string, format: date-time}
+        externalReference: {type: [string, 'null'], minLength: 1, maxLength: 200}
+        sourceReference: {type: string, minLength: 1, maxLength: 256, pattern: '^[A-Za-z0-9][A-Za-z0-9._:/-]{0,255}$', description: Safe opaque ASCII reference without query-string delimiters or credentials.}
+        summary: {type: string, minLength: 1, maxLength: 1000, description: Internal Case Evidence summary excluded from Audit and Outbox.}
+    ResolveCommerceExecutionReconciliationCaseRequest:
+      type: object
+      additionalProperties: false
+      required: [outcome, resolutionReason]
+      properties:
+        outcome: {type: string, enum: [SUCCEEDED, FAILED]}
+        resolutionReason: {type: string, minLength: 1, maxLength: 2000, description: Internal governance reason excluded from Audit and Outbox.}
+        resolvedExternalReference: {type: [string, 'null'], minLength: 1, maxLength: 200, description: Must exactly match current Case Evidence when supplied.}
+    CommerceExecutionReconciliationCaseResource:
+      type: object
+      additionalProperties: false
+      required: [id, ticketId, attemptId, status, version, evidenceCount, evidenceSetHash, resolutionCode, resolutionReason, resolvedExternalReference, openedAt, resolvedAt, contentHash, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        ticketId: {type: string, format: uuid}
+        attemptId: {type: string, format: uuid}
+        status: {type: string, enum: [OPEN, RESOLVED_SUCCEEDED, RESOLVED_FAILED]}
+        version: {type: integer, minimum: 1}
+        evidenceCount: {type: integer, minimum: 0}
+        evidenceSetHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+        resolutionCode: {type: [string, 'null'], enum: [CONFIRMED_SUCCEEDED, CONFIRMED_FAILED, null]}
+        resolutionReason: {type: [string, 'null'], minLength: 1, maxLength: 2000}
+        resolvedExternalReference: {type: [string, 'null'], minLength: 1, maxLength: 200}
+        openedAt: {type: string, format: date-time}
+        resolvedAt: {type: [string, 'null'], format: date-time}
+        contentHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    CommerceExecutionReconciliationEvidenceResource:
+      type: object
+      additionalProperties: false
+      required: [id, caseId, sourceType, observedOutcome, observedAt, externalReference, sourceReference, summary, version, contentHash, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        caseId: {type: string, format: uuid}
+        sourceType: {type: string, enum: [PARTNER_PORTAL, PARTNER_SUPPORT, INTERNAL_SYSTEM, OPERATOR_OBSERVATION]}
+        observedOutcome: {type: string, enum: [SUCCEEDED, FAILED, NOT_FOUND, INDETERMINATE]}
+        observedAt: {type: string, format: date-time}
+        externalReference: {type: [string, 'null'], minLength: 1, maxLength: 200}
+        sourceReference: {type: string, minLength: 1, maxLength: 256, pattern: '^[A-Za-z0-9][A-Za-z0-9._:/-]{0,255}$'}
+        summary: {type: string, minLength: 1, maxLength: 1000}
+        version: {type: integer, const: 1}
+        contentHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+        createdAt: {type: string, format: date-time}
+    CommerceExecutionReconciliationEvidenceMeta:
+      type: object
+      additionalProperties: false
+      required: [correlationId, caseVersion, evidenceSetHash]
+      properties:
+        correlationId: {type: string, format: uuid}
+        caseVersion: {type: integer, minimum: 1}
+        evidenceSetHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+    CommerceExecutionReconciliationCaseResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties: {data: {$ref: '#/components/schemas/CommerceExecutionReconciliationCaseResource'}, meta: {$ref: '#/components/schemas/ResponseMeta'}}
+    CommerceExecutionReconciliationEvidenceCommandResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties: {data: {$ref: '#/components/schemas/CommerceExecutionReconciliationEvidenceResource'}, meta: {$ref: '#/components/schemas/CommerceExecutionReconciliationEvidenceMeta'}}
+    CommerceExecutionReconciliationEvidenceListResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties: {data: {type: array, items: {$ref: '#/components/schemas/CommerceExecutionReconciliationEvidenceResource'}}, meta: {$ref: '#/components/schemas/CommerceExecutionReconciliationEvidenceMeta'}}
     CreateCommerceExecutionProfileRequest:
       type: object
       additionalProperties: false

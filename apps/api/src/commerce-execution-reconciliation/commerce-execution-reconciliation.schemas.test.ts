@@ -1,0 +1,8 @@
+import { describe, expect, it } from "vitest";
+
+import { emptyReconciliationCommandSchema, recordReconciliationEvidenceSchema, resolveReconciliationCaseSchema } from "./commerce-execution-reconciliation.schemas.js";
+
+describe("CW-004F-D3A reconciliation request schemas", () => {
+  it("accepts exact governed Evidence and Resolution bodies", () => { expect(recordReconciliationEvidenceSchema.safeParse({ sourceType: "PARTNER_PORTAL", observedOutcome: "SUCCEEDED", observedAt: "2026-08-09T01:02:03.000Z", externalReference: "REMOTE-1", sourceReference: "portal/order/REMOTE-1", summary: "Partner portal confirms success." }).success).toBe(true); expect(resolveReconciliationCaseSchema.safeParse({ outcome: "FAILED", resolutionReason: "Partner support confirms a failed operation." }).success).toBe(true); expect(emptyReconciliationCommandSchema.safeParse({}).success).toBe(true); });
+  it("rejects query-string references, controls, unknown fields and unbounded text", () => { expect(recordReconciliationEvidenceSchema.safeParse({ sourceType: "PARTNER_PORTAL", observedOutcome: "NOT_FOUND", observedAt: "2026-08-09T01:02:03.000Z", sourceReference: "portal?id=secret", summary: "Not found." }).success).toBe(false); expect(recordReconciliationEvidenceSchema.safeParse({ sourceType: "PARTNER_PORTAL", observedOutcome: "FAILED", observedAt: "2026-08-09T01:02:03.000Z", sourceReference: "portal/order", summary: "bad\nsummary" }).success).toBe(false); expect(resolveReconciliationCaseSchema.safeParse({ outcome: "SUCCEEDED", resolutionReason: "x".repeat(2001) }).success).toBe(false); expect(emptyReconciliationCommandSchema.safeParse({ retry: true }).success).toBe(false); });
+});

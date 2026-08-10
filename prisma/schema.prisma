@@ -537,6 +537,8 @@ enum CommerceExecutionTicketStatus {
   SUCCEEDED
   FAILED
   UNKNOWN
+  RECONCILED_SUCCEEDED
+  RECONCILED_FAILED
   CANCELLED
 }
 
@@ -546,6 +548,31 @@ enum CommerceExecutionAttemptStatus {
   SUCCEEDED
   FAILED
   UNKNOWN
+}
+
+enum CommerceExecutionReconciliationCaseStatus {
+  OPEN
+  RESOLVED_SUCCEEDED
+  RESOLVED_FAILED
+}
+
+enum CommerceExecutionReconciliationEvidenceSourceType {
+  PARTNER_PORTAL
+  PARTNER_SUPPORT
+  INTERNAL_SYSTEM
+  OPERATOR_OBSERVATION
+}
+
+enum CommerceExecutionReconciliationObservedOutcome {
+  SUCCEEDED
+  FAILED
+  NOT_FOUND
+  INDETERMINATE
+}
+
+enum CommerceExecutionReconciliationResolutionCode {
+  CONFIRMED_SUCCEEDED
+  CONFIRMED_FAILED
 }
 
 enum CommerceExecutionProfileAuthMode {
@@ -726,95 +753,97 @@ model AuthSession {
 }
 
 model Organization {
-  id                           String                        @id @default(uuid()) @db.Uuid
-  name                         String
-  legalName                    String?                       @map("legal_name")
-  defaultCurrency              String                        @default("CNY") @map("default_currency")
-  defaultLocale                String                        @default("zh-CN") @map("default_locale")
-  timezone                     String                        @default("Asia/Shanghai")
-  dataRetentionDays            Int?                          @map("data_retention_days")
-  status                       OrganizationStatus            @default(ACTIVE)
-  createdAt                    DateTime                      @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt                    DateTime                      @updatedAt @map("updated_at") @db.Timestamptz(6)
-  rowVersion                   Int                           @default(1) @map("row_version")
-  members                      OrganizationMember[]
-  roles                        Role[]
-  auditEvents                  AuditEvent[]
-  outboxEvents                 OutboxEvent[]
-  entityRevisions              EntityRevision[]
-  idempotencyRecords           IdempotencyRecord[]
-  inboxMessages                InboxMessage[]
-  backgroundJobs               BackgroundJob[]
-  jobAttempts                  JobAttempt[]
-  externalIdentifiers          ExternalIdentifier[]
-  parties                      Party[]
-  facilities                   Facility[]
-  brands                       Brand[]
-  productFamilies              ProductFamily[]
-  productDesigns               ProductDesign[]
-  productDesignRevisions       ProductDesignRevision[]
-  productModels                ProductModel[]
-  productVariants              ProductVariant[]
-  variantAxisValues            VariantAxisValue[]
-  tradeItems                   TradeItem[]
-  attributeDefinitions         AttributeDefinition[]
-  schemaPacks                  SchemaPack[]
-  schemaPackVersions           SchemaPackVersion[]
-  attributeRequirements        AttributeRequirement[]
-  storageObjects               StorageObject[]
-  digitalAssets                DigitalAsset[]
-  assetVersions                AssetVersion[]
-  assetSubjectLinks            AssetSubjectLink[]
-  documents                    Document[]
-  documentVersions             DocumentVersion[]
-  documentRepresentations      DocumentRepresentation[]
-  sourceAnchors                SourceAnchor[]
-  importBatches                ImportBatch[]
-  importRows                   ImportRow[]
-  importCandidates             ImportCandidate[]
-  importIssues                 ImportIssue[]
-  factRecords                  FactRecord[]
-  factRevisions                FactRevision[]
-  evidenceRecords              Evidence[]
-  evidenceRevisions            EvidenceRevision[]
-  factEvidenceLinks            FactEvidenceLink[]
-  evidenceDocumentLinks        EvidenceDocumentLink[]
-  stewardshipAssignments       StewardshipAssignment[]
-  reviewTasks                  ReviewTask[]
-  reviewDecisions              ReviewDecision[]
-  dataQualityIssues            DataQualityIssue[]
-  aiTaskDefinitions            AITaskDefinition[]
-  aiPromptVersions             AIPromptVersion[]
-  aiRuns                       AIRun[]
-  aiContextSnapshots           AIContextSnapshot[]
-  aiOutputCandidates           AIOutputCandidate[]
-  aiUsageRecords               AIUsageRecord[]
-  markets                      Market[]
-  marketSegments               MarketSegment[]
-  marketChannels               Channel[]
-  marketObservations           MarketObservation[]
-  opportunityCandidates        OpportunityCandidate[]
-  opportunityHypotheses        OpportunityHypothesis[]
-  opportunitySupportLinks      OpportunitySupportLink[]
-  opportunityAssessments       OpportunityAssessment[]
-  experiments                  Experiment[]
-  experimentRuns               ExperimentRun[]
-  experimentMeasurements       ExperimentMeasurement[]
-  experimentLearnings          ExperimentLearning[]
-  commerceIntents              CommerceIntent[]
-  commerceAdapterRequests      CommerceAdapterRequest[]
-  commerceCatalogItems         CommerceCatalogItem[]
-  commerceOffers               CommerceOffer[]
-  commercePriceDefinitions     CommercePriceDefinition[]
-  commerceCapacityPlans        CommerceCapacityPlan[]
-  commerceOrders               CommerceOrder[]
-  commerceOrderLines           CommerceOrderLine[]
-  capacityReservations         CommerceCapacityReservation[]
-  commerceAdapterDispatches    CommerceAdapterDispatch[]
-  commerceAdapterDispatchLines CommerceAdapterDispatchLine[]
-  commerceExecutionTickets     CommerceExecutionTicket[]
-  commerceExecutionProfiles    CommerceExecutionProfile[]
-  commerceExecutionAttempts    CommerceExecutionAttempt[]
+  id                                      String                                    @id @default(uuid()) @db.Uuid
+  name                                    String
+  legalName                               String?                                   @map("legal_name")
+  defaultCurrency                         String                                    @default("CNY") @map("default_currency")
+  defaultLocale                           String                                    @default("zh-CN") @map("default_locale")
+  timezone                                String                                    @default("Asia/Shanghai")
+  dataRetentionDays                       Int?                                      @map("data_retention_days")
+  status                                  OrganizationStatus                        @default(ACTIVE)
+  createdAt                               DateTime                                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                               DateTime                                  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  rowVersion                              Int                                       @default(1) @map("row_version")
+  members                                 OrganizationMember[]
+  roles                                   Role[]
+  auditEvents                             AuditEvent[]
+  outboxEvents                            OutboxEvent[]
+  entityRevisions                         EntityRevision[]
+  idempotencyRecords                      IdempotencyRecord[]
+  inboxMessages                           InboxMessage[]
+  backgroundJobs                          BackgroundJob[]
+  jobAttempts                             JobAttempt[]
+  externalIdentifiers                     ExternalIdentifier[]
+  parties                                 Party[]
+  facilities                              Facility[]
+  brands                                  Brand[]
+  productFamilies                         ProductFamily[]
+  productDesigns                          ProductDesign[]
+  productDesignRevisions                  ProductDesignRevision[]
+  productModels                           ProductModel[]
+  productVariants                         ProductVariant[]
+  variantAxisValues                       VariantAxisValue[]
+  tradeItems                              TradeItem[]
+  attributeDefinitions                    AttributeDefinition[]
+  schemaPacks                             SchemaPack[]
+  schemaPackVersions                      SchemaPackVersion[]
+  attributeRequirements                   AttributeRequirement[]
+  storageObjects                          StorageObject[]
+  digitalAssets                           DigitalAsset[]
+  assetVersions                           AssetVersion[]
+  assetSubjectLinks                       AssetSubjectLink[]
+  documents                               Document[]
+  documentVersions                        DocumentVersion[]
+  documentRepresentations                 DocumentRepresentation[]
+  sourceAnchors                           SourceAnchor[]
+  importBatches                           ImportBatch[]
+  importRows                              ImportRow[]
+  importCandidates                        ImportCandidate[]
+  importIssues                            ImportIssue[]
+  factRecords                             FactRecord[]
+  factRevisions                           FactRevision[]
+  evidenceRecords                         Evidence[]
+  evidenceRevisions                       EvidenceRevision[]
+  factEvidenceLinks                       FactEvidenceLink[]
+  evidenceDocumentLinks                   EvidenceDocumentLink[]
+  stewardshipAssignments                  StewardshipAssignment[]
+  reviewTasks                             ReviewTask[]
+  reviewDecisions                         ReviewDecision[]
+  dataQualityIssues                       DataQualityIssue[]
+  aiTaskDefinitions                       AITaskDefinition[]
+  aiPromptVersions                        AIPromptVersion[]
+  aiRuns                                  AIRun[]
+  aiContextSnapshots                      AIContextSnapshot[]
+  aiOutputCandidates                      AIOutputCandidate[]
+  aiUsageRecords                          AIUsageRecord[]
+  markets                                 Market[]
+  marketSegments                          MarketSegment[]
+  marketChannels                          Channel[]
+  marketObservations                      MarketObservation[]
+  opportunityCandidates                   OpportunityCandidate[]
+  opportunityHypotheses                   OpportunityHypothesis[]
+  opportunitySupportLinks                 OpportunitySupportLink[]
+  opportunityAssessments                  OpportunityAssessment[]
+  experiments                             Experiment[]
+  experimentRuns                          ExperimentRun[]
+  experimentMeasurements                  ExperimentMeasurement[]
+  experimentLearnings                     ExperimentLearning[]
+  commerceIntents                         CommerceIntent[]
+  commerceAdapterRequests                 CommerceAdapterRequest[]
+  commerceCatalogItems                    CommerceCatalogItem[]
+  commerceOffers                          CommerceOffer[]
+  commercePriceDefinitions                CommercePriceDefinition[]
+  commerceCapacityPlans                   CommerceCapacityPlan[]
+  commerceOrders                          CommerceOrder[]
+  commerceOrderLines                      CommerceOrderLine[]
+  capacityReservations                    CommerceCapacityReservation[]
+  commerceAdapterDispatches               CommerceAdapterDispatch[]
+  commerceAdapterDispatchLines            CommerceAdapterDispatchLine[]
+  commerceExecutionTickets                CommerceExecutionTicket[]
+  commerceExecutionProfiles               CommerceExecutionProfile[]
+  commerceExecutionAttempts               CommerceExecutionAttempt[]
+  commerceExecutionReconciliationCases    CommerceExecutionReconciliationCase[]
+  commerceExecutionReconciliationEvidence CommerceExecutionReconciliationEvidence[]
 
   @@map("organization")
 }
@@ -2856,24 +2885,25 @@ model CommerceAdapterDispatchLine {
 }
 
 model CommerceExecutionTicket {
-  id                   String                        @id @default(uuid()) @db.Uuid
-  organizationId       String                        @map("organization_id") @db.Uuid
-  dispatchId           String                        @unique @map("dispatch_id") @db.Uuid
-  ticketKey            String                        @map("ticket_key")
-  status               CommerceExecutionTicketStatus @default(QUEUED)
-  rowVersion           Int                           @default(1) @map("row_version")
-  dispatchVersion      Int                           @map("dispatch_version")
-  dispatchContentHash  String                        @map("dispatch_content_hash")
-  dispatchManifestHash String                        @map("dispatch_manifest_hash")
-  ticketHash           String                        @map("ticket_hash")
-  queuedAt             DateTime                      @map("queued_at") @db.Timestamptz(6)
-  cancelledAt          DateTime?                     @map("cancelled_at") @db.Timestamptz(6)
-  cancellationReason   String?                       @map("cancellation_reason")
-  createdAt            DateTime                      @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt            DateTime                      @updatedAt @map("updated_at") @db.Timestamptz(6)
-  organization         Organization                  @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_ticket_organization_id_fkey")
-  dispatch             CommerceAdapterDispatch       @relation(fields: [organizationId, dispatchId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_ticket_org_dispatch_fkey")
+  id                   String                                @id @default(uuid()) @db.Uuid
+  organizationId       String                                @map("organization_id") @db.Uuid
+  dispatchId           String                                @unique @map("dispatch_id") @db.Uuid
+  ticketKey            String                                @map("ticket_key")
+  status               CommerceExecutionTicketStatus         @default(QUEUED)
+  rowVersion           Int                                   @default(1) @map("row_version")
+  dispatchVersion      Int                                   @map("dispatch_version")
+  dispatchContentHash  String                                @map("dispatch_content_hash")
+  dispatchManifestHash String                                @map("dispatch_manifest_hash")
+  ticketHash           String                                @map("ticket_hash")
+  queuedAt             DateTime                              @map("queued_at") @db.Timestamptz(6)
+  cancelledAt          DateTime?                             @map("cancelled_at") @db.Timestamptz(6)
+  cancellationReason   String?                               @map("cancellation_reason")
+  createdAt            DateTime                              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime                              @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization         Organization                          @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_ticket_organization_id_fkey")
+  dispatch             CommerceAdapterDispatch               @relation(fields: [organizationId, dispatchId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_ticket_org_dispatch_fkey")
   attempt              CommerceExecutionAttempt?
+  reconciliationCases  CommerceExecutionReconciliationCase[]
 
   @@unique([organizationId, id], map: "commerce_execution_ticket_org_id_key")
   @@unique([organizationId, dispatchId], map: "commerce_execution_ticket_org_dispatch_key")
@@ -2921,39 +2951,40 @@ model CommerceExecutionProfile {
 }
 
 model CommerceExecutionAttempt {
-  id                          String                         @id @default(uuid()) @db.Uuid
-  organizationId              String                         @map("organization_id") @db.Uuid
-  ticketId                    String                         @unique @map("ticket_id") @db.Uuid
-  dispatchId                  String                         @unique @map("dispatch_id") @db.Uuid
-  executionProfileId          String                         @map("execution_profile_id") @db.Uuid
-  executionProfileVersion     Int                            @map("execution_profile_version")
-  executionProfileContentHash String                         @map("execution_profile_content_hash")
-  status                      CommerceExecutionAttemptStatus @default(CLAIMED)
-  rowVersion                  Int                            @default(1) @map("row_version")
-  leaseOwner                  String                         @map("lease_owner")
-  leaseToken                  String                         @map("lease_token") @db.Uuid
-  leaseUntil                  DateTime                       @map("lease_until") @db.Timestamptz(6)
-  requestBuilderKey           String                         @map("request_builder_key")
-  responseParserKey           String                         @map("response_parser_key")
-  requestBodyHash             String?                        @map("request_body_hash")
-  requestBytes                Int?                           @map("request_bytes")
-  resolvedAddress             String?                        @map("resolved_address")
-  resolvedAddressFamily       Int?                           @map("resolved_address_family")
-  networkStartedAt            DateTime?                      @map("network_started_at") @db.Timestamptz(6)
-  responseStatusCode          Int?                           @map("response_status_code")
-  responseBodyHash            String?                        @map("response_body_hash")
-  responseBytes               Int?                           @map("response_bytes")
-  externalReference           String?                        @map("external_reference")
-  resultCode                  String?                        @map("result_code")
-  claimedAt                   DateTime                       @map("claimed_at") @db.Timestamptz(6)
-  completedAt                 DateTime?                      @map("completed_at") @db.Timestamptz(6)
-  contentHash                 String                         @map("content_hash")
-  createdAt                   DateTime                       @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt                   DateTime                       @updatedAt @map("updated_at") @db.Timestamptz(6)
-  organization                Organization                   @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_attempt_organization_id_fkey")
-  ticket                      CommerceExecutionTicket        @relation(fields: [organizationId, ticketId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_attempt_org_ticket_fkey")
-  dispatch                    CommerceAdapterDispatch        @relation(fields: [organizationId, dispatchId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_attempt_org_dispatch_fkey")
-  executionProfile            CommerceExecutionProfile       @relation(fields: [organizationId, executionProfileId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_attempt_org_profile_fkey")
+  id                          String                                @id @default(uuid()) @db.Uuid
+  organizationId              String                                @map("organization_id") @db.Uuid
+  ticketId                    String                                @unique @map("ticket_id") @db.Uuid
+  dispatchId                  String                                @unique @map("dispatch_id") @db.Uuid
+  executionProfileId          String                                @map("execution_profile_id") @db.Uuid
+  executionProfileVersion     Int                                   @map("execution_profile_version")
+  executionProfileContentHash String                                @map("execution_profile_content_hash")
+  status                      CommerceExecutionAttemptStatus        @default(CLAIMED)
+  rowVersion                  Int                                   @default(1) @map("row_version")
+  leaseOwner                  String                                @map("lease_owner")
+  leaseToken                  String                                @map("lease_token") @db.Uuid
+  leaseUntil                  DateTime                              @map("lease_until") @db.Timestamptz(6)
+  requestBuilderKey           String                                @map("request_builder_key")
+  responseParserKey           String                                @map("response_parser_key")
+  requestBodyHash             String?                               @map("request_body_hash")
+  requestBytes                Int?                                  @map("request_bytes")
+  resolvedAddress             String?                               @map("resolved_address")
+  resolvedAddressFamily       Int?                                  @map("resolved_address_family")
+  networkStartedAt            DateTime?                             @map("network_started_at") @db.Timestamptz(6)
+  responseStatusCode          Int?                                  @map("response_status_code")
+  responseBodyHash            String?                               @map("response_body_hash")
+  responseBytes               Int?                                  @map("response_bytes")
+  externalReference           String?                               @map("external_reference")
+  resultCode                  String?                               @map("result_code")
+  claimedAt                   DateTime                              @map("claimed_at") @db.Timestamptz(6)
+  completedAt                 DateTime?                             @map("completed_at") @db.Timestamptz(6)
+  contentHash                 String                                @map("content_hash")
+  createdAt                   DateTime                              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                   DateTime                              @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization                Organization                          @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_attempt_organization_id_fkey")
+  ticket                      CommerceExecutionTicket               @relation(fields: [organizationId, ticketId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_attempt_org_ticket_fkey")
+  dispatch                    CommerceAdapterDispatch               @relation(fields: [organizationId, dispatchId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_attempt_org_dispatch_fkey")
+  executionProfile            CommerceExecutionProfile              @relation(fields: [organizationId, executionProfileId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_attempt_org_profile_fkey")
+  reconciliationCases         CommerceExecutionReconciliationCase[]
 
   @@unique([organizationId, id], map: "commerce_execution_attempt_org_id_key")
   @@unique([organizationId, ticketId], map: "commerce_execution_attempt_org_ticket_key")
@@ -2961,4 +2992,54 @@ model CommerceExecutionAttempt {
   @@index([organizationId, status, leaseUntil, id], map: "commerce_execution_attempt_org_status_lease_idx")
   @@index([organizationId, executionProfileId, status], map: "commerce_execution_attempt_org_profile_status_idx")
   @@map("commerce_execution_attempt")
+}
+
+model CommerceExecutionReconciliationCase {
+  id                        String                                         @id @default(uuid()) @db.Uuid
+  organizationId            String                                         @map("organization_id") @db.Uuid
+  ticketId                  String                                         @map("ticket_id") @db.Uuid
+  attemptId                 String                                         @map("attempt_id") @db.Uuid
+  status                    CommerceExecutionReconciliationCaseStatus      @default(OPEN)
+  rowVersion                Int                                            @default(1) @map("row_version")
+  evidenceCount             Int                                            @default(0) @map("evidence_count")
+  evidenceSetHash           String                                         @map("evidence_set_hash")
+  resolutionCode            CommerceExecutionReconciliationResolutionCode? @map("resolution_code")
+  resolutionReason          String?                                        @map("resolution_reason")
+  resolvedExternalReference String?                                        @map("resolved_external_reference")
+  openedAt                  DateTime                                       @map("opened_at") @db.Timestamptz(6)
+  resolvedAt                DateTime?                                      @map("resolved_at") @db.Timestamptz(6)
+  contentHash               String                                         @map("content_hash")
+  createdAt                 DateTime                                       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                 DateTime                                       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization              Organization                                   @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_reconciliation_case_organization_id_fkey")
+  ticket                    CommerceExecutionTicket                        @relation(fields: [organizationId, ticketId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_reconciliation_case_org_ticket_fkey")
+  attempt                   CommerceExecutionAttempt                       @relation(fields: [organizationId, attemptId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_reconciliation_case_org_attempt_fkey")
+  evidence                  CommerceExecutionReconciliationEvidence[]
+
+  @@unique([organizationId, id], map: "commerce_execution_reconciliation_case_org_id_key")
+  @@unique([organizationId, ticketId], map: "commerce_execution_reconciliation_case_org_ticket_key")
+  @@unique([organizationId, attemptId], map: "commerce_execution_reconciliation_case_org_attempt_key")
+  @@index([organizationId, status, openedAt, id], map: "commerce_execution_reconciliation_case_org_status_opened_idx")
+  @@map("commerce_execution_reconciliation_case")
+}
+
+model CommerceExecutionReconciliationEvidence {
+  id                 String                                            @id @default(uuid()) @db.Uuid
+  organizationId     String                                            @map("organization_id") @db.Uuid
+  caseId             String                                            @map("case_id") @db.Uuid
+  sourceType         CommerceExecutionReconciliationEvidenceSourceType @map("source_type")
+  observedOutcome    CommerceExecutionReconciliationObservedOutcome    @map("observed_outcome")
+  observedAt         DateTime                                          @map("observed_at") @db.Timestamptz(6)
+  externalReference  String?                                           @map("external_reference")
+  sourceReference    String                                            @map("source_reference")
+  summary            String
+  rowVersion         Int                                               @default(1) @map("row_version")
+  contentHash        String                                            @map("content_hash")
+  createdAt          DateTime                                          @default(now()) @map("created_at") @db.Timestamptz(6)
+  organization       Organization                                      @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_reconciliation_evidence_organization_id_fkey")
+  reconciliationCase CommerceExecutionReconciliationCase               @relation(fields: [organizationId, caseId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_reconciliation_evidence_org_case_fkey")
+
+  @@unique([organizationId, id], map: "commerce_execution_reconciliation_evidence_org_id_key")
+  @@index([organizationId, caseId, createdAt, id], map: "commerce_execution_reconciliation_evidence_org_case_created_idx")
+  @@map("commerce_execution_reconciliation_evidence")
 }

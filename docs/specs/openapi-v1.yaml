@@ -2040,6 +2040,54 @@ paths:
       parameters: [{name: caseId, in: path, required: true, schema: {type: string, format: uuid}}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
       requestBody: {$ref: '#/components/requestBodies/ReconciliationResolution'}
       responses: {'200': {$ref: '#/components/responses/ReconciliationCaseFound'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-execution-tickets/{ticketId}/retry-authorization:
+    post:
+      operationId: openCommerceExecutionRetryAuthorization
+      description: Opens one permanent governed Retry Authorization only for the exact RECONCILED_FAILED Ticket, UNKNOWN Attempt and RESOLVED_FAILED Case history; no retry or network occurs.
+      parameters: [{name: ticketId, in: path, required: true, schema: {type: string, format: uuid}}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {$ref: '#/components/requestBodies/EmptyCommand'}
+      responses: {'201': {$ref: '#/components/responses/RetryAuthorizationFound'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+    get:
+      operationId: getCommerceExecutionRetryAuthorizationForTicket
+      parameters: [{name: ticketId, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses: {'200': {$ref: '#/components/responses/RetryAuthorizationFound'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-execution-retry-authorizations/{authorizationId}:
+    get:
+      operationId: getCommerceExecutionRetryAuthorization
+      parameters: [{name: authorizationId, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses: {'200': {$ref: '#/components/responses/RetryAuthorizationFound'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-execution-retry-authorizations/{authorizationId}/evidence:
+    post:
+      operationId: recordCommerceExecutionRetryEvidence
+      description: Appends immutable structured post-reconciliation Retry Safety Evidence to an OPEN Authorization; no external query or retry occurs.
+      parameters: [{name: authorizationId, in: path, required: true, schema: {type: string, format: uuid}}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {$ref: '#/components/requestBodies/RetryEvidence'}
+      responses: {'201': {$ref: '#/components/responses/RetryEvidenceRecorded'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+    get:
+      operationId: listCommerceExecutionRetryEvidence
+      parameters: [{name: authorizationId, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses: {'200': {$ref: '#/components/responses/RetryEvidenceCollection'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-execution-retry-authorizations/{authorizationId}/submit:
+    post:
+      operationId: submitCommerceExecutionRetryAuthorization
+      description: Freezes the Evidence Set and submits the Authorization for human review without approving or retrying.
+      parameters: [{name: authorizationId, in: path, required: true, schema: {type: string, format: uuid}}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {$ref: '#/components/requestBodies/RetryAuthorizationSubmission'}
+      responses: {'200': {$ref: '#/components/responses/RetryAuthorizationFound'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-execution-retry-authorizations/{authorizationId}/review:
+    post:
+      operationId: reviewCommerceExecutionRetryAuthorization
+      description: Approves only authoritative conflict-free Partner not-applied Evidence or permanently rejects; eligibility does not execute a retry.
+      parameters: [{name: authorizationId, in: path, required: true, schema: {type: string, format: uuid}}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {$ref: '#/components/requestBodies/RetryAuthorizationReview'}
+      responses: {'200': {$ref: '#/components/responses/RetryAuthorizationFound'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-execution-retry-authorizations/{authorizationId}/revoke:
+    post:
+      operationId: revokeCommerceExecutionRetryAuthorization
+      description: Permanently revokes a previously APPROVED Authorization without creating a Ticket, Attempt or network request.
+      parameters: [{name: authorizationId, in: path, required: true, schema: {type: string, format: uuid}}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {$ref: '#/components/requestBodies/RetryAuthorizationRevocation'}
+      responses: {'200': {$ref: '#/components/responses/RetryAuthorizationFound'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
   /api/v1/commerce-execution-profiles:
     post:
       operationId: createCommerceExecutionProfile
@@ -2170,6 +2218,26 @@ components:
       content:
         application/json:
           schema: {$ref: '#/components/schemas/ResolveCommerceExecutionReconciliationCaseRequest'}
+    RetryEvidence:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/RecordCommerceExecutionRetryEvidenceRequest'}
+    RetryAuthorizationSubmission:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/SubmitCommerceExecutionRetryAuthorizationRequest'}
+    RetryAuthorizationReview:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ReviewCommerceExecutionRetryAuthorizationRequest'}
+    RetryAuthorizationRevocation:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/RevokeCommerceExecutionRetryAuthorizationRequest'}
   responses:
     DispatchCommandCreated:
       description: Dispatch or Dispatch Line created atomically with Audit, Revision, Outbox and Idempotency; no external execution occurs.
@@ -2211,6 +2279,18 @@ components:
       description: Stable Case Evidence order with no raw HTTP response, headers, cookies, credentials or secret material.
       headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
       content: {application/json: {schema: {$ref: '#/components/schemas/CommerceExecutionReconciliationEvidenceListResponse'}}}
+    RetryAuthorizationFound:
+      description: Governed no-network Retry Authorization; approval means eligibility for a future successor execution only and does not retry.
+      headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/CommerceExecutionRetryAuthorizationResponse'}}}
+    RetryEvidenceRecorded:
+      description: Immutable structured Retry Safety Evidence recorded with Authorization version and canonical Evidence Set hash.
+      headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/CommerceExecutionRetryEvidenceCommandResponse'}}}
+    RetryEvidenceCollection:
+      description: Stable Retry Safety Evidence order with no D3A sensitive reason, transport detail, credential, body, header or secret.
+      headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/CommerceExecutionRetryEvidenceListResponse'}}}
     ExecutionProfileCommandCreated:
       description: Execution Profile created atomically with Kernel records; no credential lookup or network activity occurs.
       headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
@@ -5341,6 +5421,97 @@ components:
       additionalProperties: false
       required: [data, meta]
       properties: {data: {type: array, items: {$ref: '#/components/schemas/CommerceExecutionReconciliationEvidenceResource'}}, meta: {$ref: '#/components/schemas/CommerceExecutionReconciliationEvidenceMeta'}}
+    RecordCommerceExecutionRetryEvidenceRequest:
+      type: object
+      additionalProperties: false
+      required: [sourceType, safetyClaim, observedAt, sourceReference, summary]
+      properties:
+        sourceType: {type: string, enum: [PARTNER_PORTAL, PARTNER_SUPPORT, INTERNAL_SYSTEM, OPERATOR_OBSERVATION]}
+        safetyClaim: {type: string, enum: [REMOTE_CONFIRMED_NOT_APPLIED, REMOTE_CONFIRMED_APPLIED, REMOTE_STATE_UNKNOWN]}
+        observedAt: {type: string, format: date-time, description: Must be at or after the D3A Reconciliation Case resolvedAt timestamp.}
+        externalReference: {type: [string, 'null'], minLength: 1, maxLength: 200}
+        sourceReference: {type: string, minLength: 1, maxLength: 256, pattern: '^[A-Za-z0-9][A-Za-z0-9._:/-]{0,255}$', description: Safe opaque ASCII reference without query-string delimiters or credentials.}
+        summary: {type: string, minLength: 1, maxLength: 1000, description: Internal Retry Evidence detail excluded from Audit and Outbox.}
+    SubmitCommerceExecutionRetryAuthorizationRequest:
+      type: object
+      additionalProperties: false
+      required: [submissionReason]
+      properties: {submissionReason: {type: string, minLength: 1, maxLength: 1000, description: Internal governance reason excluded from Audit and Outbox.}}
+    ReviewCommerceExecutionRetryAuthorizationRequest:
+      type: object
+      additionalProperties: false
+      required: [decision, reviewReason]
+      properties:
+        decision: {type: string, enum: [APPROVE, REJECT]}
+        reviewReason: {type: string, minLength: 1, maxLength: 2000, description: Internal governance reason excluded from Audit and Outbox; safetyBasis is server-generated.}
+    RevokeCommerceExecutionRetryAuthorizationRequest:
+      type: object
+      additionalProperties: false
+      required: [revocationReason]
+      properties: {revocationReason: {type: string, minLength: 1, maxLength: 2000, description: Internal governance reason excluded from Audit and Outbox.}}
+    CommerceExecutionRetryAuthorizationResource:
+      type: object
+      additionalProperties: false
+      required: [id, ticketId, attemptId, reconciliationCaseId, status, version, evidenceCount, evidenceSetHash, safetyBasis, submissionReason, reviewReason, revocationReason, openedAt, submittedAt, reviewedAt, revokedAt, contentHash, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        ticketId: {type: string, format: uuid}
+        attemptId: {type: string, format: uuid}
+        reconciliationCaseId: {type: string, format: uuid}
+        status: {type: string, enum: [OPEN, PENDING_REVIEW, APPROVED, REJECTED, REVOKED]}
+        version: {type: integer, minimum: 1}
+        evidenceCount: {type: integer, minimum: 0}
+        evidenceSetHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+        safetyBasis: {type: [string, 'null'], enum: [PARTNER_CONFIRMED_NOT_APPLIED, null], readOnly: true}
+        submissionReason: {type: [string, 'null'], minLength: 1, maxLength: 1000}
+        reviewReason: {type: [string, 'null'], minLength: 1, maxLength: 2000}
+        revocationReason: {type: [string, 'null'], minLength: 1, maxLength: 2000}
+        openedAt: {type: string, format: date-time}
+        submittedAt: {type: [string, 'null'], format: date-time}
+        reviewedAt: {type: [string, 'null'], format: date-time}
+        revokedAt: {type: [string, 'null'], format: date-time}
+        contentHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    CommerceExecutionRetryEvidenceResource:
+      type: object
+      additionalProperties: false
+      required: [id, retryAuthorizationId, sourceType, safetyClaim, observedAt, externalReference, sourceReference, summary, version, contentHash, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        retryAuthorizationId: {type: string, format: uuid}
+        sourceType: {type: string, enum: [PARTNER_PORTAL, PARTNER_SUPPORT, INTERNAL_SYSTEM, OPERATOR_OBSERVATION]}
+        safetyClaim: {type: string, enum: [REMOTE_CONFIRMED_NOT_APPLIED, REMOTE_CONFIRMED_APPLIED, REMOTE_STATE_UNKNOWN]}
+        observedAt: {type: string, format: date-time}
+        externalReference: {type: [string, 'null'], minLength: 1, maxLength: 200}
+        sourceReference: {type: string, minLength: 1, maxLength: 256, pattern: '^[A-Za-z0-9][A-Za-z0-9._:/-]{0,255}$'}
+        summary: {type: string, minLength: 1, maxLength: 1000}
+        version: {type: integer, const: 1}
+        contentHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+        createdAt: {type: string, format: date-time}
+    CommerceExecutionRetryEvidenceMeta:
+      type: object
+      additionalProperties: false
+      required: [correlationId, authorizationVersion, evidenceSetHash]
+      properties:
+        correlationId: {type: string, format: uuid}
+        authorizationVersion: {type: integer, minimum: 1}
+        evidenceSetHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+    CommerceExecutionRetryAuthorizationResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties: {data: {$ref: '#/components/schemas/CommerceExecutionRetryAuthorizationResource'}, meta: {$ref: '#/components/schemas/ResponseMeta'}}
+    CommerceExecutionRetryEvidenceCommandResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties: {data: {$ref: '#/components/schemas/CommerceExecutionRetryEvidenceResource'}, meta: {$ref: '#/components/schemas/CommerceExecutionRetryEvidenceMeta'}}
+    CommerceExecutionRetryEvidenceListResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties: {data: {type: array, items: {$ref: '#/components/schemas/CommerceExecutionRetryEvidenceResource'}}, meta: {$ref: '#/components/schemas/CommerceExecutionRetryEvidenceMeta'}}
     CreateCommerceExecutionProfileRequest:
       type: object
       additionalProperties: false

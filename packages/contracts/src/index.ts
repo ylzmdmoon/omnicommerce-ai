@@ -1740,6 +1740,59 @@ export interface CommerceExecutionReconciliationEvidenceResource {
 export interface CommerceExecutionReconciliationCaseResponse { data: CommerceExecutionReconciliationCaseResource; meta: ResponseMeta }
 export interface CommerceExecutionReconciliationEvidenceCommandResponse { data: CommerceExecutionReconciliationEvidenceResource; meta: ResponseMeta & { caseVersion: number; evidenceSetHash: string } }
 export interface CommerceExecutionReconciliationEvidenceListResponse { data: CommerceExecutionReconciliationEvidenceResource[]; meta: ResponseMeta & { caseVersion: number; evidenceSetHash: string } }
+
+export type CommerceExecutionRetryAuthorizationStatus = "OPEN" | "PENDING_REVIEW" | "APPROVED" | "REJECTED" | "REVOKED";
+export type CommerceExecutionRetryEvidenceSourceType = "PARTNER_PORTAL" | "PARTNER_SUPPORT" | "INTERNAL_SYSTEM" | "OPERATOR_OBSERVATION";
+export type CommerceExecutionRetrySafetyClaim = "REMOTE_CONFIRMED_NOT_APPLIED" | "REMOTE_CONFIRMED_APPLIED" | "REMOTE_STATE_UNKNOWN";
+export type CommerceExecutionRetrySafetyBasis = "PARTNER_CONFIRMED_NOT_APPLIED";
+export interface RecordCommerceExecutionRetryEvidenceRequest {
+  sourceType: CommerceExecutionRetryEvidenceSourceType;
+  safetyClaim: CommerceExecutionRetrySafetyClaim;
+  observedAt: string;
+  externalReference?: string | null;
+  sourceReference: string;
+  summary: string;
+}
+export interface SubmitCommerceExecutionRetryAuthorizationRequest { submissionReason: string }
+export interface ReviewCommerceExecutionRetryAuthorizationRequest { decision: "APPROVE" | "REJECT"; reviewReason: string }
+export interface RevokeCommerceExecutionRetryAuthorizationRequest { revocationReason: string }
+export interface CommerceExecutionRetryAuthorizationResource {
+  id: string;
+  ticketId: string;
+  attemptId: string;
+  reconciliationCaseId: string;
+  status: CommerceExecutionRetryAuthorizationStatus;
+  version: number;
+  evidenceCount: number;
+  evidenceSetHash: string;
+  safetyBasis: CommerceExecutionRetrySafetyBasis | null;
+  submissionReason: string | null;
+  reviewReason: string | null;
+  revocationReason: string | null;
+  openedAt: string;
+  submittedAt: string | null;
+  reviewedAt: string | null;
+  revokedAt: string | null;
+  contentHash: string;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface CommerceExecutionRetryEvidenceResource {
+  id: string;
+  retryAuthorizationId: string;
+  sourceType: CommerceExecutionRetryEvidenceSourceType;
+  safetyClaim: CommerceExecutionRetrySafetyClaim;
+  observedAt: string;
+  externalReference: string | null;
+  sourceReference: string;
+  summary: string;
+  version: 1;
+  contentHash: string;
+  createdAt: string;
+}
+export interface CommerceExecutionRetryAuthorizationResponse { data: CommerceExecutionRetryAuthorizationResource; meta: ResponseMeta }
+export interface CommerceExecutionRetryEvidenceCommandResponse { data: CommerceExecutionRetryEvidenceResource; meta: ResponseMeta & { authorizationVersion: number; evidenceSetHash: string } }
+export interface CommerceExecutionRetryEvidenceListResponse { data: CommerceExecutionRetryEvidenceResource[]; meta: ResponseMeta & { authorizationVersion: number; evidenceSetHash: string } }
 export interface CommerceExecutionTicketSummaryResource {
   id: string; dispatchId: string; ticketKey: string; status: CommerceExecutionTicketStatus; version: number; queuedAt: string; cancelledAt: string | null; createdAt: string; updatedAt: string;
 }

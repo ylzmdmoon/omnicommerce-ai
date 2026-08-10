@@ -539,3 +539,30 @@ export {
   type RecordCommerceExecutionReconciliationEvidenceInput,
   type ResolveCommerceExecutionReconciliationCaseInput
 } from "./commerce-execution-reconciliation.js";
+export {
+  canonicalCommerceExecutionRetryEvidenceSetHash,
+  getCommerceExecutionRetryAuthorization,
+  getCommerceExecutionRetryAuthorizationForTicket,
+  getCommerceExecutionRetryEvidence,
+  listCommerceExecutionRetryEvidence,
+  mapRetryAuthorizationDatabaseError,
+  openCommerceExecutionRetryAuthorization,
+  recordCommerceExecutionRetryEvidence,
+  RetryAuthorizationConflictError,
+  RetryAuthorizationNotFoundError,
+  RetryAuthorizationValidationError,
+  reviewCommerceExecutionRetryAuthorization,
+  revokeCommerceExecutionRetryAuthorization,
+  submitCommerceExecutionRetryAuthorization,
+  type OpenCommerceExecutionRetryAuthorizationInput,
+  type RecordCommerceExecutionRetryEvidenceInput,
+  type RetryAuthorizationCommandResult,
+  type RetryAuthorizationStatus,
+  type RetryEvidencePage,
+  type RetryEvidenceSourceType,
+  type RetryReviewDecision,
+  type RetrySafetyClaim,
+  type ReviewCommerceExecutionRetryAuthorizationInput,
+  type RevokeCommerceExecutionRetryAuthorizationInput,
+  type SubmitCommerceExecutionRetryAuthorizationInput
+} from "./commerce-execution-retry-authorization.js";

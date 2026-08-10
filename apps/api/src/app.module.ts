@@ -11,6 +11,7 @@ import { CommerceDispatchModule } from "./commerce-dispatch/commerce-dispatch.mo
 import { CommerceExecutionModule } from "./commerce-execution/commerce-execution.module.js";
 import { CommerceExecutionRuntimeModule } from "./commerce-execution-runtime/commerce-execution-runtime.module.js";
 import { CommerceExecutionReconciliationModule } from "./commerce-execution-reconciliation/commerce-execution-reconciliation.module.js";
+import { CommerceExecutionRetryAuthorizationModule } from "./commerce-execution-retry-authorization/commerce-execution-retry-authorization.module.js";
 import { CommercialCatalogModule } from "./commercial-catalog/commercial-catalog.module.js";
 import { DependencyHealthService } from "./dependency-health.service.js";
 import { HealthController } from "./health.controller.js";
@@ -44,7 +45,8 @@ import { SystemController } from "./system.controller.js";
     CommerceDispatchModule,
     CommerceExecutionModule,
     CommerceExecutionRuntimeModule,
-    CommerceExecutionReconciliationModule
+    CommerceExecutionReconciliationModule,
+    CommerceExecutionRetryAuthorizationModule
   ],
   controllers: [HealthController, SystemController],
   providers: [

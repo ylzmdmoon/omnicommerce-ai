@@ -1,0 +1,9 @@
+import { describe, expect, it } from "vitest";
+
+import { emptyRetryAuthorizationCommandSchema, recordRetryEvidenceSchema, reviewRetryAuthorizationSchema, revokeRetryAuthorizationSchema, submitRetryAuthorizationSchema } from "./commerce-execution-retry-authorization.schemas.js";
+
+describe("CW-004F-D3B1 retry authorization schemas", () => {
+  it("keeps the Open body strictly empty", () => { expect(emptyRetryAuthorizationCommandSchema.safeParse({}).success).toBe(true); expect(emptyRetryAuthorizationCommandSchema.safeParse({ retry: true }).success).toBe(false); });
+  it("locks Evidence facts and rejects query-style references", () => { const valid = { sourceType: "PARTNER_PORTAL", safetyClaim: "REMOTE_CONFIRMED_NOT_APPLIED", observedAt: "2026-08-10T01:00:00.000Z", externalReference: "REMOTE-1", sourceReference: "portal/case/1", summary: "Partner confirmed no side effect." }; expect(recordRetryEvidenceSchema.safeParse(valid).success).toBe(true); expect(recordRetryEvidenceSchema.safeParse({ ...valid, safetyClaim: "RETRYABLE" }).success).toBe(false); expect(recordRetryEvidenceSchema.safeParse({ ...valid, sourceReference: "portal?id=secret" }).success).toBe(false); expect(recordRetryEvidenceSchema.safeParse({ ...valid, summary: "\n" }).success).toBe(false); });
+  it("accepts only governed transition bodies and no client safetyBasis", () => { expect(submitRetryAuthorizationSchema.safeParse({ submissionReason: "Submit evidence for review." }).success).toBe(true); expect(reviewRetryAuthorizationSchema.safeParse({ decision: "APPROVE", reviewReason: "Partner evidence is authoritative." }).success).toBe(true); expect(reviewRetryAuthorizationSchema.safeParse({ decision: "APPROVE", reviewReason: "Valid", safetyBasis: "PARTNER_CONFIRMED_NOT_APPLIED" }).success).toBe(false); expect(revokeRetryAuthorizationSchema.safeParse({ revocationReason: "Evidence reliability was withdrawn." }).success).toBe(true); });
+});

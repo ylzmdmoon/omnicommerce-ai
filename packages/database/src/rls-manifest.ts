@@ -458,5 +458,15 @@ export const RLS_MANIFEST: readonly RlsManifestEntry[] = [
     table: "commerce_execution_reconciliation_evidence",
     tenantColumn: "organization_id",
     policy: "tenant_isolation_commerce_execution_reconciliation_evidence"
+  },
+  {
+    table: "commerce_execution_retry_authorization",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_commerce_execution_retry_authorization"
+  },
+  {
+    table: "commerce_execution_retry_evidence",
+    tenantColumn: "organization_id",
+    policy: "tenant_isolation_commerce_execution_retry_evidence"
   }
 ];

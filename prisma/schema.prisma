@@ -575,6 +575,31 @@ enum CommerceExecutionReconciliationResolutionCode {
   CONFIRMED_FAILED
 }
 
+enum CommerceExecutionRetryAuthorizationStatus {
+  OPEN
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+  REVOKED
+}
+
+enum CommerceExecutionRetryEvidenceSourceType {
+  PARTNER_PORTAL
+  PARTNER_SUPPORT
+  INTERNAL_SYSTEM
+  OPERATOR_OBSERVATION
+}
+
+enum CommerceExecutionRetrySafetyClaim {
+  REMOTE_CONFIRMED_NOT_APPLIED
+  REMOTE_CONFIRMED_APPLIED
+  REMOTE_STATE_UNKNOWN
+}
+
+enum CommerceExecutionRetrySafetyBasis {
+  PARTNER_CONFIRMED_NOT_APPLIED
+}
+
 enum CommerceExecutionProfileAuthMode {
   NONE
   BEARER_TOKEN
@@ -844,6 +869,8 @@ model Organization {
   commerceExecutionAttempts               CommerceExecutionAttempt[]
   commerceExecutionReconciliationCases    CommerceExecutionReconciliationCase[]
   commerceExecutionReconciliationEvidence CommerceExecutionReconciliationEvidence[]
+  commerceExecutionRetryAuthorizations    CommerceExecutionRetryAuthorization[]
+  commerceExecutionRetryEvidence          CommerceExecutionRetryEvidence[]
 
   @@map("organization")
 }
@@ -2904,6 +2931,7 @@ model CommerceExecutionTicket {
   dispatch             CommerceAdapterDispatch               @relation(fields: [organizationId, dispatchId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_ticket_org_dispatch_fkey")
   attempt              CommerceExecutionAttempt?
   reconciliationCases  CommerceExecutionReconciliationCase[]
+  retryAuthorizations  CommerceExecutionRetryAuthorization[]
 
   @@unique([organizationId, id], map: "commerce_execution_ticket_org_id_key")
   @@unique([organizationId, dispatchId], map: "commerce_execution_ticket_org_dispatch_key")
@@ -2985,6 +3013,7 @@ model CommerceExecutionAttempt {
   dispatch                    CommerceAdapterDispatch               @relation(fields: [organizationId, dispatchId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_attempt_org_dispatch_fkey")
   executionProfile            CommerceExecutionProfile              @relation(fields: [organizationId, executionProfileId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_attempt_org_profile_fkey")
   reconciliationCases         CommerceExecutionReconciliationCase[]
+  retryAuthorizations         CommerceExecutionRetryAuthorization[]
 
   @@unique([organizationId, id], map: "commerce_execution_attempt_org_id_key")
   @@unique([organizationId, ticketId], map: "commerce_execution_attempt_org_ticket_key")
@@ -3015,6 +3044,7 @@ model CommerceExecutionReconciliationCase {
   ticket                    CommerceExecutionTicket                        @relation(fields: [organizationId, ticketId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_reconciliation_case_org_ticket_fkey")
   attempt                   CommerceExecutionAttempt                       @relation(fields: [organizationId, attemptId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_reconciliation_case_org_attempt_fkey")
   evidence                  CommerceExecutionReconciliationEvidence[]
+  retryAuthorizations       CommerceExecutionRetryAuthorization[]
 
   @@unique([organizationId, id], map: "commerce_execution_reconciliation_case_org_id_key")
   @@unique([organizationId, ticketId], map: "commerce_execution_reconciliation_case_org_ticket_key")
@@ -3042,4 +3072,60 @@ model CommerceExecutionReconciliationEvidence {
   @@unique([organizationId, id], map: "commerce_execution_reconciliation_evidence_org_id_key")
   @@index([organizationId, caseId, createdAt, id], map: "commerce_execution_reconciliation_evidence_org_case_created_idx")
   @@map("commerce_execution_reconciliation_evidence")
+}
+
+model CommerceExecutionRetryAuthorization {
+  id                   String                                    @id @default(uuid()) @db.Uuid
+  organizationId       String                                    @map("organization_id") @db.Uuid
+  ticketId             String                                    @map("ticket_id") @db.Uuid
+  attemptId            String                                    @map("attempt_id") @db.Uuid
+  reconciliationCaseId String                                    @map("reconciliation_case_id") @db.Uuid
+  status               CommerceExecutionRetryAuthorizationStatus @default(OPEN)
+  rowVersion           Int                                       @default(1) @map("row_version")
+  evidenceCount        Int                                       @default(0) @map("evidence_count")
+  evidenceSetHash      String                                    @map("evidence_set_hash")
+  safetyBasis          CommerceExecutionRetrySafetyBasis?        @map("safety_basis")
+  submissionReason     String?                                   @map("submission_reason")
+  reviewReason         String?                                   @map("review_reason")
+  revocationReason     String?                                   @map("revocation_reason")
+  openedAt             DateTime                                  @map("opened_at") @db.Timestamptz(6)
+  submittedAt          DateTime?                                 @map("submitted_at") @db.Timestamptz(6)
+  reviewedAt           DateTime?                                 @map("reviewed_at") @db.Timestamptz(6)
+  revokedAt            DateTime?                                 @map("revoked_at") @db.Timestamptz(6)
+  contentHash          String                                    @map("content_hash")
+  createdAt            DateTime                                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime                                  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization         Organization                              @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_retry_authorization_organization_id_fkey")
+  ticket               CommerceExecutionTicket                  @relation(fields: [organizationId, ticketId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_retry_authorization_org_ticket_fkey")
+  attempt              CommerceExecutionAttempt                 @relation(fields: [organizationId, attemptId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_retry_authorization_org_attempt_fkey")
+  reconciliationCase   CommerceExecutionReconciliationCase      @relation(fields: [organizationId, reconciliationCaseId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_retry_authorization_org_case_fkey")
+  evidence             CommerceExecutionRetryEvidence[]
+
+  @@unique([organizationId, id], map: "commerce_execution_retry_authorization_org_id_key")
+  @@unique([organizationId, ticketId], map: "commerce_execution_retry_authorization_org_ticket_key")
+  @@unique([organizationId, attemptId], map: "commerce_execution_retry_authorization_org_attempt_key")
+  @@unique([organizationId, reconciliationCaseId], map: "commerce_execution_retry_authorization_org_case_key")
+  @@index([organizationId, status, openedAt, id], map: "commerce_execution_retry_authorization_org_status_opened_idx")
+  @@map("commerce_execution_retry_authorization")
+}
+
+model CommerceExecutionRetryEvidence {
+  id                   String                                   @id @default(uuid()) @db.Uuid
+  organizationId       String                                   @map("organization_id") @db.Uuid
+  retryAuthorizationId String                                   @map("retry_authorization_id") @db.Uuid
+  sourceType           CommerceExecutionRetryEvidenceSourceType @map("source_type")
+  safetyClaim          CommerceExecutionRetrySafetyClaim        @map("safety_claim")
+  observedAt           DateTime                                 @map("observed_at") @db.Timestamptz(6)
+  externalReference    String?                                  @map("external_reference")
+  sourceReference      String                                   @map("source_reference")
+  summary              String
+  rowVersion           Int                                      @default(1) @map("row_version")
+  contentHash          String                                   @map("content_hash")
+  createdAt            DateTime                                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  organization         Organization                             @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_retry_evidence_organization_id_fkey")
+  retryAuthorization   CommerceExecutionRetryAuthorization     @relation(fields: [organizationId, retryAuthorizationId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_retry_evidence_org_authorization_fkey")
+
+  @@unique([organizationId, id], map: "commerce_execution_retry_evidence_org_id_key")
+  @@index([organizationId, retryAuthorizationId, createdAt, id], map: "commerce_execution_retry_evidence_org_authorization_created_idx")
+  @@map("commerce_execution_retry_evidence")
 }

@@ -581,6 +581,17 @@ enum CommerceExecutionRetryAuthorizationStatus {
   APPROVED
   REJECTED
   REVOKED
+  CONSUMED
+}
+
+enum CommerceExecutionTicketLineageKind {
+  PRIMARY
+  SUCCESSOR
+}
+
+enum CommerceExecutionTicketLineageReleaseState {
+  RELEASED
+  HELD
 }
 
 enum CommerceExecutionRetryEvidenceSourceType {
@@ -871,6 +882,7 @@ model Organization {
   commerceExecutionReconciliationEvidence CommerceExecutionReconciliationEvidence[]
   commerceExecutionRetryAuthorizations    CommerceExecutionRetryAuthorization[]
   commerceExecutionRetryEvidence          CommerceExecutionRetryEvidence[]
+  commerceExecutionTicketLineages         CommerceExecutionTicketLineage[]
 
   @@map("organization")
 }
@@ -2868,8 +2880,9 @@ model CommerceAdapterDispatch {
   ownerMember               OrganizationMember            @relation("CommerceAdapterDispatchOwner", fields: [organizationId, ownerMemberId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_adapter_dispatch_org_owner_fkey")
   reviewedByMember          OrganizationMember?           @relation("CommerceAdapterDispatchReviewer", fields: [organizationId, reviewedByMemberId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_adapter_dispatch_org_reviewer_fkey")
   lines                     CommerceAdapterDispatchLine[]
-  executionTicket           CommerceExecutionTicket?
-  executionAttempt          CommerceExecutionAttempt?
+  executionTickets          CommerceExecutionTicket[]
+  executionAttempts         CommerceExecutionAttempt[]
+  executionTicketLineages   CommerceExecutionTicketLineage[]
 
   @@unique([organizationId, id], map: "commerce_adapter_dispatch_org_id_key")
   @@index([organizationId, orderId, status, createdAt, id], map: "commerce_adapter_dispatch_org_order_status_idx")
@@ -2914,7 +2927,7 @@ model CommerceAdapterDispatchLine {
 model CommerceExecutionTicket {
   id                   String                                @id @default(uuid()) @db.Uuid
   organizationId       String                                @map("organization_id") @db.Uuid
-  dispatchId           String                                @unique @map("dispatch_id") @db.Uuid
+  dispatchId           String                                @map("dispatch_id") @db.Uuid
   ticketKey            String                                @map("ticket_key")
   status               CommerceExecutionTicketStatus         @default(QUEUED)
   rowVersion           Int                                   @default(1) @map("row_version")
@@ -2931,12 +2944,16 @@ model CommerceExecutionTicket {
   dispatch             CommerceAdapterDispatch               @relation(fields: [organizationId, dispatchId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_ticket_org_dispatch_fkey")
   attempt              CommerceExecutionAttempt?
   reconciliationCases  CommerceExecutionReconciliationCase[]
-  retryAuthorizations  CommerceExecutionRetryAuthorization[]
+  retryAuthorizations  CommerceExecutionRetryAuthorization[] @relation("RetryAuthorizationSourceTicket")
+  consumedRetryAuthorizations CommerceExecutionRetryAuthorization[] @relation("RetryAuthorizationSuccessorTicket")
+  lineage              CommerceExecutionTicketLineage?        @relation("TicketLineageTicket")
+  rootedLineages       CommerceExecutionTicketLineage[]        @relation("TicketLineageRoot")
+  successorLineages    CommerceExecutionTicketLineage[]        @relation("TicketLineagePredecessor")
 
   @@unique([organizationId, id], map: "commerce_execution_ticket_org_id_key")
-  @@unique([organizationId, dispatchId], map: "commerce_execution_ticket_org_dispatch_key")
   @@unique([organizationId, ticketKey], map: "commerce_execution_ticket_org_ticket_key")
   @@index([organizationId, status, queuedAt, id], map: "commerce_execution_ticket_org_status_queued_idx")
+  @@index([organizationId, dispatchId, createdAt, id], map: "commerce_execution_ticket_org_dispatch_created_idx")
   @@map("commerce_execution_ticket")
 }
 
@@ -2982,7 +2999,7 @@ model CommerceExecutionAttempt {
   id                          String                                @id @default(uuid()) @db.Uuid
   organizationId              String                                @map("organization_id") @db.Uuid
   ticketId                    String                                @unique @map("ticket_id") @db.Uuid
-  dispatchId                  String                                @unique @map("dispatch_id") @db.Uuid
+  dispatchId                  String                                @map("dispatch_id") @db.Uuid
   executionProfileId          String                                @map("execution_profile_id") @db.Uuid
   executionProfileVersion     Int                                   @map("execution_profile_version")
   executionProfileContentHash String                                @map("execution_profile_content_hash")
@@ -3017,7 +3034,7 @@ model CommerceExecutionAttempt {
 
   @@unique([organizationId, id], map: "commerce_execution_attempt_org_id_key")
   @@unique([organizationId, ticketId], map: "commerce_execution_attempt_org_ticket_key")
-  @@unique([organizationId, dispatchId], map: "commerce_execution_attempt_org_dispatch_key")
+  @@index([organizationId, dispatchId, createdAt, id], map: "commerce_execution_attempt_org_dispatch_created_idx")
   @@index([organizationId, status, leaseUntil, id], map: "commerce_execution_attempt_org_status_lease_idx")
   @@index([organizationId, executionProfileId, status], map: "commerce_execution_attempt_org_profile_status_idx")
   @@map("commerce_execution_attempt")
@@ -3088,18 +3105,23 @@ model CommerceExecutionRetryAuthorization {
   submissionReason     String?                                   @map("submission_reason")
   reviewReason         String?                                   @map("review_reason")
   revocationReason     String?                                   @map("revocation_reason")
+  consumptionReason    String?                                   @map("consumption_reason")
+  successorTicketId    String?                                   @map("successor_ticket_id") @db.Uuid
   openedAt             DateTime                                  @map("opened_at") @db.Timestamptz(6)
   submittedAt          DateTime?                                 @map("submitted_at") @db.Timestamptz(6)
   reviewedAt           DateTime?                                 @map("reviewed_at") @db.Timestamptz(6)
   revokedAt            DateTime?                                 @map("revoked_at") @db.Timestamptz(6)
+  consumedAt           DateTime?                                 @map("consumed_at") @db.Timestamptz(6)
   contentHash          String                                    @map("content_hash")
   createdAt            DateTime                                  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt            DateTime                                  @updatedAt @map("updated_at") @db.Timestamptz(6)
   organization         Organization                              @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_retry_authorization_organization_id_fkey")
-  ticket               CommerceExecutionTicket                  @relation(fields: [organizationId, ticketId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_retry_authorization_org_ticket_fkey")
+  ticket               CommerceExecutionTicket                  @relation("RetryAuthorizationSourceTicket", fields: [organizationId, ticketId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_retry_authorization_org_ticket_fkey")
+  successorTicket      CommerceExecutionTicket?                 @relation("RetryAuthorizationSuccessorTicket", fields: [organizationId, successorTicketId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_retry_auth_org_successor_fkey")
   attempt              CommerceExecutionAttempt                 @relation(fields: [organizationId, attemptId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_retry_authorization_org_attempt_fkey")
   reconciliationCase   CommerceExecutionReconciliationCase      @relation(fields: [organizationId, reconciliationCaseId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_retry_authorization_org_case_fkey")
   evidence             CommerceExecutionRetryEvidence[]
+  successorLineages    CommerceExecutionTicketLineage[]
 
   @@unique([organizationId, id], map: "commerce_execution_retry_authorization_org_id_key")
   @@unique([organizationId, ticketId], map: "commerce_execution_retry_authorization_org_ticket_key")
@@ -3107,6 +3129,33 @@ model CommerceExecutionRetryAuthorization {
   @@unique([organizationId, reconciliationCaseId], map: "commerce_execution_retry_authorization_org_case_key")
   @@index([organizationId, status, openedAt, id], map: "commerce_execution_retry_authorization_org_status_opened_idx")
   @@map("commerce_execution_retry_authorization")
+}
+
+model CommerceExecutionTicketLineage {
+  id                   String                                          @id @default(uuid()) @db.Uuid
+  organizationId       String                                          @map("organization_id") @db.Uuid
+  ticketId             String                                          @map("ticket_id") @db.Uuid
+  dispatchId           String                                          @map("dispatch_id") @db.Uuid
+  kind                 CommerceExecutionTicketLineageKind
+  rootTicketId         String                                          @map("root_ticket_id") @db.Uuid
+  predecessorTicketId  String?                                         @map("predecessor_ticket_id") @db.Uuid
+  retryAuthorizationId String?                                         @map("retry_authorization_id") @db.Uuid
+  generation           Int
+  releaseState         CommerceExecutionTicketLineageReleaseState      @map("release_state")
+  contentHash          String                                          @map("content_hash")
+  createdAt            DateTime                                        @default(now()) @map("created_at") @db.Timestamptz(6)
+  organization         Organization                                    @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_ticket_lineage_organization_id_fkey")
+  ticket               CommerceExecutionTicket                        @relation("TicketLineageTicket", fields: [organizationId, ticketId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_ticket_lineage_org_ticket_fkey")
+  dispatch             CommerceAdapterDispatch                        @relation(fields: [organizationId, dispatchId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_ticket_lineage_org_dispatch_fkey")
+  rootTicket           CommerceExecutionTicket                        @relation("TicketLineageRoot", fields: [organizationId, rootTicketId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_ticket_lineage_org_root_ticket_fkey")
+  predecessorTicket    CommerceExecutionTicket?                       @relation("TicketLineagePredecessor", fields: [organizationId, predecessorTicketId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_ticket_lineage_org_predecessor_ticket_fkey")
+  retryAuthorization   CommerceExecutionRetryAuthorization?           @relation(fields: [organizationId, retryAuthorizationId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_ticket_lineage_org_retry_authorization_fkey")
+
+  @@unique([organizationId, id], map: "commerce_execution_ticket_lineage_org_id_key")
+  @@unique([organizationId, ticketId], map: "commerce_execution_ticket_lineage_org_ticket_key")
+  @@unique([organizationId, rootTicketId, generation], map: "commerce_execution_ticket_lineage_org_root_generation_key")
+  @@index([organizationId, dispatchId, createdAt, id], map: "commerce_execution_ticket_lineage_org_dispatch_created_idx")
+  @@map("commerce_execution_ticket_lineage")
 }
 
 model CommerceExecutionRetryEvidence {

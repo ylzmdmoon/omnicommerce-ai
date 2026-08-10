@@ -1741,7 +1741,7 @@ export interface CommerceExecutionReconciliationCaseResponse { data: CommerceExe
 export interface CommerceExecutionReconciliationEvidenceCommandResponse { data: CommerceExecutionReconciliationEvidenceResource; meta: ResponseMeta & { caseVersion: number; evidenceSetHash: string } }
 export interface CommerceExecutionReconciliationEvidenceListResponse { data: CommerceExecutionReconciliationEvidenceResource[]; meta: ResponseMeta & { caseVersion: number; evidenceSetHash: string } }
 
-export type CommerceExecutionRetryAuthorizationStatus = "OPEN" | "PENDING_REVIEW" | "APPROVED" | "REJECTED" | "REVOKED";
+export type CommerceExecutionRetryAuthorizationStatus = "OPEN" | "PENDING_REVIEW" | "APPROVED" | "REJECTED" | "REVOKED" | "CONSUMED";
 export type CommerceExecutionRetryEvidenceSourceType = "PARTNER_PORTAL" | "PARTNER_SUPPORT" | "INTERNAL_SYSTEM" | "OPERATOR_OBSERVATION";
 export type CommerceExecutionRetrySafetyClaim = "REMOTE_CONFIRMED_NOT_APPLIED" | "REMOTE_CONFIRMED_APPLIED" | "REMOTE_STATE_UNKNOWN";
 export type CommerceExecutionRetrySafetyBasis = "PARTNER_CONFIRMED_NOT_APPLIED";
@@ -1756,6 +1756,7 @@ export interface RecordCommerceExecutionRetryEvidenceRequest {
 export interface SubmitCommerceExecutionRetryAuthorizationRequest { submissionReason: string }
 export interface ReviewCommerceExecutionRetryAuthorizationRequest { decision: "APPROVE" | "REJECT"; reviewReason: string }
 export interface RevokeCommerceExecutionRetryAuthorizationRequest { revocationReason: string }
+export interface ConsumeCommerceExecutionRetryAuthorizationRequest { consumptionReason: string }
 export interface CommerceExecutionRetryAuthorizationResource {
   id: string;
   ticketId: string;
@@ -1769,10 +1770,13 @@ export interface CommerceExecutionRetryAuthorizationResource {
   submissionReason: string | null;
   reviewReason: string | null;
   revocationReason: string | null;
+  consumptionReason: string | null;
+  successorTicketId: string | null;
   openedAt: string;
   submittedAt: string | null;
   reviewedAt: string | null;
   revokedAt: string | null;
+  consumedAt: string | null;
   contentHash: string;
   createdAt: string;
   updatedAt: string;
@@ -1793,6 +1797,23 @@ export interface CommerceExecutionRetryEvidenceResource {
 export interface CommerceExecutionRetryAuthorizationResponse { data: CommerceExecutionRetryAuthorizationResource; meta: ResponseMeta }
 export interface CommerceExecutionRetryEvidenceCommandResponse { data: CommerceExecutionRetryEvidenceResource; meta: ResponseMeta & { authorizationVersion: number; evidenceSetHash: string } }
 export interface CommerceExecutionRetryEvidenceListResponse { data: CommerceExecutionRetryEvidenceResource[]; meta: ResponseMeta & { authorizationVersion: number; evidenceSetHash: string } }
+export type CommerceExecutionTicketLineageKind = "PRIMARY" | "SUCCESSOR";
+export type CommerceExecutionTicketLineageReleaseState = "RELEASED" | "HELD";
+export interface CommerceExecutionTicketLineageResource {
+  id: string;
+  ticketId: string;
+  dispatchId: string;
+  kind: CommerceExecutionTicketLineageKind;
+  rootTicketId: string;
+  predecessorTicketId: string | null;
+  retryAuthorizationId: string | null;
+  generation: number;
+  releaseState: CommerceExecutionTicketLineageReleaseState;
+  version: 1;
+  contentHash: string;
+  createdAt: string;
+}
+export interface CommerceExecutionTicketLineageResponse { data: CommerceExecutionTicketLineageResource; meta: ResponseMeta }
 export interface CommerceExecutionTicketSummaryResource {
   id: string; dispatchId: string; ticketKey: string; status: CommerceExecutionTicketStatus; version: number; queuedAt: string; cancelledAt: string | null; createdAt: string; updatedAt: string;
 }

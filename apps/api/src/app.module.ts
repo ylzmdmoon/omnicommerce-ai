@@ -12,6 +12,7 @@ import { CommerceExecutionModule } from "./commerce-execution/commerce-execution
 import { CommerceExecutionRuntimeModule } from "./commerce-execution-runtime/commerce-execution-runtime.module.js";
 import { CommerceExecutionReconciliationModule } from "./commerce-execution-reconciliation/commerce-execution-reconciliation.module.js";
 import { CommerceExecutionRetryAuthorizationModule } from "./commerce-execution-retry-authorization/commerce-execution-retry-authorization.module.js";
+import { CommerceExecutionTicketLineageModule } from "./commerce-execution-ticket-lineage/commerce-execution-ticket-lineage.module.js";
 import { CommercialCatalogModule } from "./commercial-catalog/commercial-catalog.module.js";
 import { DependencyHealthService } from "./dependency-health.service.js";
 import { HealthController } from "./health.controller.js";
@@ -46,7 +47,8 @@ import { SystemController } from "./system.controller.js";
     CommerceExecutionModule,
     CommerceExecutionRuntimeModule,
     CommerceExecutionReconciliationModule,
-    CommerceExecutionRetryAuthorizationModule
+    CommerceExecutionRetryAuthorizationModule,
+    CommerceExecutionTicketLineageModule
   ],
   controllers: [HealthController, SystemController],
   providers: [

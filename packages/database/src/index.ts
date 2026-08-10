@@ -541,6 +541,7 @@ export {
 } from "./commerce-execution-reconciliation.js";
 export {
   canonicalCommerceExecutionRetryEvidenceSetHash,
+  commerceExecutionRetryAuthorizationContent,
   getCommerceExecutionRetryAuthorization,
   getCommerceExecutionRetryAuthorizationForTicket,
   getCommerceExecutionRetryEvidence,
@@ -566,3 +567,19 @@ export {
   type RevokeCommerceExecutionRetryAuthorizationInput,
   type SubmitCommerceExecutionRetryAuthorizationInput
 } from "./commerce-execution-retry-authorization.js";
+export {
+  commerceExecutionTicketLineageContent,
+  commerceExecutionTicketLineagePayloadHash,
+  consumeCommerceExecutionRetryAuthorization,
+  createPrimaryCommerceExecutionTicketLineage,
+  getCommerceExecutionTicketLineage,
+  getCommerceExecutionTicketLineageForTicket,
+  mapTicketLineageDatabaseError,
+  TicketLineageConflictError,
+  TicketLineageNotFoundError,
+  TicketLineageValidationError,
+  type ConsumeCommerceExecutionRetryAuthorizationInput,
+  type ConsumeCommerceExecutionRetryAuthorizationResult,
+  type ExecutionTicketLineageKind,
+  type ExecutionTicketLineageReleaseState
+} from "./commerce-execution-ticket-lineage.js";

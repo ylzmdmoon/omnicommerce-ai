@@ -2088,6 +2088,19 @@ paths:
       parameters: [{name: authorizationId, in: path, required: true, schema: {type: string, format: uuid}}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
       requestBody: {$ref: '#/components/requestBodies/RetryAuthorizationRevocation'}
       responses: {'200': {$ref: '#/components/responses/RetryAuthorizationFound'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-execution-retry-authorizations/{authorizationId}/consume:
+    post:
+      operationId: consumeCommerceExecutionRetryAuthorization
+      description: Atomically consumes one APPROVED Authorization into exactly one QUEUED but HELD Successor Ticket and immutable Lineage; no Attempt occurs, no release occurs, no retry occurs and no network action occurs.
+      parameters: [{name: authorizationId, in: path, required: true, schema: {type: string, format: uuid}}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {$ref: '#/components/requestBodies/RetryAuthorizationConsumption'}
+      responses: {'200': {$ref: '#/components/responses/RetryAuthorizationFound'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-execution-tickets/{ticketId}/lineage:
+    get:
+      operationId: getCommerceExecutionTicketLineageForTicket
+      description: Returns immutable PRIMARY or HELD SUCCESSOR Lineage metadata without Execution Attempt, transport, credential or sensitive governance-reason data.
+      parameters: [{name: ticketId, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses: {'200': {$ref: '#/components/responses/ExecutionTicketLineageFound'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
   /api/v1/commerce-execution-profiles:
     post:
       operationId: createCommerceExecutionProfile
@@ -2238,6 +2251,11 @@ components:
       content:
         application/json:
           schema: {$ref: '#/components/schemas/RevokeCommerceExecutionRetryAuthorizationRequest'}
+    RetryAuthorizationConsumption:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ConsumeCommerceExecutionRetryAuthorizationRequest'}
   responses:
     DispatchCommandCreated:
       description: Dispatch or Dispatch Line created atomically with Audit, Revision, Outbox and Idempotency; no external execution occurs.
@@ -2291,6 +2309,10 @@ components:
       description: Stable Retry Safety Evidence order with no D3A sensitive reason, transport detail, credential, body, header or secret.
       headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
       content: {application/json: {schema: {$ref: '#/components/schemas/CommerceExecutionRetryEvidenceListResponse'}}}
+    ExecutionTicketLineageFound:
+      description: Immutable tenant-scoped Ticket Lineage with HELD/RELEASED execution gate metadata and no sensitive execution material.
+      headers: {ETag: {schema: {type: string, const: '"v1"'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/CommerceExecutionTicketLineageResponse'}}}
     ExecutionProfileCommandCreated:
       description: Execution Profile created atomically with Kernel records; no credential lookup or network activity occurs.
       headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
@@ -5449,16 +5471,21 @@ components:
       additionalProperties: false
       required: [revocationReason]
       properties: {revocationReason: {type: string, minLength: 1, maxLength: 2000, description: Internal governance reason excluded from Audit and Outbox.}}
+    ConsumeCommerceExecutionRetryAuthorizationRequest:
+      type: object
+      additionalProperties: false
+      required: [consumptionReason]
+      properties: {consumptionReason: {type: string, minLength: 1, maxLength: 2000, description: Internal governance reason excluded from Audit and Outbox.}}
     CommerceExecutionRetryAuthorizationResource:
       type: object
       additionalProperties: false
-      required: [id, ticketId, attemptId, reconciliationCaseId, status, version, evidenceCount, evidenceSetHash, safetyBasis, submissionReason, reviewReason, revocationReason, openedAt, submittedAt, reviewedAt, revokedAt, contentHash, createdAt, updatedAt]
+      required: [id, ticketId, attemptId, reconciliationCaseId, status, version, evidenceCount, evidenceSetHash, safetyBasis, submissionReason, reviewReason, revocationReason, consumptionReason, successorTicketId, openedAt, submittedAt, reviewedAt, revokedAt, consumedAt, contentHash, createdAt, updatedAt]
       properties:
         id: {type: string, format: uuid}
         ticketId: {type: string, format: uuid}
         attemptId: {type: string, format: uuid}
         reconciliationCaseId: {type: string, format: uuid}
-        status: {type: string, enum: [OPEN, PENDING_REVIEW, APPROVED, REJECTED, REVOKED]}
+        status: {type: string, enum: [OPEN, PENDING_REVIEW, APPROVED, REJECTED, REVOKED, CONSUMED]}
         version: {type: integer, minimum: 1}
         evidenceCount: {type: integer, minimum: 0}
         evidenceSetHash: {type: string, pattern: '^[0-9a-f]{64}$'}
@@ -5466,10 +5493,13 @@ components:
         submissionReason: {type: [string, 'null'], minLength: 1, maxLength: 1000}
         reviewReason: {type: [string, 'null'], minLength: 1, maxLength: 2000}
         revocationReason: {type: [string, 'null'], minLength: 1, maxLength: 2000}
+        consumptionReason: {type: [string, 'null'], minLength: 1, maxLength: 2000}
+        successorTicketId: {type: [string, 'null'], format: uuid}
         openedAt: {type: string, format: date-time}
         submittedAt: {type: [string, 'null'], format: date-time}
         reviewedAt: {type: [string, 'null'], format: date-time}
         revokedAt: {type: [string, 'null'], format: date-time}
+        consumedAt: {type: [string, 'null'], format: date-time}
         contentHash: {type: string, pattern: '^[0-9a-f]{64}$'}
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
@@ -5512,6 +5542,28 @@ components:
       additionalProperties: false
       required: [data, meta]
       properties: {data: {type: array, items: {$ref: '#/components/schemas/CommerceExecutionRetryEvidenceResource'}}, meta: {$ref: '#/components/schemas/CommerceExecutionRetryEvidenceMeta'}}
+    CommerceExecutionTicketLineageResource:
+      type: object
+      additionalProperties: false
+      required: [id, ticketId, dispatchId, kind, rootTicketId, predecessorTicketId, retryAuthorizationId, generation, releaseState, version, contentHash, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        ticketId: {type: string, format: uuid}
+        dispatchId: {type: string, format: uuid}
+        kind: {type: string, enum: [PRIMARY, SUCCESSOR]}
+        rootTicketId: {type: string, format: uuid}
+        predecessorTicketId: {type: [string, 'null'], format: uuid}
+        retryAuthorizationId: {type: [string, 'null'], format: uuid}
+        generation: {type: integer, minimum: 0}
+        releaseState: {type: string, enum: [RELEASED, HELD]}
+        version: {type: integer, const: 1}
+        contentHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+        createdAt: {type: string, format: date-time}
+    CommerceExecutionTicketLineageResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties: {data: {$ref: '#/components/schemas/CommerceExecutionTicketLineageResource'}, meta: {$ref: '#/components/schemas/ResponseMeta'}}
     CreateCommerceExecutionProfileRequest:
       type: object
       additionalProperties: false

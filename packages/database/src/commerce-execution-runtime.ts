@@ -77,6 +77,8 @@ export async function claimCommerceExecutionAttempt(prisma: PrismaClient, tenant
     event: () => changedAttempt === null ? [] : [attemptEvent(changedAttempt, eventType)],
     execute: async (tx) => {
       const ticket = await lockTicket(tx, tenant.organizationId, input.ticketId); if (ticket === null) throw new ExecutionRuntimeNotFoundError("Commerce Execution Ticket");
+      const lineage = await tx.commerceExecutionTicketLineage.findFirst({ where: { organizationId: tenant.organizationId, ticketId: ticket.id } });
+      if (lineage === null || lineage.dispatchId !== ticket.dispatchId || lineage.releaseState !== "RELEASED") throw new ExecutionRuntimeConflictError("EXECUTION_TICKET_NOT_RELEASED", "Execution Ticket Lineage is missing or not RELEASED.");
       const dispatch = await lockDispatch(tx, tenant.organizationId, ticket.dispatchId); if (dispatch === null) throw new ExecutionRuntimeNotFoundError("Commerce Adapter Dispatch");
       const now = await databaseNow(tx); const existing = await tx.commerceExecutionAttempt.findFirst({ where: { organizationId: tenant.organizationId, ticketId: ticket.id } });
       if (existing !== null) {

@@ -1809,11 +1809,25 @@ export interface CommerceExecutionTicketLineageResource {
   retryAuthorizationId: string | null;
   generation: number;
   releaseState: CommerceExecutionTicketLineageReleaseState;
-  version: 1;
+  version: number;
+  releasedAt: string | null;
+  releasedByMemberId: string | null;
+  releaseReason: string | null;
   contentHash: string;
   createdAt: string;
 }
 export interface CommerceExecutionTicketLineageResponse { data: CommerceExecutionTicketLineageResource; meta: ResponseMeta }
+export interface ReleaseCommerceExecutionSuccessorTicketRequest { releaseReason: string }
+export interface CommerceExecutionSuccessorReleaseResource {
+  ticketId: string;
+  lineageId: string;
+  kind: "SUCCESSOR";
+  releaseState: "RELEASED";
+  generation: number;
+  version: 2;
+  releasedAt: string;
+}
+export interface CommerceExecutionSuccessorReleaseResponse { data: CommerceExecutionSuccessorReleaseResource; meta: ResponseMeta }
 export interface CommerceExecutionTicketSummaryResource {
   id: string; dispatchId: string; ticketKey: string; status: CommerceExecutionTicketStatus; version: number; queuedAt: string; cancelledAt: string | null; createdAt: string; updatedAt: string;
 }

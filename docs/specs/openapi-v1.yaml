@@ -2098,9 +2098,16 @@ paths:
   /api/v1/commerce-execution-tickets/{ticketId}/lineage:
     get:
       operationId: getCommerceExecutionTicketLineageForTicket
-      description: Returns immutable PRIMARY or HELD SUCCESSOR Lineage metadata without Execution Attempt, transport, credential or sensitive governance-reason data.
+      description: Returns versioned PRIMARY or SUCCESSOR Lineage release metadata without Execution Attempt, transport, credential or D3A/D3B1 sensitive governance data.
       parameters: [{name: ticketId, in: path, required: true, schema: {type: string, format: uuid}}]
       responses: {'200': {$ref: '#/components/responses/ExecutionTicketLineageFound'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
+  /api/v1/commerce-execution-tickets/{ticketId}/release:
+    post:
+      operationId: releaseCommerceExecutionSuccessorTicket
+      description: Performs the sole governed SUCCESSOR HELD v1 to RELEASED v2 Lineage transition; it creates no Attempt, executes no retry and performs no network action.
+      parameters: [{name: ticketId, in: path, required: true, schema: {type: string, format: uuid}}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {$ref: '#/components/requestBodies/ExecutionSuccessorRelease'}
+      responses: {'200': {$ref: '#/components/responses/ExecutionSuccessorReleased'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/ValidationFailed'}}
   /api/v1/commerce-execution-profiles:
     post:
       operationId: createCommerceExecutionProfile
@@ -2256,6 +2263,11 @@ components:
       content:
         application/json:
           schema: {$ref: '#/components/schemas/ConsumeCommerceExecutionRetryAuthorizationRequest'}
+    ExecutionSuccessorRelease:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ReleaseCommerceExecutionSuccessorTicketRequest'}
   responses:
     DispatchCommandCreated:
       description: Dispatch or Dispatch Line created atomically with Audit, Revision, Outbox and Idempotency; no external execution occurs.
@@ -2310,9 +2322,13 @@ components:
       headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
       content: {application/json: {schema: {$ref: '#/components/schemas/CommerceExecutionRetryEvidenceListResponse'}}}
     ExecutionTicketLineageFound:
-      description: Immutable tenant-scoped Ticket Lineage with HELD/RELEASED execution gate metadata and no sensitive execution material.
-      headers: {ETag: {schema: {type: string, const: '"v1"'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      description: Versioned tenant-scoped Ticket Lineage with HELD/RELEASED execution gate metadata and no sensitive execution material.
+      headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
       content: {application/json: {schema: {$ref: '#/components/schemas/CommerceExecutionTicketLineageResponse'}}}
+    ExecutionSuccessorReleased:
+      description: Governed Successor release result with no release reason, Attempt, credential, endpoint, address, lease, body, header or secret.
+      headers: {ETag: {schema: {type: string, const: '"v2"'}}, Cache-Control: {schema: {type: string, const: no-store}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/CommerceExecutionSuccessorReleaseResponse'}}}
     ExecutionProfileCommandCreated:
       description: Execution Profile created atomically with Kernel records; no credential lookup or network activity occurs.
       headers: {ETag: {schema: {type: string, pattern: '^"v[1-9][0-9]*"$'}}, Cache-Control: {schema: {type: string, const: no-store}}}
@@ -5476,6 +5492,11 @@ components:
       additionalProperties: false
       required: [consumptionReason]
       properties: {consumptionReason: {type: string, minLength: 1, maxLength: 2000, description: Internal governance reason excluded from Audit and Outbox.}}
+    ReleaseCommerceExecutionSuccessorTicketRequest:
+      type: object
+      additionalProperties: false
+      required: [releaseReason]
+      properties: {releaseReason: {type: string, minLength: 1, maxLength: 2000, description: NFKC-normalized internal governance reason excluded from the command response, Audit and Outbox.}}
     CommerceExecutionRetryAuthorizationResource:
       type: object
       additionalProperties: false
@@ -5545,7 +5566,7 @@ components:
     CommerceExecutionTicketLineageResource:
       type: object
       additionalProperties: false
-      required: [id, ticketId, dispatchId, kind, rootTicketId, predecessorTicketId, retryAuthorizationId, generation, releaseState, version, contentHash, createdAt]
+      required: [id, ticketId, dispatchId, kind, rootTicketId, predecessorTicketId, retryAuthorizationId, generation, releaseState, version, releasedAt, releasedByMemberId, releaseReason, contentHash, createdAt]
       properties:
         id: {type: string, format: uuid}
         ticketId: {type: string, format: uuid}
@@ -5556,7 +5577,10 @@ components:
         retryAuthorizationId: {type: [string, 'null'], format: uuid}
         generation: {type: integer, minimum: 0}
         releaseState: {type: string, enum: [RELEASED, HELD]}
-        version: {type: integer, const: 1}
+        version: {type: integer, minimum: 1, maximum: 2}
+        releasedAt: {type: [string, 'null'], format: date-time}
+        releasedByMemberId: {type: [string, 'null'], format: uuid}
+        releaseReason: {type: [string, 'null'], minLength: 1, maxLength: 2000, description: Internal release governance detail available only through the retry:view protected Lineage endpoint.}
         contentHash: {type: string, pattern: '^[0-9a-f]{64}$'}
         createdAt: {type: string, format: date-time}
     CommerceExecutionTicketLineageResponse:
@@ -5564,6 +5588,23 @@ components:
       additionalProperties: false
       required: [data, meta]
       properties: {data: {$ref: '#/components/schemas/CommerceExecutionTicketLineageResource'}, meta: {$ref: '#/components/schemas/ResponseMeta'}}
+    CommerceExecutionSuccessorReleaseResource:
+      type: object
+      additionalProperties: false
+      required: [ticketId, lineageId, kind, releaseState, generation, version, releasedAt]
+      properties:
+        ticketId: {type: string, format: uuid}
+        lineageId: {type: string, format: uuid}
+        kind: {type: string, const: SUCCESSOR}
+        releaseState: {type: string, const: RELEASED}
+        generation: {type: integer, minimum: 1}
+        version: {type: integer, const: 2}
+        releasedAt: {type: string, format: date-time}
+    CommerceExecutionSuccessorReleaseResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties: {data: {$ref: '#/components/schemas/CommerceExecutionSuccessorReleaseResource'}, meta: {$ref: '#/components/schemas/ResponseMeta'}}
     CreateCommerceExecutionProfileRequest:
       type: object
       additionalProperties: false

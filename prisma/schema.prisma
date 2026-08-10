@@ -932,6 +932,7 @@ model OrganizationMember {
   reviewedCommerceAdapterDispatches CommerceAdapterDispatch[]  @relation("CommerceAdapterDispatchReviewer")
   ownedCommerceExecutionProfiles    CommerceExecutionProfile[] @relation("CommerceExecutionProfileOwner")
   reviewedCommerceExecutionProfiles CommerceExecutionProfile[] @relation("CommerceExecutionProfileReviewer")
+  releasedCommerceExecutionTicketLineages CommerceExecutionTicketLineage[] @relation("CommerceExecutionTicketLineageReleasedBy")
 
   @@unique([organizationId, userId])
   @@unique([organizationId, id])
@@ -3142,6 +3143,10 @@ model CommerceExecutionTicketLineage {
   retryAuthorizationId String?                                         @map("retry_authorization_id") @db.Uuid
   generation           Int
   releaseState         CommerceExecutionTicketLineageReleaseState      @map("release_state")
+  rowVersion           Int                                             @default(1) @map("row_version")
+  releasedAt           DateTime?                                       @map("released_at") @db.Timestamptz(6)
+  releaseReason        String?                                         @map("release_reason")
+  releasedByMemberId   String?                                         @map("released_by_member_id") @db.Uuid
   contentHash          String                                          @map("content_hash")
   createdAt            DateTime                                        @default(now()) @map("created_at") @db.Timestamptz(6)
   organization         Organization                                    @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_ticket_lineage_organization_id_fkey")
@@ -3150,6 +3155,7 @@ model CommerceExecutionTicketLineage {
   rootTicket           CommerceExecutionTicket                        @relation("TicketLineageRoot", fields: [organizationId, rootTicketId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_ticket_lineage_org_root_ticket_fkey")
   predecessorTicket    CommerceExecutionTicket?                       @relation("TicketLineagePredecessor", fields: [organizationId, predecessorTicketId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_ticket_lineage_org_predecessor_ticket_fkey")
   retryAuthorization   CommerceExecutionRetryAuthorization?           @relation(fields: [organizationId, retryAuthorizationId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_ticket_lineage_org_retry_authorization_fkey")
+  releasedByMember     OrganizationMember?                             @relation("CommerceExecutionTicketLineageReleasedBy", fields: [organizationId, releasedByMemberId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "commerce_execution_ticket_lineage_org_released_by_fkey")
 
   @@unique([organizationId, id], map: "commerce_execution_ticket_lineage_org_id_key")
   @@unique([organizationId, ticketId], map: "commerce_execution_ticket_lineage_org_ticket_key")

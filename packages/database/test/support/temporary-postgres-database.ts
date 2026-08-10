@@ -16,7 +16,7 @@ const DATABASE_URL_PATTERN = /\bpostgres(?:ql)?:\/\/[^\s]+/giu;
 export interface TemporaryPostgresDatabase {
   databaseName: string;
   databaseUrl: string;
-  deployMigrations: () => Promise<void>;
+  deployMigrations: (migrateThrough?: string) => Promise<void>;
   drop: () => Promise<void>;
 }
 
@@ -135,5 +135,5 @@ export async function createTemporaryPostgresDatabase(
     throw error;
   }
 
-  return { databaseName, databaseUrl: temporaryUrl, deployMigrations: () => migrate(temporaryUrl, projectRoot), drop };
+  return { databaseName, databaseUrl: temporaryUrl, deployMigrations: (migrateThrough?: string) => migrate(temporaryUrl, projectRoot, migrateThrough), drop };
 }

@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import type { CommerceExecutionRetryAuthorizationResource, CommerceExecutionRetryAuthorizationResponse, CommerceExecutionTicketLineageResource, CommerceExecutionTicketLineageResponse, ConsumeCommerceExecutionRetryAuthorizationRequest, TenantContext } from "@omnicommerce/contracts";
+import type { CommerceExecutionRetryAuthorizationResource, CommerceExecutionRetryAuthorizationResponse, CommerceExecutionSuccessorReleaseResponse, CommerceExecutionTicketLineageResource, CommerceExecutionTicketLineageResponse, ConsumeCommerceExecutionRetryAuthorizationRequest, ReleaseCommerceExecutionSuccessorTicketRequest, TenantContext } from "@omnicommerce/contracts";
 import {
   consumeCommerceExecutionRetryAuthorization,
   getCommerceExecutionRetryAuthorization,
@@ -7,6 +7,7 @@ import {
   IdempotencyConflictError,
   IdempotencyInProgressError,
   OptimisticConcurrencyError,
+  releaseCommerceExecutionSuccessorTicket,
   TicketLineageConflictError,
   TicketLineageNotFoundError,
   TicketLineageValidationError
@@ -31,6 +32,11 @@ export class CommerceExecutionTicketLineageService {
     return { data: lineageResource(value), meta: { correlationId: tenant.correlationId } };
   }
 
+  async release(tenant: TenantContext, idempotencyKey: string, ticketId: string, expectedVersion: number, body: ReleaseCommerceExecutionSuccessorTicketRequest): Promise<CommerceExecutionSuccessorReleaseResponse> {
+    const result = await this.database(() => releaseCommerceExecutionSuccessorTicket(this.prisma, tenant, idempotencyKey, { ticketId, expectedVersion, ...body }));
+    return { data: result, meta: { correlationId: tenant.correlationId } };
+  }
+
   private async database<T>(operation: () => Promise<T>): Promise<T> {
     try { return await operation(); }
     catch (error) {
@@ -49,5 +55,5 @@ function authorizationResource(value: CommerceExecutionRetryAuthorization): Comm
   return { id: value.id, ticketId: value.ticketId, attemptId: value.attemptId, reconciliationCaseId: value.reconciliationCaseId, status: value.status, version: value.rowVersion, evidenceCount: value.evidenceCount, evidenceSetHash: value.evidenceSetHash, safetyBasis: value.safetyBasis, submissionReason: value.submissionReason, reviewReason: value.reviewReason, revocationReason: value.revocationReason, consumptionReason: value.consumptionReason, successorTicketId: value.successorTicketId, openedAt: value.openedAt.toISOString(), submittedAt: value.submittedAt?.toISOString() ?? null, reviewedAt: value.reviewedAt?.toISOString() ?? null, revokedAt: value.revokedAt?.toISOString() ?? null, consumedAt: value.consumedAt?.toISOString() ?? null, contentHash: value.contentHash, createdAt: value.createdAt.toISOString(), updatedAt: value.updatedAt.toISOString() };
 }
 function lineageResource(value: CommerceExecutionTicketLineage): CommerceExecutionTicketLineageResource {
-  return { id: value.id, ticketId: value.ticketId, dispatchId: value.dispatchId, kind: value.kind, rootTicketId: value.rootTicketId, predecessorTicketId: value.predecessorTicketId, retryAuthorizationId: value.retryAuthorizationId, generation: value.generation, releaseState: value.releaseState, version: 1, contentHash: value.contentHash, createdAt: value.createdAt.toISOString() };
+  return { id: value.id, ticketId: value.ticketId, dispatchId: value.dispatchId, kind: value.kind, rootTicketId: value.rootTicketId, predecessorTicketId: value.predecessorTicketId, retryAuthorizationId: value.retryAuthorizationId, generation: value.generation, releaseState: value.releaseState, version: value.rowVersion, releasedAt: value.releasedAt?.toISOString() ?? null, releasedByMemberId: value.releasedByMemberId, releaseReason: value.releaseReason, contentHash: value.contentHash, createdAt: value.createdAt.toISOString() };
 }

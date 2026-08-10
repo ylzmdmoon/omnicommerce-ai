@@ -43,6 +43,20 @@ export interface ConsumeCommerceExecutionRetryAuthorizationResult extends Prisma
   kind: "SUCCESSOR";
   releaseState: "HELD";
 }
+export interface ReleaseCommerceExecutionSuccessorTicketInput {
+  ticketId: string;
+  expectedVersion: number;
+  releaseReason: string;
+}
+export interface ReleaseCommerceExecutionSuccessorTicketResult extends Prisma.InputJsonObject {
+  ticketId: string;
+  lineageId: string;
+  kind: "SUCCESSOR";
+  releaseState: "RELEASED";
+  generation: number;
+  version: 2;
+  releasedAt: string;
+}
 
 export class TicketLineageValidationError extends Error {
   constructor(message: string) { super(message); this.name = "TicketLineageValidationError"; }
@@ -63,9 +77,9 @@ function assertVersion(value: number): void {
 function assertIdempotencyKey(value: string): void {
   if (value.length < 1 || value.length > 128 || !/^[\x21-\x7e]+$/u.test(value)) throw new TicketLineageValidationError("Idempotency-Key must contain 1-128 safe characters.");
 }
-function normalizedReason(value: string): string {
+function normalizedReason(value: string, field: "consumptionReason" | "releaseReason"): string {
   const normalized = value.normalize("NFKC").trim();
-  if (normalized.length < 1 || normalized.length > 2000 || CONTROL_PATTERN.test(normalized)) throw new TicketLineageValidationError("consumptionReason must contain 1-2000 normalized characters without control characters.");
+  if (normalized.length < 1 || normalized.length > 2000 || CONTROL_PATTERN.test(normalized)) throw new TicketLineageValidationError(`${field} must contain 1-2000 normalized characters without control characters.`);
   return normalized;
 }
 function iso(value: Date | null): string | null { return value?.toISOString() ?? null; }
@@ -76,11 +90,12 @@ function ticketContent(value: Pick<CommerceExecutionTicket, "dispatchId" | "tick
 function ticketPayloadHash(value: CommerceExecutionTicket): string {
   return canonicalJsonHash({ id: value.id, aggregateVersion: value.rowVersion, ticketHash: value.ticketHash, ...ticketContent(value) });
 }
-export function commerceExecutionTicketLineageContent(value: Pick<CommerceExecutionTicketLineage, "ticketId" | "dispatchId" | "kind" | "rootTicketId" | "predecessorTicketId" | "retryAuthorizationId" | "generation" | "releaseState">): object {
-  return { ticketId: value.ticketId, dispatchId: value.dispatchId, kind: value.kind, rootTicketId: value.rootTicketId, predecessorTicketId: value.predecessorTicketId, retryAuthorizationId: value.retryAuthorizationId, generation: value.generation, releaseState: value.releaseState };
+export function commerceExecutionTicketLineageContent(value: Pick<CommerceExecutionTicketLineage, "ticketId" | "dispatchId" | "kind" | "rootTicketId" | "predecessorTicketId" | "retryAuthorizationId" | "generation" | "releaseState" | "rowVersion" | "releasedAt" | "releaseReason" | "releasedByMemberId">): object {
+  const versionOne = { ticketId: value.ticketId, dispatchId: value.dispatchId, kind: value.kind, rootTicketId: value.rootTicketId, predecessorTicketId: value.predecessorTicketId, retryAuthorizationId: value.retryAuthorizationId, generation: value.generation, releaseState: value.releaseState };
+  return value.rowVersion === 1 ? versionOne : { ...versionOne, releasedAt: iso(value.releasedAt), releaseReason: value.releaseReason, releasedByMemberId: value.releasedByMemberId };
 }
 export function commerceExecutionTicketLineagePayloadHash(value: CommerceExecutionTicketLineage): string {
-  return canonicalJsonHash({ id: value.id, aggregateVersion: 1, contentHash: value.contentHash, ...commerceExecutionTicketLineageContent(value) });
+  return canonicalJsonHash({ id: value.id, aggregateVersion: value.rowVersion, contentHash: value.contentHash, ...commerceExecutionTicketLineageContent(value) });
 }
 function authorizationPayloadHash(value: CommerceExecutionRetryAuthorization): string {
   return canonicalJsonHash({ id: value.id, aggregateVersion: value.rowVersion, contentHash: value.contentHash, ...commerceExecutionRetryAuthorizationContent(value) });
@@ -120,7 +135,8 @@ export async function createPrimaryCommerceExecutionTicketLineage(tx: Prisma.Tra
   const draft = {
     id: randomUUID(), organizationId: ticket.organizationId, ticketId: ticket.id, dispatchId: ticket.dispatchId,
     kind: "PRIMARY" as const, rootTicketId: ticket.id, predecessorTicketId: null, retryAuthorizationId: null,
-    generation: 0, releaseState: "RELEASED" as const, contentHash: "", createdAt
+    generation: 0, releaseState: "RELEASED" as const, rowVersion: 1,
+    releasedAt: null, releaseReason: null, releasedByMemberId: null, contentHash: "", createdAt
   } as CommerceExecutionTicketLineage;
   draft.contentHash = canonicalJsonHash(commerceExecutionTicketLineageContent(draft));
   return tx.commerceExecutionTicketLineage.create({ data: draft });
@@ -142,7 +158,7 @@ export async function consumeCommerceExecutionRetryAuthorization(prisma: PrismaC
   assertIdempotencyKey(idempotencyKey);
   assertUuid(input.authorizationId, "authorizationId");
   assertVersion(input.expectedVersion);
-  const consumptionReason = normalizedReason(input.consumptionReason);
+  const consumptionReason = normalizedReason(input.consumptionReason, "consumptionReason");
   const request = { authorizationId: input.authorizationId, expectedVersion: input.expectedVersion, consumptionReason };
   let authorization!: CommerceExecutionRetryAuthorization;
   let successor!: CommerceExecutionTicket;
@@ -209,8 +225,8 @@ export async function consumeCommerceExecutionRetryAuthorization(prisma: PrismaC
         id: randomUUID(), organizationId: tenant.organizationId, ticketId: successor.id, dispatchId: successor.dispatchId,
         kind: "SUCCESSOR" as const, rootTicketId: predecessorLineage.rootTicketId,
         predecessorTicketId: predecessor.id, retryAuthorizationId: current.id,
-        generation: predecessorLineage.generation + 1, releaseState: "HELD" as const,
-        contentHash: "", createdAt: now
+        generation: predecessorLineage.generation + 1, releaseState: "HELD" as const, rowVersion: 1,
+        releasedAt: null, releaseReason: null, releasedByMemberId: null, contentHash: "", createdAt: now
       } as CommerceExecutionTicketLineage;
       lineageDraft.contentHash = canonicalJsonHash(commerceExecutionTicketLineageContent(lineageDraft));
       lineage = await tx.commerceExecutionTicketLineage.create({ data: lineageDraft });
@@ -231,6 +247,93 @@ export async function consumeCommerceExecutionRetryAuthorization(prisma: PrismaC
         lineageId: lineage.id, predecessorTicketId: predecessor.id, rootTicketId: lineage.rootTicketId,
         dispatchId: lineage.dispatchId, generation: lineage.generation, kind: "SUCCESSOR", releaseState: "HELD"
       };
+    }
+  }).catch((error) => { throw mapTicketLineageDatabaseError(error); });
+}
+
+function releaseSummary(ticket: CommerceExecutionTicket, lineage: CommerceExecutionTicketLineage): Prisma.InputJsonObject {
+  return {
+    ticketId: ticket.id,
+    lineageId: lineage.id,
+    dispatchId: lineage.dispatchId,
+    rootTicketId: lineage.rootTicketId,
+    predecessorTicketId: lineage.predecessorTicketId,
+    retryAuthorizationId: lineage.retryAuthorizationId,
+    generation: lineage.generation,
+    kind: lineage.kind,
+    releaseState: lineage.releaseState,
+    aggregateVersion: lineage.rowVersion,
+    contentHash: lineage.contentHash
+  };
+}
+
+async function activeActorMember(tx: Prisma.TransactionClient, tenant: TenantContext): Promise<string> {
+  if (tenant.actorId === null) throw new TicketLineageValidationError("A human organization member is required to release a Successor.");
+  const member = await tx.organizationMember.findFirst({ where: { organizationId: tenant.organizationId, userId: tenant.actorId, status: "ACTIVE" }, select: { id: true } });
+  if (member === null) throw new TicketLineageConflictError("SUCCESSOR_RELEASE_ACTOR_INVALID", "The actor is not an ACTIVE organization member.");
+  return member.id;
+}
+
+export async function releaseCommerceExecutionSuccessorTicket(prisma: PrismaClient, tenant: TenantContext, idempotencyKey: string, input: ReleaseCommerceExecutionSuccessorTicketInput): Promise<ReleaseCommerceExecutionSuccessorTicketResult> {
+  assertIdempotencyKey(idempotencyKey);
+  assertUuid(input.ticketId, "ticketId");
+  assertVersion(input.expectedVersion);
+  const releaseReason = normalizedReason(input.releaseReason, "releaseReason");
+  const request = { ticketId: input.ticketId, expectedVersion: input.expectedVersion, releaseReason };
+  let ticket!: CommerceExecutionTicket;
+  let lineage!: CommerceExecutionTicketLineage;
+
+  return executeIdempotentKernelCommand<ReleaseCommerceExecutionSuccessorTicketResult>(prisma, {
+    tenant,
+    scope: "commerce.execution.ticket-lineage.release",
+    idempotencyKey,
+    request,
+    responseStatus: 200,
+    audit: () => ({ action: "COMMERCE_EXECUTION_SUCCESSOR_RELEASED", resourceType: "COMMERCE_EXECUTION_TICKET_LINEAGE", resourceId: lineage.id, summary: releaseSummary(ticket, lineage) }),
+    revision: () => ({ entityType: "COMMERCE_EXECUTION_TICKET_LINEAGE", entityId: lineage.id, entityVersion: lineage.rowVersion, payloadHash: commerceExecutionTicketLineagePayloadHash(lineage), changeSummary: { operation: "SUCCESSOR_RELEASE", kind: lineage.kind, releaseState: lineage.releaseState } }),
+    event: () => ({ source: EVENT_SOURCE, type: "commerce.execution.ticket-lineage.released.v1", subject: `commerce-execution-ticket-lineage/${lineage.id}`, aggregateType: "COMMERCE_EXECUTION_TICKET_LINEAGE", aggregateId: lineage.id, aggregateVersion: lineage.rowVersion, classification: "RESTRICTED", payload: releaseSummary(ticket, lineage) }),
+    execute: async (tx) => {
+      const currentTicket = await lockTicket(tx, tenant.organizationId, input.ticketId);
+      if (currentTicket === null) throw new TicketLineageNotFoundError("Commerce Execution Ticket");
+      ticket = currentTicket;
+      const currentLineage = await lockLineage(tx, tenant.organizationId, ticket.id);
+      if (currentLineage === null) throw new TicketLineageNotFoundError("Commerce Execution Ticket Lineage");
+      if (currentLineage.rowVersion !== input.expectedVersion) throw new OptimisticConcurrencyError();
+      if (ticket.status !== "QUEUED" || currentLineage.kind !== "SUCCESSOR" || currentLineage.releaseState !== "HELD" || currentLineage.ticketId !== ticket.id) {
+        throw new TicketLineageConflictError("SUCCESSOR_RELEASE_NOT_HELD", "Only a QUEUED SUCCESSOR with a HELD Lineage can be released.");
+      }
+      if (currentLineage.retryAuthorizationId === null || currentLineage.predecessorTicketId === null) {
+        throw new TicketLineageConflictError("SUCCESSOR_RELEASE_SOURCE_INVALID", "The governed Successor source binding is incomplete.");
+      }
+
+      const authorization = await lockAuthorization(tx, tenant.organizationId, currentLineage.retryAuthorizationId);
+      const predecessor = await lockTicket(tx, tenant.organizationId, currentLineage.predecessorTicketId);
+      const attempt = authorization === null ? null : await lockAttempt(tx, tenant.organizationId, authorization.attemptId);
+      const reconciliation = authorization === null ? null : await lockCase(tx, tenant.organizationId, authorization.reconciliationCaseId);
+      const dispatch = await lockDispatch(tx, tenant.organizationId, ticket.dispatchId);
+      if (authorization === null || predecessor === null || attempt === null || reconciliation === null || dispatch === null
+        || authorization.status !== "CONSUMED" || authorization.successorTicketId !== ticket.id || authorization.safetyBasis !== "PARTNER_CONFIRMED_NOT_APPLIED"
+        || authorization.id !== currentLineage.retryAuthorizationId || authorization.ticketId !== predecessor.id || currentLineage.predecessorTicketId !== predecessor.id
+        || predecessor.status !== "RECONCILED_FAILED" || predecessor.dispatchId !== ticket.dispatchId
+        || attempt.status !== "UNKNOWN" || attempt.id !== authorization.attemptId || attempt.ticketId !== predecessor.id || attempt.dispatchId !== ticket.dispatchId
+        || reconciliation.status !== "RESOLVED_FAILED" || reconciliation.id !== authorization.reconciliationCaseId || reconciliation.ticketId !== predecessor.id || reconciliation.attemptId !== attempt.id
+        || dispatch.status !== "QUEUED" || currentLineage.dispatchId !== dispatch.id
+        || ticket.dispatchVersion !== predecessor.dispatchVersion || ticket.dispatchContentHash !== predecessor.dispatchContentHash || ticket.dispatchManifestHash !== predecessor.dispatchManifestHash
+        || ticket.dispatchVersion !== dispatch.rowVersion || ticket.dispatchContentHash !== dispatch.dispatchContentHash || ticket.dispatchManifestHash !== dispatch.dispatchManifestHash) {
+        throw new TicketLineageConflictError("SUCCESSOR_RELEASE_SOURCE_INVALID", "Release requires the exact CONSUMED Authorization, RECONCILED_FAILED predecessor, UNKNOWN Attempt, RESOLVED_FAILED Case, and frozen Dispatch binding.");
+      }
+
+      const releasedByMemberId = await activeActorMember(tx, tenant);
+      const releasedAt = await databaseNow(tx);
+      const next = { ...currentLineage, releaseState: "RELEASED" as const, rowVersion: 2, releasedAt, releaseReason, releasedByMemberId } as CommerceExecutionTicketLineage;
+      next.contentHash = canonicalJsonHash(commerceExecutionTicketLineageContent(next));
+      const changed = await tx.commerceExecutionTicketLineage.updateMany({
+        where: { id: currentLineage.id, organizationId: tenant.organizationId, kind: "SUCCESSOR", releaseState: "HELD", rowVersion: input.expectedVersion },
+        data: { releaseState: "RELEASED", rowVersion: { increment: 1 }, releasedAt, releaseReason, releasedByMemberId, contentHash: next.contentHash }
+      });
+      if (changed.count !== 1) throw new OptimisticConcurrencyError();
+      lineage = await tx.commerceExecutionTicketLineage.findFirstOrThrow({ where: { id: currentLineage.id, organizationId: tenant.organizationId } });
+      return { ticketId: ticket.id, lineageId: lineage.id, kind: "SUCCESSOR", releaseState: "RELEASED", generation: lineage.generation, version: 2, releasedAt: lineage.releasedAt!.toISOString() };
     }
   }).catch((error) => { throw mapTicketLineageDatabaseError(error); });
 }
@@ -256,6 +359,8 @@ export function mapTicketLineageDatabaseError(error: unknown): unknown {
   if (error instanceof TicketLineageValidationError || error instanceof TicketLineageNotFoundError || error instanceof TicketLineageConflictError || error instanceof OptimisticConcurrencyError) return error;
   const message = error instanceof Error ? error.message : String(error);
   if (message.includes("VERSION_CONFLICT")) return new OptimisticConcurrencyError();
+  if (message.includes("LINEAGE_RELEASE_SOURCE_INVALID")) return new TicketLineageConflictError("SUCCESSOR_RELEASE_SOURCE_INVALID", "The governed Successor release source is inconsistent.");
+  if (message.includes("LINEAGE_RELEASE_TRANSITION_INVALID")) return new TicketLineageConflictError("SUCCESSOR_RELEASE_NOT_HELD", "Only the permanent HELD to RELEASED Successor transition is allowed.");
   if (message.includes("NOT_APPROVED") || message.includes("AUTHORIZATION_STATE_CONFLICT")) return new TicketLineageConflictError("RETRY_AUTHORIZATION_NOT_APPROVED", "Only an APPROVED Retry Authorization can be consumed.");
   if (message.includes("SOURCE_INVALID") || message.includes("LINEAGE_INVALID")) return new TicketLineageConflictError("RETRY_AUTHORIZATION_SOURCE_INVALID", "The governed execution lineage source is inconsistent.");
   if (message.includes("TICKET_LINEAGE_REQUIRED") || message.includes("SYNC_CONFLICT") || message.includes("CONSUMED_SUCCESSOR_REQUIRED")) return new TicketLineageConflictError("EXECUTION_TICKET_LINEAGE_CONFLICT", "Ticket Lineage and Authorization consumption are inconsistent.");

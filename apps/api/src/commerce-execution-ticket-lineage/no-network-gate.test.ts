@@ -14,11 +14,12 @@ const forbidden = [
   /\b(?:dns\.)?lookup\s*\(/u, /\b(?:net|tls)\.connect\s*\(/u, /\bWebSocket\b/u,
   /ExecutionHttpsTransport/u, /ExecutionCredentialResolver/u, /ExecutionDnsResolver/u,
   /\bclaimCommerceExecutionAttempt\b/u, /\bmarkCommerceExecutionInFlight\b/u, /\bcompleteCommerceExecutionAttempt\b/u,
-  /commerceExecutionAttempt\.create/u, /releaseCommerceExecutionTicket/u, /commerceExecutionTicketLineage\.update/u
+  /commerceExecutionAttempt\.create/u, /\bexecuteCommerceExecutionOnce\b/u,
+  /INSERT\s+INTO\s+["']?commerce_execution_attempt/iu
 ];
 
-describe("CW-004F-D3B2A strict no-network, no-Attempt and no-release gate", () => {
-  it("contains no network, Transport, DNS, Credential Resolver, Attempt creation or Successor release capability", () => {
+describe("CW-004F-D3B2B strict no-network and no-Attempt gate", () => {
+  it("contains no network, Transport, DNS, Credential Resolver, execution command or Attempt creation capability", () => {
     for (const file of productionFiles) {
       const source = readFileSync(file, "utf8");
       for (const pattern of forbidden) expect(source, `${file.pathname} contains ${pattern}`).not.toMatch(pattern);

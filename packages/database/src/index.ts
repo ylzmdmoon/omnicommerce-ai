@@ -575,11 +575,14 @@ export {
   getCommerceExecutionTicketLineage,
   getCommerceExecutionTicketLineageForTicket,
   mapTicketLineageDatabaseError,
+  releaseCommerceExecutionSuccessorTicket,
   TicketLineageConflictError,
   TicketLineageNotFoundError,
   TicketLineageValidationError,
   type ConsumeCommerceExecutionRetryAuthorizationInput,
   type ConsumeCommerceExecutionRetryAuthorizationResult,
   type ExecutionTicketLineageKind,
-  type ExecutionTicketLineageReleaseState
+  type ExecutionTicketLineageReleaseState,
+  type ReleaseCommerceExecutionSuccessorTicketInput,
+  type ReleaseCommerceExecutionSuccessorTicketResult
 } from "./commerce-execution-ticket-lineage.js";

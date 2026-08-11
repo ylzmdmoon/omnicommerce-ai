@@ -14,8 +14,11 @@ import {
   IdempotencyConflictError,
   IdempotencyInProgressError,
   loadCommerceExecutionContext,
+  loadCommerceExecutionRetryPostclaimContext,
+  loadCommerceExecutionRetryPreclaimContext,
   markCommerceExecutionInFlight,
-  OptimisticConcurrencyError
+  OptimisticConcurrencyError,
+  type SuccessorRetryExecutionContext
 } from "@omnicommerce/database";
 import type { CommerceExecutionAttempt } from "@prisma/client";
 
@@ -27,8 +30,9 @@ import type { ExecutionDnsResolver } from "./dns-policy.js";
 import { DnsPolicyError, resolveAndValidateHost } from "./dns-policy.js";
 import type { ExecutionHttpsTransport } from "./https-transport.js";
 import { ExecutionTransportError } from "./https-transport.js";
-import { buildExecutionRequest, RequestBuilderError } from "./request-builder.js";
+import { buildExecutionRequest, type BuiltExecutionRequest, RequestBuilderError } from "./request-builder.js";
 import { parseExecutionResponse, ResponseParserError } from "./response-parser.js";
+import { assertRetryRequestBaseline, assertRetryRequestSemantics, RetryRequestEquivalenceError } from "./retry-equivalence.js";
 
 export const EXECUTION_DNS_RESOLVER = Symbol("EXECUTION_DNS_RESOLVER");
 export const EXECUTION_CREDENTIAL_RESOLVER = Symbol("EXECUTION_CREDENTIAL_RESOLVER");
@@ -46,6 +50,12 @@ export class CommerceExecutionRuntimeService {
   ) {}
 
   async executeOnce(tenant: TenantContext, idempotencyKey: string, ticketId: string, expectedVersion: number): Promise<CommerceExecutionAttemptCommandResponse> {
+    let preclaimRetryRequest: BuiltExecutionRequest | null = null;
+    const preclaimRetryContext = await this.database(() => loadCommerceExecutionRetryPreclaimContext(this.prisma, tenant, ticketId));
+    if (preclaimRetryContext !== null) {
+      try { preclaimRetryRequest = this.retryRequests(preclaimRetryContext).successor; }
+      catch (error) { throw this.httpError(error); }
+    }
     let claim;
     try { claim = await claimCommerceExecutionAttempt(this.prisma, tenant, idempotencyKey, { ticketId, expectedVersion, leaseOwner: `api-${randomUUID()}`, leaseDurationMs: 60_000 }); } catch (error) { throw this.httpError(error); }
     let current = await this.database(() => getCommerceExecutionAttempt(this.prisma, tenant, claim.attemptId));
@@ -56,9 +66,22 @@ export class CommerceExecutionRuntimeService {
 
     let built: ReturnType<typeof buildExecutionRequest>;
     try {
-      built = buildExecutionRequest(context.attempt.requestBuilderKey, { ticket: context.ticket, dispatch: context.dispatch, lines: context.lines });
+      const retryContext = await loadCommerceExecutionRetryPostclaimContext(this.prisma, tenant, current.id);
+      if (retryContext === null) {
+        built = buildExecutionRequest(context.attempt.requestBuilderKey, { ticket: context.ticket, dispatch: context.dispatch, lines: context.lines });
+      } else {
+        const retry = this.retryRequests(retryContext);
+        if (preclaimRetryRequest !== null && (retry.successor.bodyHash !== preclaimRetryRequest.bodyHash || retry.successor.bytes !== preclaimRetryRequest.bytes)) {
+          throw new RetryRequestEquivalenceError("RETRY_REQUEST_SEMANTIC_MISMATCH", "The Successor request changed between pre-claim and post-claim verification.");
+        }
+        built = retry.successor;
+      }
       if (context.attempt.responseParserKey !== "generic.reference.v1") throw new ResponseParserError("UNSUPPORTED_RESPONSE_PARSER");
-    } catch (error) { return response(tenant, await this.preflightFailure(tenant, current.id, leaseToken, error as PreflightError)); }
+    } catch (error) {
+      if (error instanceof ExecutionRuntimeConflictError || error instanceof RetryRequestEquivalenceError) return response(tenant, await this.fail(tenant, current.id, leaseToken, error.code));
+      if (error instanceof RequestBuilderError || error instanceof ResponseParserError) return response(tenant, await this.preflightFailure(tenant, current.id, leaseToken, error));
+      throw this.httpError(error);
+    }
     if (built.bytes > context.profile.maxRequestBytes) return response(tenant, await this.fail(tenant, current.id, leaseToken, "REQUEST_TOO_LARGE", built));
 
     let resolved;
@@ -90,10 +113,28 @@ export class CommerceExecutionRuntimeService {
   async attempt(tenant: TenantContext, id: string): Promise<CommerceExecutionAttemptResponse> { return response(tenant, await this.database(() => getCommerceExecutionAttempt(this.prisma, tenant, id))); }
   async ticketAttempt(tenant: TenantContext, ticketId: string): Promise<CommerceExecutionAttemptResponse> { return response(tenant, await this.database(() => getCommerceExecutionAttemptForTicket(this.prisma, tenant, ticketId))); }
 
+  private retryRequests(context: SuccessorRetryExecutionContext): { predecessor: BuiltExecutionRequest; successor: BuiltExecutionRequest } {
+    let predecessor: BuiltExecutionRequest;
+    try {
+      predecessor = buildExecutionRequest(context.predecessorAttempt.requestBuilderKey, { ticket: context.predecessorTicket, dispatch: context.dispatch, lines: context.lines });
+    } catch {
+      throw new RetryRequestEquivalenceError("RETRY_REQUEST_BASELINE_MISMATCH", "The predecessor request builder can no longer reconstruct the frozen request.");
+    }
+    assertRetryRequestBaseline(predecessor, context.predecessorAttempt.requestBodyHash, context.predecessorAttempt.requestBytes);
+    let successor: BuiltExecutionRequest;
+    try {
+      successor = buildExecutionRequest(context.predecessorAttempt.requestBuilderKey, { ticket: context.successorTicket, dispatch: context.dispatch, lines: context.lines });
+    } catch {
+      throw new RetryRequestEquivalenceError("RETRY_REQUEST_SEMANTIC_MISMATCH", "The Successor request cannot be built from the predecessor's frozen builder contract.");
+    }
+    assertRetryRequestSemantics(predecessor, successor, context.predecessorTicket.id, context.successorTicket.id);
+    return { predecessor, successor };
+  }
+
   private async preflightFailure(tenant: TenantContext, attemptId: string, leaseToken: string, error: PreflightError, built?: ReturnType<typeof buildExecutionRequest>, resolved?: { address: string; family: 4 | 6 }): Promise<CommerceExecutionAttempt> { return this.fail(tenant, attemptId, leaseToken, error.code, built, resolved); }
   private async fail(tenant: TenantContext, attemptId: string, leaseToken: string, resultCode: string, built?: ReturnType<typeof buildExecutionRequest>, resolved?: { address: string; family: 4 | 6 }): Promise<CommerceExecutionAttempt> { return this.database(() => failCommerceExecutionPreflight(this.prisma, tenant, { attemptId, leaseToken, resultCode, ...(built === undefined ? {} : { requestBodyHash: built.bodyHash, requestBytes: built.bytes }), ...(resolved === undefined ? {} : { resolvedAddress: resolved.address, resolvedAddressFamily: resolved.family }) })); }
   private async database<T>(operation: () => Promise<T>): Promise<T> { try { return await operation(); } catch (error) { throw this.httpError(error); } }
-  private httpError(error: unknown): unknown { if (error instanceof ExecutionRuntimeValidationError) return validationFailed(error.message); if (error instanceof ExecutionRuntimeNotFoundError) return resourceNotFound(error.message); if (error instanceof ExecutionRuntimeConflictError) return codedConflict(error.code, "Execution runtime conflict", error.message); if (error instanceof OptimisticConcurrencyError) return concurrencyConflict(); if (error instanceof IdempotencyConflictError) return idempotencyConflict(); if (error instanceof IdempotencyInProgressError) return idempotencyInProgress(); return error; }
+  private httpError(error: unknown): unknown { if (error instanceof ExecutionRuntimeValidationError) return validationFailed(error.message); if (error instanceof ExecutionRuntimeNotFoundError) return resourceNotFound(error.message); if (error instanceof ExecutionRuntimeConflictError || error instanceof RetryRequestEquivalenceError) return codedConflict(error.code, "Execution runtime conflict", error.message); if (error instanceof OptimisticConcurrencyError) return concurrencyConflict(); if (error instanceof IdempotencyConflictError) return idempotencyConflict(); if (error instanceof IdempotencyInProgressError) return idempotencyInProgress(); return error; }
 }
 
 function resource(value: CommerceExecutionAttempt): CommerceExecutionAttemptResource { return { id: value.id, ticketId: value.ticketId, dispatchId: value.dispatchId, executionProfileId: value.executionProfileId, executionProfileVersion: value.executionProfileVersion, status: value.status, version: value.rowVersion, requestBodyHash: value.requestBodyHash, requestBytes: value.requestBytes, networkStartedAt: value.networkStartedAt?.toISOString() ?? null, responseStatusCode: value.responseStatusCode, responseBodyHash: value.responseBodyHash, responseBytes: value.responseBytes, externalReference: value.externalReference, resultCode: value.resultCode, claimedAt: value.claimedAt.toISOString(), completedAt: value.completedAt?.toISOString() ?? null, createdAt: value.createdAt.toISOString(), updatedAt: value.updatedAt.toISOString() }; }

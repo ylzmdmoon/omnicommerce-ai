@@ -275,6 +275,55 @@ async function directRelease(tx: Prisma.TransactionClient, current: CommerceExec
   return updated;
 }
 
+async function releasedSuccessor(label: string): Promise<Awaited<ReturnType<typeof heldSuccessor>>> {
+  const value = await heldSuccessor(label);
+  await releaseCommerceExecutionSuccessorTicket(prisma, fixture.context, randomUUID(), { ticketId: value.successorTicketId, expectedVersion: 1, releaseReason: `Release strict Successor retry fixture ${label}.` });
+  return value;
+}
+
+async function insertDirectSuccessorAttempt(
+  tx: Prisma.TransactionClient,
+  successorTicketId: string,
+  overrides: Partial<{
+    organizationId: string;
+    dispatchId: string;
+    executionProfileId: string;
+    executionProfileVersion: number;
+    executionProfileContentHash: string;
+    requestBuilderKey: string;
+    responseParserKey: string;
+  }> = {}
+): Promise<void> {
+  const ticket = await tx.commerceExecutionTicket.findUniqueOrThrow({ where: { id: successorTicketId } });
+  const lineage = await tx.commerceExecutionTicketLineage.findFirstOrThrow({ where: { organizationId: ticket.organizationId, ticketId: ticket.id } });
+  const authorization = await tx.commerceExecutionRetryAuthorization.findUniqueOrThrow({ where: { id: lineage.retryAuthorizationId! } });
+  const predecessorAttempt = await tx.commerceExecutionAttempt.findUniqueOrThrow({ where: { id: authorization.attemptId } });
+  const now = new Date();
+  const draft = {
+    id: randomUUID(), organizationId: overrides.organizationId ?? ticket.organizationId,
+    ticketId: ticket.id, dispatchId: overrides.dispatchId ?? ticket.dispatchId,
+    executionProfileId: overrides.executionProfileId ?? predecessorAttempt.executionProfileId,
+    executionProfileVersion: overrides.executionProfileVersion ?? predecessorAttempt.executionProfileVersion,
+    executionProfileContentHash: overrides.executionProfileContentHash ?? predecessorAttempt.executionProfileContentHash,
+    status: "CLAIMED", rowVersion: 1, leaseOwner: "direct-d3b2c-guard", leaseToken: randomUUID(),
+    leaseUntil: new Date(now.getTime() + 15_000),
+    requestBuilderKey: overrides.requestBuilderKey ?? predecessorAttempt.requestBuilderKey,
+    responseParserKey: overrides.responseParserKey ?? predecessorAttempt.responseParserKey,
+    requestBodyHash: null, requestBytes: null, resolvedAddress: null, resolvedAddressFamily: null,
+    networkStartedAt: null, responseStatusCode: null, responseBodyHash: null, responseBytes: null,
+    externalReference: null, resultCode: null, claimedAt: now, completedAt: null,
+    contentHash: "", createdAt: now, updatedAt: now
+  };
+  draft.contentHash = canonicalJsonHash(attemptContent(draft));
+  await tx.commerceExecutionAttempt.create({ data: {
+    id: draft.id, organizationId: draft.organizationId, ticketId: draft.ticketId, dispatchId: draft.dispatchId,
+    executionProfileId: draft.executionProfileId, executionProfileVersion: draft.executionProfileVersion,
+    executionProfileContentHash: draft.executionProfileContentHash, leaseOwner: draft.leaseOwner,
+    leaseToken: draft.leaseToken, leaseUntil: draft.leaseUntil, requestBuilderKey: draft.requestBuilderKey,
+    responseParserKey: draft.responseParserKey, claimedAt: draft.claimedAt, contentHash: draft.contentHash
+  } });
+}
+
 beforeAll(async () => {
   database = await createTemporaryPostgresDatabase({ prefix: "cw4fd3b2adb", ...(ownerUrl === undefined ? {} : { baseUrl: ownerUrl }) });
   prisma = new PrismaClient({ datasourceUrl: database.databaseUrl });
@@ -292,7 +341,7 @@ afterAll(async () => { try { await prisma?.$disconnect(); } finally { await data
 
 describe("CW-004F-D3B2A Successor Ticket Lineage database", () => {
   it("retains Migration 38 Lineage RLS/permission and per-dispatch uniqueness after Migration 39", async () => {
-    expect((await prisma.$queryRaw<Array<{ count: bigint }>>`SELECT count(*) count FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL`)[0]?.count).toBe(39n);
+    expect((await prisma.$queryRaw<Array<{ count: bigint }>>`SELECT count(*) count FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL`)[0]?.count).toBe(40n);
     expect(await prisma.permission.count({ where: { key: "commerce-execution-retry:consume" } })).toBe(1);
     expect((await prisma.$queryRaw<Array<{ enabled: boolean; forced: boolean }>>`SELECT relrowsecurity enabled,relforcerowsecurity forced FROM pg_class WHERE relname='commerce_execution_ticket_lineage'`)[0]).toEqual({ enabled: true, forced: true });
     const indexes = (await prisma.$queryRaw<Array<{ indexname: string }>>`SELECT indexname FROM pg_indexes WHERE tablename IN ('commerce_execution_ticket','commerce_execution_attempt')`).map(({ indexname }) => indexname);
@@ -529,7 +578,7 @@ describe("CW-004F-D3B2A Successor Ticket Lineage database", () => {
 
 describe("CW-004F-D3B2B governed Successor release database", () => {
   it("installs Migration 39 with versioned Lineage columns, RLS and the dedicated permission", async () => {
-    expect((await prisma.$queryRaw<Array<{ count: bigint }>>`SELECT count(*) count FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL`)[0]!.count).toBe(39n);
+    expect((await prisma.$queryRaw<Array<{ count: bigint }>>`SELECT count(*) count FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL`)[0]!.count).toBe(40n);
     expect(await prisma.permission.count({ where: { key: "commerce-execution-retry:release" } })).toBe(1);
     expect((await prisma.$queryRaw<Array<{ enabled: boolean; forced: boolean }>>`SELECT relrowsecurity enabled,relforcerowsecurity forced FROM pg_class WHERE relname='commerce_execution_ticket_lineage'`)[0]).toEqual({ enabled: true, forced: true });
     const columns = await prisma.$queryRaw<Array<{ columnName: string; isNullable: string; columnDefault: string | null }>>`
@@ -592,7 +641,7 @@ describe("CW-004F-D3B2B governed Successor release database", () => {
       expect(successor.lineage.releaseState).toBe("HELD");
 
       await upgradePrisma.$disconnect(); upgradePrisma=undefined;
-      await upgradeDatabase.deployMigrations();
+      await upgradeDatabase.deployMigrations("20260810000300_cw004fd3b2b_governed_successor_release");
       upgradePrisma = new PrismaClient({ datasourceUrl:upgradeDatabase.databaseUrl }); await upgradePrisma.$connect();
       expect((await upgradePrisma.$queryRaw<Array<{ count: bigint }>>`SELECT count(*) count FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL`)[0]!.count).toBe(39n);
       const lineagesAfter = await upgradePrisma.commerceExecutionTicketLineage.findMany({ where:{ organizationId:commercial.organizationId },orderBy:[{ kind:"asc" },{ id:"asc" }] });
@@ -744,4 +793,190 @@ describe("CW-004F-D3B2B governed Successor release database", () => {
     expect(eligibility).toBe(true);
     expect(await prisma.commerceExecutionAttempt.count({ where: { ticketId: value.successorTicketId } })).toBe(0);
   }, 180_000);
+});
+
+describe("CW-004F-D3B2C strict Successor retry execution database", () => {
+  it("installs only Migration 40 and preserves the existing schema shape", async () => {
+    expect((await prisma.$queryRaw<Array<{ count: bigint }>>`SELECT count(*) count FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL`)[0]!.count).toBe(40n);
+    const migration = await prisma.$queryRaw<Array<{ migrationName: string }>>`SELECT migration_name "migrationName" FROM "_prisma_migrations" WHERE migration_name='20260811000100_cw004fd3b2c_strict_successor_retry_execution' AND finished_at IS NOT NULL AND rolled_back_at IS NULL`;
+    expect(migration).toEqual([{ migrationName: "20260811000100_cw004fd3b2c_strict_successor_retry_execution" }]);
+  });
+
+  it("upgrades a populated Migration 39 RELEASED Successor graph without changing any business row or Revision", async () => {
+    const upgradeDatabase = await createTemporaryPostgresDatabase({ prefix: "d3b2c39up", ...(ownerUrl === undefined ? {} : { baseUrl: ownerUrl }), migrateThrough: "20260810000300_cw004fd3b2b_governed_successor_release" });
+    let upgradePrisma: PrismaClient | undefined = new PrismaClient({ datasourceUrl: upgradeDatabase.databaseUrl });
+    try {
+      await upgradePrisma.$connect();
+      expect((await upgradePrisma.$queryRaw<Array<{ count: bigint }>>`SELECT count(*) count FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL`)[0]!.count).toBe(39n);
+      const country = await upgradePrisma.country.create({ data: { alpha2: "XU", alpha3: "XXU", numericCode: "978", name: "Synthetic D3B2C Populated Upgrade Country" } });
+      const commercial = await createCommercialTestFixture(upgradePrisma, country.id, "cw004fd3b2cup");
+      const approvedSource = await createApprovedPriceAndActiveCapacityForAdapter(upgradePrisma, commercial);
+      let profile = await createCommerceExecutionProfile(upgradePrisma, commercial.context, randomUUID(), { targetKey: "erp.d3b2c.upgrade", operationKey: "order.upsert", host: "api.partner.example", path: "/v1/orders", authMode: "NONE", credentialRef: null, requestBuilderKey: "commerce.dispatch.manifest.v1", responseParserKey: "generic.reference.v1", requestTimeoutMs: 1000, maxRequestBytes: 262144, maxResponseBytes: 1048576, ownerMemberId: commercial.memberId });
+      profile = await markCommerceExecutionProfileReady(upgradePrisma, commercial.context, randomUUID(), { id: profile.id, expectedVersion: profile.aggregateVersion });
+      profile = await submitCommerceExecutionProfile(upgradePrisma, commercial.context, randomUUID(), { id: profile.id, expectedVersion: profile.aggregateVersion });
+      await activateCommerceExecutionProfile(upgradePrisma, commercial.context, randomUUID(), { id: profile.id, expectedVersion: profile.aggregateVersion, reason: "Activate Migration 39 populated fixture." });
+      const party = await upgradePrisma.party.create({ data: { organizationId: commercial.organizationId, code: `D3B2C_UP_${randomUUID().replaceAll("-", "").toUpperCase()}`, type: "LEGAL_ENTITY", name: "Synthetic D3B2C upgrade customer" } });
+      const order = await createCommerceOrder(upgradePrisma, commercial.context, randomUUID(), { customerPartyId: party.id, customerReference: "D3B2C-UPGRADE", orderPurpose: "Create a populated Migration 39 retry graph.", currencyCode: "USD", ownerMemberId: commercial.memberId });
+      const line = await addCommerceOrderLine(upgradePrisma, commercial.context, randomUUID(), { orderId: order.id, expectedVersion: 1, priceDefinitionId: approvedSource.priceDefinitionId, capacityPlanId: approvedSource.capacityPlanId, unitQuantity: "1", capacityQuantity: "1" });
+      let orderState = await markCommerceOrderReady(upgradePrisma, commercial.context, randomUUID(), { id: order.id, expectedVersion: line.aggregateVersion });
+      orderState = await submitCommerceOrder(upgradePrisma, commercial.context, randomUUID(), { id: order.id, expectedVersion: orderState.aggregateVersion });
+      await commitCommerceOrder(upgradePrisma, commercial.context, randomUUID(), { id: order.id, expectedVersion: orderState.aggregateVersion, reason: "Commit populated Migration 39 fixture." });
+      let dispatch = await createCommerceAdapterDispatch(upgradePrisma, commercial.context, randomUUID(), { orderId: order.id, adapterRequestId: approvedSource.adapterRequestId, dispatchKey: `d3b2c.upgrade.${randomUUID().replaceAll("-", "")}`, operationKey: "order.upsert", targetKey: "erp.d3b2c.upgrade", dispatchParameters: {}, ownerMemberId: commercial.memberId });
+      const dispatchId = dispatch.id;
+      dispatch = await addCommerceAdapterDispatchLine(upgradePrisma, commercial.context, randomUUID(), { dispatchId, expectedVersion: dispatch.aggregateVersion, orderLineId: line.lineId! });
+      dispatch = await markCommerceAdapterDispatchReady(upgradePrisma, commercial.context, randomUUID(), { id: dispatchId, expectedVersion: dispatch.aggregateVersion });
+      dispatch = await submitCommerceAdapterDispatch(upgradePrisma, commercial.context, randomUUID(), { id: dispatchId, expectedVersion: dispatch.aggregateVersion });
+      dispatch = await approveCommerceAdapterDispatch(upgradePrisma, commercial.context, randomUUID(), { id: dispatchId, expectedVersion: dispatch.aggregateVersion, reason: "Approve populated Migration 39 fixture." });
+      dispatch = await queueCommerceAdapterDispatch(upgradePrisma, commercial.context, randomUUID(), { id: dispatchId, expectedVersion: dispatch.aggregateVersion });
+      const primaryTicketId = dispatch.ticketId!;
+      const claim = await claimCommerceExecutionAttempt(upgradePrisma, commercial.context, randomUUID(), { ticketId: primaryTicketId, expectedVersion: 1, leaseOwner: "d3b2c-upgrade", leaseDurationMs: 15_000 });
+      const claimed = await upgradePrisma.commerceExecutionAttempt.findUniqueOrThrow({ where: { id: claim.attemptId } });
+      const flight = await markCommerceExecutionInFlight(upgradePrisma, commercial.context, { attemptId: claimed.id, leaseToken: claimed.leaseToken, leaseDurationMs: 15_000, requestBodyHash: canonicalJsonHash({ fixture: "d3b2c-upgrade" }), requestBytes: 32, resolvedAddress: "8.8.8.8", resolvedAddressFamily: 4 });
+      await completeCommerceExecutionAttempt(upgradePrisma, commercial.context, { attemptId: flight.id, leaseToken: flight.leaseToken, status: "UNKNOWN", resultCode: "TRANSPORT_TIMEOUT" });
+      const openedCase = await openCommerceExecutionReconciliationCase(upgradePrisma, commercial.context, randomUUID(), { ticketId: primaryTicketId, expectedVersion: 3 });
+      await recordCommerceExecutionReconciliationEvidence(upgradePrisma, commercial.context, randomUUID(), { caseId: openedCase.caseId, expectedVersion: 1, sourceType: "PARTNER_SUPPORT", observedOutcome: "FAILED", observedAt: new Date(flight.networkStartedAt!.getTime() + 1).toISOString(), sourceReference: "support/d3b2c-upgrade", summary: "Partner support confirmed the ambiguous execution failed." });
+      await resolveCommerceExecutionReconciliationCase(upgradePrisma, commercial.context, randomUUID(), { caseId: openedCase.caseId, expectedVersion: 2, outcome: "FAILED", resolutionReason: "Resolve the populated upgrade source as failed." });
+      const openedAuthorization = await openCommerceExecutionRetryAuthorization(upgradePrisma, commercial.context, randomUUID(), { ticketId: primaryTicketId, expectedVersion: 4 });
+      const reconciliation = await upgradePrisma.commerceExecutionReconciliationCase.findUniqueOrThrow({ where: { id: openedCase.caseId } });
+      await recordCommerceExecutionRetryEvidence(upgradePrisma, commercial.context, randomUUID(), { authorizationId: openedAuthorization.authorizationId, expectedVersion: 1, sourceType: "PARTNER_PORTAL", safetyClaim: "REMOTE_CONFIRMED_NOT_APPLIED", observedAt: new Date(reconciliation.resolvedAt!.getTime() + 1).toISOString(), sourceReference: "partner/d3b2c-upgrade", summary: "Partner confirms no remote side effect." });
+      await submitCommerceExecutionRetryAuthorization(upgradePrisma, commercial.context, randomUUID(), { authorizationId: openedAuthorization.authorizationId, expectedVersion: 2, submissionReason: "Submit populated upgrade safety Evidence." });
+      await reviewCommerceExecutionRetryAuthorization(upgradePrisma, commercial.context, randomUUID(), { authorizationId: openedAuthorization.authorizationId, expectedVersion: 3, decision: "APPROVE", reviewReason: "Authoritative Partner Evidence is sufficient." });
+      const consumed = await consumeCommerceExecutionRetryAuthorization(upgradePrisma, commercial.context, randomUUID(), { authorizationId: openedAuthorization.authorizationId, expectedVersion: 4, consumptionReason: "Create populated Migration 39 Successor." });
+      await releaseCommerceExecutionSuccessorTicket(upgradePrisma, commercial.context, randomUUID(), { ticketId: consumed.successorTicketId, expectedVersion: 1, releaseReason: "Release populated Migration 39 Successor." });
+      expect(await upgradePrisma.commerceExecutionAttempt.count({ where: { ticketId: consumed.successorTicketId } })).toBe(0);
+
+      const before = {
+        tickets: await upgradePrisma.commerceExecutionTicket.findMany({ where: { organizationId: commercial.organizationId }, orderBy: { id: "asc" } }),
+        attempts: await upgradePrisma.commerceExecutionAttempt.findMany({ where: { organizationId: commercial.organizationId }, orderBy: { id: "asc" } }),
+        cases: await upgradePrisma.commerceExecutionReconciliationCase.findMany({ where: { organizationId: commercial.organizationId }, orderBy: { id: "asc" } }),
+        authorizations: await upgradePrisma.commerceExecutionRetryAuthorization.findMany({ where: { organizationId: commercial.organizationId }, orderBy: { id: "asc" } }),
+        lineages: await upgradePrisma.commerceExecutionTicketLineage.findMany({ where: { organizationId: commercial.organizationId }, orderBy: { id: "asc" } }),
+        revisions: await upgradePrisma.entityRevision.findMany({ where: { organizationId: commercial.organizationId }, orderBy: [{ entityType: "asc" }, { entityId: "asc" }, { entityVersion: "asc" }] })
+      };
+      expect(before.tickets).toHaveLength(2);
+      expect(before.attempts).toHaveLength(1);
+      expect(before.cases).toHaveLength(1);
+      expect(before.authorizations).toHaveLength(1);
+      expect(before.lineages).toHaveLength(2);
+      expect(before.lineages.find(({ ticketId }) => ticketId === consumed.successorTicketId)).toMatchObject({ kind: "SUCCESSOR", generation: 1, releaseState: "RELEASED", rowVersion: 2 });
+
+      await upgradePrisma.$disconnect(); upgradePrisma = undefined;
+      await upgradeDatabase.deployMigrations();
+      upgradePrisma = new PrismaClient({ datasourceUrl: upgradeDatabase.databaseUrl }); await upgradePrisma.$connect();
+      expect((await upgradePrisma.$queryRaw<Array<{ count: bigint }>>`SELECT count(*) count FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL`)[0]!.count).toBe(40n);
+      const after = {
+        tickets: await upgradePrisma.commerceExecutionTicket.findMany({ where: { organizationId: commercial.organizationId }, orderBy: { id: "asc" } }),
+        attempts: await upgradePrisma.commerceExecutionAttempt.findMany({ where: { organizationId: commercial.organizationId }, orderBy: { id: "asc" } }),
+        cases: await upgradePrisma.commerceExecutionReconciliationCase.findMany({ where: { organizationId: commercial.organizationId }, orderBy: { id: "asc" } }),
+        authorizations: await upgradePrisma.commerceExecutionRetryAuthorization.findMany({ where: { organizationId: commercial.organizationId }, orderBy: { id: "asc" } }),
+        lineages: await upgradePrisma.commerceExecutionTicketLineage.findMany({ where: { organizationId: commercial.organizationId }, orderBy: { id: "asc" } }),
+        revisions: await upgradePrisma.entityRevision.findMany({ where: { organizationId: commercial.organizationId }, orderBy: [{ entityType: "asc" }, { entityId: "asc" }, { entityVersion: "asc" }] })
+      };
+      expect(after).toEqual(before);
+      expect(await upgradePrisma.commerceExecutionAttempt.count({ where: { ticketId: consumed.successorTicketId } })).toBe(0);
+    } finally { await upgradePrisma?.$disconnect(); await upgradeDatabase.drop(); }
+  }, 360_000);
+
+  it("claims a RELEASED Successor only with the predecessor's exact frozen Profile identity", async () => {
+    const accepted = await releasedSuccessor("d3b2c-exact-profile");
+    const predecessorAttempt = await prisma.commerceExecutionAttempt.findUniqueOrThrow({ where: { id: accepted.attemptId } });
+    const claim = await claimCommerceExecutionAttempt(prisma, fixture.context, randomUUID(), { ticketId: accepted.successorTicketId, expectedVersion: 1, leaseOwner: "d3b2c-exact-profile", leaseDurationMs: 15_000 });
+    expect(await prisma.commerceExecutionAttempt.findUniqueOrThrow({ where: { id: claim.attemptId } })).toMatchObject({
+      ticketId: accepted.successorTicketId,
+      status: "CLAIMED",
+      executionProfileId: predecessorAttempt.executionProfileId,
+      executionProfileVersion: predecessorAttempt.executionProfileVersion,
+      executionProfileContentHash: predecessorAttempt.executionProfileContentHash,
+      requestBuilderKey: predecessorAttempt.requestBuilderKey,
+      responseParserKey: predecessorAttempt.responseParserKey
+    });
+    expect(await prisma.commerceExecutionAttempt.count({ where: { ticketId: accepted.successorTicketId } })).toBe(1);
+  }, 180_000);
+
+  it("rejects direct Successor Attempt INSERT with every Profile identity mismatch before persistence", async () => {
+    const scenarios = [
+      { label: "id", overrides: { executionProfileId: randomUUID() } },
+      { label: "version", overrides: { executionProfileVersion: 999 } },
+      { label: "content-hash", overrides: { executionProfileContentHash: "f".repeat(64) } },
+      { label: "builder", overrides: { requestBuilderKey: "other.builder.v1" } },
+      { label: "parser", overrides: { responseParserKey: "other.parser.v1" } }
+    ];
+    for (const scenario of scenarios) {
+      const value = await releasedSuccessor(`d3b2c-profile-${scenario.label}`);
+      await expect(prisma.$transaction((tx) => insertDirectSuccessorAttempt(tx, value.successorTicketId, scenario.overrides))).rejects.toThrow(/CW004FD3B2C_RETRY_PROFILE_CHANGED/u);
+      expect(await prisma.commerceExecutionAttempt.count({ where: { ticketId: value.successorTicketId } })).toBe(0);
+    }
+  }, 300_000);
+
+  it("rejects direct bypass of the governed Successor source graph and frozen Dispatch", async () => {
+    const scenarios: Array<{ label: string; mutate: (tx: Prisma.TransactionClient, value: Awaited<ReturnType<typeof releasedSuccessor>>) => Promise<void> }> = [
+      { label: "authorization", mutate: async (tx, value): Promise<void> => { await tx.$executeRawUnsafe('ALTER TABLE "commerce_execution_retry_authorization" DISABLE TRIGGER USER'); await tx.commerceExecutionRetryAuthorization.update({ where: { id: value.authorizationId }, data: { status: "APPROVED", safetyBasis: "PARTNER_CONFIRMED_NOT_APPLIED", consumptionReason: null, successorTicketId: null, consumedAt: null } }); } },
+      { label: "authorization-binding", mutate: async (tx, value): Promise<void> => { await tx.$executeRawUnsafe('ALTER TABLE "commerce_execution_retry_authorization" DISABLE TRIGGER USER'); await tx.commerceExecutionRetryAuthorization.update({ where: { id: value.authorizationId }, data: { successorTicketId: value.predecessorTicketId } }); } },
+      { label: "predecessor", mutate: async (tx, value): Promise<void> => { await tx.$executeRawUnsafe('ALTER TABLE "commerce_execution_ticket" DISABLE TRIGGER USER'); await tx.commerceExecutionTicket.update({ where: { id: value.predecessorTicketId }, data: { status: "FAILED" } }); } },
+      { label: "attempt", mutate: async (tx, value): Promise<void> => { await tx.$executeRawUnsafe("SET LOCAL session_replication_role='replica'"); await tx.commerceExecutionAttempt.update({ where: { id: value.attemptId }, data: { status: "FAILED" } }); await tx.$executeRawUnsafe("SET LOCAL session_replication_role='origin'"); } },
+      { label: "case", mutate: async (tx, value): Promise<void> => { await tx.$executeRawUnsafe('ALTER TABLE "commerce_execution_reconciliation_case" DISABLE TRIGGER USER'); await tx.commerceExecutionReconciliationCase.update({ where: { id: value.caseId }, data: { status: "RESOLVED_SUCCEEDED", resolutionCode: "CONFIRMED_SUCCEEDED" } }); } },
+      { label: "dispatch", mutate: async (tx, value): Promise<void> => { await tx.$executeRawUnsafe('ALTER TABLE "commerce_adapter_dispatch" DISABLE TRIGGER USER'); const successor = await tx.commerceExecutionTicket.findUniqueOrThrow({ where: { id: value.successorTicketId } }); await tx.commerceAdapterDispatch.update({ where: { id: successor.dispatchId }, data: { rowVersion: { increment: 1 } } }); } },
+      { label: "predecessor-binding", mutate: async (tx, value): Promise<void> => { await tx.$executeRawUnsafe('ALTER TABLE "commerce_execution_ticket_lineage" DISABLE TRIGGER USER'); await tx.commerceExecutionTicketLineage.update({ where: { id: value.lineageId }, data: { predecessorTicketId: value.successorTicketId } }); } }
+    ];
+    for (const scenario of scenarios) {
+      const value = await releasedSuccessor(`d3b2c-source-${scenario.label}`);
+      let rejected: unknown;
+      try { await prisma.$transaction(async (tx) => { await scenario.mutate(tx, value); await insertDirectSuccessorAttempt(tx, value.successorTicketId); }); }
+      catch (error) { rejected = error; }
+      expect(rejected, `bypass scenario ${scenario.label}`).toBeDefined();
+      expect(String(rejected), `bypass scenario ${scenario.label}`).toMatch(/CW004FD3B2C_RETRY_SOURCE_INVALID/u);
+      expect(await prisma.commerceExecutionAttempt.count({ where: { ticketId: value.successorTicketId } })).toBe(0);
+    }
+    const crossTenant = await releasedSuccessor("d3b2c-cross-tenant");
+    await expect(prisma.$transaction((tx) => insertDirectSuccessorAttempt(tx, crossTenant.successorTicketId, { organizationId: other.organizationId }))).rejects.toBeDefined();
+    expect(await prisma.commerceExecutionAttempt.count({ where: { ticketId: crossTenant.successorTicketId } })).toBe(0);
+
+    const incomplete = await releasedSuccessor("d3b2c-incomplete-predecessor");
+    await expect(prisma.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe("SET LOCAL session_replication_role='replica'");
+      await tx.commerceExecutionAttempt.update({ where: { id: incomplete.attemptId }, data: { requestBodyHash: null, requestBytes: null } });
+      await tx.$executeRawUnsafe("SET LOCAL session_replication_role='origin'");
+      await insertDirectSuccessorAttempt(tx, incomplete.successorTicketId);
+    })).rejects.toThrow(/CW004FD3B2C_PREDECESSOR_EXECUTION_INCOMPLETE/u);
+    expect(await prisma.commerceExecutionAttempt.count({ where: { ticketId: incomplete.successorTicketId } })).toBe(0);
+  }, 480_000);
+
+  it("serializes concurrent Successor claims to one permanent Attempt", async () => {
+    const sameKey = await releasedSuccessor("d3b2c-same-key-race");
+    const key = randomUUID();
+    const sameKeyResults = await Promise.allSettled([1, 2].map((index) => claimCommerceExecutionAttempt(prisma, fixture.context, key, { ticketId: sameKey.successorTicketId, expectedVersion: 1, leaseOwner: `d3b2c-same-${index}`, leaseDurationMs: 15_000 })));
+    expect(sameKeyResults.filter(({ status }) => status === "fulfilled").length).toBeGreaterThanOrEqual(1);
+    expect(await prisma.commerceExecutionAttempt.count({ where: { ticketId: sameKey.successorTicketId } })).toBe(1);
+
+    const differentKeys = await releasedSuccessor("d3b2c-different-key-race");
+    const results = await Promise.allSettled(["a", "b"].map((suffix) => claimCommerceExecutionAttempt(prisma, fixture.context, randomUUID(), { ticketId: differentKeys.successorTicketId, expectedVersion: 1, leaseOwner: `d3b2c-different-${suffix}`, leaseDurationMs: 15_000 })));
+    expect(results.filter(({ status }) => status === "fulfilled")).toHaveLength(1);
+    expect(results.filter(({ status }) => status === "rejected")).toHaveLength(1);
+    expect(await prisma.commerceExecutionAttempt.count({ where: { ticketId: differentKeys.successorTicketId } })).toBe(1);
+  }, 240_000);
+
+  it("preserves CLAIMED reclaim and expired IN_FLIGHT to UNKNOWN recovery for Successors", async () => {
+    const reclaimValue = await releasedSuccessor("d3b2c-reclaim");
+    const first = await claimCommerceExecutionAttempt(prisma, fixture.context, randomUUID(), { ticketId: reclaimValue.successorTicketId, expectedVersion: 1, leaseOwner: "d3b2c-reclaim-first", leaseDurationMs: 15_000 });
+    const firstAttempt = await prisma.commerceExecutionAttempt.findUniqueOrThrow({ where: { id: first.attemptId } });
+    await prisma.$executeRawUnsafe('ALTER TABLE "commerce_execution_attempt" DISABLE TRIGGER "commerce_execution_attempt_history_guard"');
+    try { await prisma.commerceExecutionAttempt.update({ where: { id: first.attemptId }, data: { leaseUntil: firstAttempt.claimedAt } }); }
+    finally { await prisma.$executeRawUnsafe('ALTER TABLE "commerce_execution_attempt" ENABLE TRIGGER "commerce_execution_attempt_history_guard"'); }
+    const reclaimed = await claimCommerceExecutionAttempt(prisma, fixture.context, randomUUID(), { ticketId: reclaimValue.successorTicketId, expectedVersion: 2, leaseOwner: "d3b2c-reclaim-second", leaseDurationMs: 15_000 });
+    expect(reclaimed).toMatchObject({ attemptId: first.attemptId, status: "CLAIMED", action: "RECLAIMED", aggregateVersion: 2 });
+    expect(await prisma.commerceExecutionAttempt.count({ where: { ticketId: reclaimValue.successorTicketId } })).toBe(1);
+
+    const ambiguousValue = await releasedSuccessor("d3b2c-in-flight-expiry");
+    const claim = await claimCommerceExecutionAttempt(prisma, fixture.context, randomUUID(), { ticketId: ambiguousValue.successorTicketId, expectedVersion: 1, leaseOwner: "d3b2c-flight", leaseDurationMs: 15_000 });
+    const claimed = await prisma.commerceExecutionAttempt.findUniqueOrThrow({ where: { id: claim.attemptId } });
+    const flight = await markCommerceExecutionInFlight(prisma, fixture.context, { attemptId: claimed.id, leaseToken: claimed.leaseToken, leaseDurationMs: 15_000, requestBodyHash: "c".repeat(64), requestBytes: 42, resolvedAddress: "8.8.8.8", resolvedAddressFamily: 4 });
+    await prisma.$executeRawUnsafe('ALTER TABLE "commerce_execution_attempt" DISABLE TRIGGER "commerce_execution_attempt_history_guard"');
+    try { await prisma.commerceExecutionAttempt.update({ where: { id: flight.id }, data: { leaseUntil: flight.claimedAt } }); }
+    finally { await prisma.$executeRawUnsafe('ALTER TABLE "commerce_execution_attempt" ENABLE TRIGGER "commerce_execution_attempt_history_guard"'); }
+    const recovered = await claimCommerceExecutionAttempt(prisma, fixture.context, randomUUID(), { ticketId: ambiguousValue.successorTicketId, expectedVersion: 2, leaseOwner: "d3b2c-recovery", leaseDurationMs: 15_000 });
+    expect(recovered).toMatchObject({ attemptId: flight.id, status: "UNKNOWN", action: "COMPLETED" });
+    expect(await prisma.commerceExecutionAttempt.findUniqueOrThrow({ where: { id: flight.id } })).toMatchObject({ status: "UNKNOWN", resultCode: "IN_FLIGHT_LEASE_EXPIRED" });
+    expect(await prisma.commerceExecutionTicket.findUniqueOrThrow({ where: { id: ambiguousValue.successorTicketId } })).toMatchObject({ status: "UNKNOWN", rowVersion: 3 });
+    expect(await prisma.commerceExecutionAttempt.count({ where: { ticketId: ambiguousValue.successorTicketId } })).toBe(1);
+  }, 300_000);
 });

@@ -506,6 +506,8 @@ export {
   getCommerceExecutionAttempt,
   getCommerceExecutionAttemptForTicket,
   loadCommerceExecutionContext,
+  loadCommerceExecutionRetryPostclaimContext,
+  loadCommerceExecutionRetryPreclaimContext,
   mapExecutionRuntimeDatabaseError,
   markCommerceExecutionInFlight,
   type ClaimExecutionAttemptInput,
@@ -515,7 +517,8 @@ export {
   type ExecutionContext,
   type ExecutionTerminalStatus,
   type FailExecutionPreflightInput,
-  type MarkExecutionInFlightInput
+  type MarkExecutionInFlightInput,
+  type SuccessorRetryExecutionContext
 } from "./commerce-execution-runtime.js";
 export {
   getCommerceExecutionReconciliationCase,

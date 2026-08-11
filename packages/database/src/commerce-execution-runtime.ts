@@ -7,7 +7,10 @@ import {
   type CommerceAdapterDispatchLine,
   type CommerceExecutionAttempt,
   type CommerceExecutionProfile,
+  type CommerceExecutionReconciliationCase,
+  type CommerceExecutionRetryAuthorization,
   type CommerceExecutionTicket,
+  type CommerceExecutionTicketLineage,
   type PrismaClient
 } from "@prisma/client";
 
@@ -32,6 +35,13 @@ export interface ExecutionContext {
   dispatch: CommerceAdapterDispatch;
   lines: CommerceAdapterDispatchLine[];
   profile: CommerceExecutionProfile;
+}
+export interface SuccessorRetryExecutionContext {
+  predecessorAttempt: CommerceExecutionAttempt & { networkStartedAt: Date; requestBodyHash: string; requestBytes: number };
+  predecessorTicket: CommerceExecutionTicket;
+  successorTicket: CommerceExecutionTicket;
+  dispatch: CommerceAdapterDispatch;
+  lines: CommerceAdapterDispatchLine[];
 }
 
 export class ExecutionRuntimeValidationError extends Error { constructor(message: string) { super(message); this.name = "ExecutionRuntimeValidationError"; } }
@@ -60,11 +70,78 @@ async function lockTicket(tx: Prisma.TransactionClient, organizationId: string, 
 async function lockAttempt(tx: Prisma.TransactionClient, organizationId: string, id: string): Promise<CommerceExecutionAttempt | null> { const rows = await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM commerce_execution_attempt WHERE organization_id=${organizationId}::uuid AND id=${id}::uuid FOR UPDATE`; return rows.length === 1 ? tx.commerceExecutionAttempt.findFirst({ where: { organizationId, id } }) : null; }
 async function lockDispatch(tx: Prisma.TransactionClient, organizationId: string, id: string): Promise<CommerceAdapterDispatch | null> { const rows = await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM commerce_adapter_dispatch WHERE organization_id=${organizationId}::uuid AND id=${id}::uuid FOR UPDATE`; return rows.length === 1 ? tx.commerceAdapterDispatch.findFirst({ where: { organizationId, id } }) : null; }
 async function lockProfile(tx: Prisma.TransactionClient, organizationId: string, id: string): Promise<CommerceExecutionProfile | null> { const rows = await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM commerce_execution_profile WHERE organization_id=${organizationId}::uuid AND id=${id}::uuid FOR UPDATE`; return rows.length === 1 ? tx.commerceExecutionProfile.findFirst({ where: { organizationId, id } }) : null; }
+async function lockLineageForTicket(tx: Prisma.TransactionClient, organizationId: string, ticketId: string): Promise<CommerceExecutionTicketLineage | null> { const rows = await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM commerce_execution_ticket_lineage WHERE organization_id=${organizationId}::uuid AND ticket_id=${ticketId}::uuid FOR SHARE`; return rows.length === 1 ? tx.commerceExecutionTicketLineage.findFirst({ where: { organizationId, id: rows[0]!.id } }) : null; }
+async function shareLockTicket(tx: Prisma.TransactionClient, organizationId: string, id: string): Promise<CommerceExecutionTicket | null> { const rows = await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM commerce_execution_ticket WHERE organization_id=${organizationId}::uuid AND id=${id}::uuid FOR SHARE`; return rows.length === 1 ? tx.commerceExecutionTicket.findFirst({ where: { organizationId, id } }) : null; }
+async function shareLockAttempt(tx: Prisma.TransactionClient, organizationId: string, id: string): Promise<CommerceExecutionAttempt | null> { const rows = await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM commerce_execution_attempt WHERE organization_id=${organizationId}::uuid AND id=${id}::uuid FOR SHARE`; return rows.length === 1 ? tx.commerceExecutionAttempt.findFirst({ where: { organizationId, id } }) : null; }
+async function shareLockAuthorization(tx: Prisma.TransactionClient, organizationId: string, id: string): Promise<CommerceExecutionRetryAuthorization | null> { const rows = await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM commerce_execution_retry_authorization WHERE organization_id=${organizationId}::uuid AND id=${id}::uuid FOR SHARE`; return rows.length === 1 ? tx.commerceExecutionRetryAuthorization.findFirst({ where: { organizationId, id } }) : null; }
+async function shareLockCase(tx: Prisma.TransactionClient, organizationId: string, id: string): Promise<CommerceExecutionReconciliationCase | null> { const rows = await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM commerce_execution_reconciliation_case WHERE organization_id=${organizationId}::uuid AND id=${id}::uuid FOR SHARE`; return rows.length === 1 ? tx.commerceExecutionReconciliationCase.findFirst({ where: { organizationId, id } }) : null; }
 async function activeProfile(tx: Prisma.TransactionClient, organizationId: string, dispatch: CommerceAdapterDispatch): Promise<CommerceExecutionProfile> {
   const rows = await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM commerce_execution_profile WHERE organization_id=${organizationId}::uuid AND target_key=${dispatch.targetKey} AND operation_key=${dispatch.operationKey} AND status='ACTIVE' FOR UPDATE`;
   if (rows.length !== 1 || rows[0] === undefined) throw new ExecutionRuntimeConflictError("EXECUTION_PROFILE_NOT_ACTIVE", "Exactly one ACTIVE Execution Profile is required.");
   const profile = await tx.commerceExecutionProfile.findFirst({ where: { organizationId, id: rows[0].id } });
   if (profile === null) throw new ExecutionRuntimeConflictError("EXECUTION_PROFILE_NOT_ACTIVE", "Exactly one ACTIVE Execution Profile is required.");
+  return profile;
+}
+
+async function successorRetrySource(
+  tx: Prisma.TransactionClient,
+  organizationId: string,
+  successorTicket: CommerceExecutionTicket,
+  lineage: CommerceExecutionTicketLineage,
+  dispatch: CommerceAdapterDispatch,
+  requireQueued: boolean
+): Promise<SuccessorRetryExecutionContext> {
+  const authorization = lineage.retryAuthorizationId === null ? null : await shareLockAuthorization(tx, organizationId, lineage.retryAuthorizationId);
+  const predecessorTicket = lineage.predecessorTicketId === null ? null : await shareLockTicket(tx, organizationId, lineage.predecessorTicketId);
+  const predecessorAttempt = authorization === null ? null : await shareLockAttempt(tx, organizationId, authorization.attemptId);
+  const reconciliation = authorization === null ? null : await shareLockCase(tx, organizationId, authorization.reconciliationCaseId);
+  const predecessorLineage = predecessorTicket === null ? null : await lockLineageForTicket(tx, organizationId, predecessorTicket.id);
+  if (
+    lineage.kind !== "SUCCESSOR" || lineage.releaseState !== "RELEASED" || lineage.rowVersion !== 2
+    || (requireQueued && successorTicket.status !== "QUEUED")
+    || authorization === null || authorization.status !== "CONSUMED" || authorization.successorTicketId !== successorTicket.id
+    || authorization.safetyBasis !== "PARTNER_CONFIRMED_NOT_APPLIED" || authorization.ticketId !== lineage.predecessorTicketId
+    || predecessorTicket === null || predecessorTicket.status !== "RECONCILED_FAILED"
+    || predecessorAttempt === null || predecessorAttempt.status !== "UNKNOWN" || predecessorAttempt.id !== authorization.attemptId
+    || predecessorAttempt.ticketId !== predecessorTicket.id || predecessorAttempt.dispatchId !== dispatch.id
+    || reconciliation === null || reconciliation.status !== "RESOLVED_FAILED" || reconciliation.id !== authorization.reconciliationCaseId
+    || reconciliation.ticketId !== predecessorTicket.id || reconciliation.attemptId !== predecessorAttempt.id
+    || predecessorLineage === null || predecessorLineage.ticketId !== predecessorTicket.id
+    || predecessorLineage.dispatchId !== dispatch.id || predecessorLineage.rootTicketId !== lineage.rootTicketId
+    || lineage.generation !== predecessorLineage.generation + 1
+    || successorTicket.dispatchId !== dispatch.id || predecessorTicket.dispatchId !== dispatch.id || lineage.dispatchId !== dispatch.id
+    || dispatch.status !== "QUEUED"
+    || successorTicket.dispatchVersion !== predecessorTicket.dispatchVersion
+    || successorTicket.dispatchContentHash !== predecessorTicket.dispatchContentHash
+    || successorTicket.dispatchManifestHash !== predecessorTicket.dispatchManifestHash
+    || successorTicket.dispatchVersion !== dispatch.rowVersion
+    || successorTicket.dispatchContentHash !== dispatch.dispatchContentHash
+    || successorTicket.dispatchManifestHash !== dispatch.dispatchManifestHash
+  ) throw new ExecutionRuntimeConflictError("RETRY_EXECUTION_SOURCE_INVALID", "The governed Successor retry source graph is inconsistent.");
+  if (predecessorAttempt.networkStartedAt === null || predecessorAttempt.requestBodyHash === null || predecessorAttempt.requestBytes === null) {
+    throw new ExecutionRuntimeConflictError("RETRY_PREDECESSOR_EXECUTION_INCOMPLETE", "The predecessor Attempt never established a complete network-ambiguous request baseline.");
+  }
+  const lines = await tx.commerceAdapterDispatchLine.findMany({ where: { organizationId, dispatchId: dispatch.id, status: "ACTIVE" }, orderBy: [{ lineNo: "asc" }, { id: "asc" }] });
+  return { predecessorAttempt: predecessorAttempt as SuccessorRetryExecutionContext["predecessorAttempt"], predecessorTicket, successorTicket, dispatch, lines };
+}
+
+async function successorActiveProfile(
+  tx: Prisma.TransactionClient,
+  organizationId: string,
+  dispatch: CommerceAdapterDispatch,
+  predecessorAttempt: CommerceExecutionAttempt
+): Promise<CommerceExecutionProfile> {
+  const rows = await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM commerce_execution_profile WHERE organization_id=${organizationId}::uuid AND target_key=${dispatch.targetKey} AND operation_key=${dispatch.operationKey} AND status='ACTIVE' FOR UPDATE`;
+  if (rows.length !== 1 || rows[0] === undefined) throw new ExecutionRuntimeConflictError("RETRY_EXECUTION_PROFILE_CHANGED", "The predecessor's exact frozen Execution Profile is no longer the sole ACTIVE Profile.");
+  const profile = await tx.commerceExecutionProfile.findFirst({ where: { organizationId, id: rows[0].id } });
+  if (profile === null
+    || profile.id !== predecessorAttempt.executionProfileId
+    || profile.rowVersion !== predecessorAttempt.executionProfileVersion
+    || profile.contentHash !== predecessorAttempt.executionProfileContentHash
+    || profile.requestBuilderKey !== predecessorAttempt.requestBuilderKey
+    || profile.responseParserKey !== predecessorAttempt.responseParserKey) {
+    throw new ExecutionRuntimeConflictError("RETRY_EXECUTION_PROFILE_CHANGED", "The ACTIVE Execution Profile does not match the predecessor Attempt's frozen identity.");
+  }
   return profile;
 }
 
@@ -77,7 +154,7 @@ export async function claimCommerceExecutionAttempt(prisma: PrismaClient, tenant
     event: () => changedAttempt === null ? [] : [attemptEvent(changedAttempt, eventType)],
     execute: async (tx) => {
       const ticket = await lockTicket(tx, tenant.organizationId, input.ticketId); if (ticket === null) throw new ExecutionRuntimeNotFoundError("Commerce Execution Ticket");
-      const lineage = await tx.commerceExecutionTicketLineage.findFirst({ where: { organizationId: tenant.organizationId, ticketId: ticket.id } });
+      const lineage = await lockLineageForTicket(tx, tenant.organizationId, ticket.id);
       if (lineage === null || lineage.dispatchId !== ticket.dispatchId || lineage.releaseState !== "RELEASED") throw new ExecutionRuntimeConflictError("EXECUTION_TICKET_NOT_RELEASED", "Execution Ticket Lineage is missing or not RELEASED.");
       const dispatch = await lockDispatch(tx, tenant.organizationId, ticket.dispatchId); if (dispatch === null) throw new ExecutionRuntimeNotFoundError("Commerce Adapter Dispatch");
       const now = await databaseNow(tx); const existing = await tx.commerceExecutionAttempt.findFirst({ where: { organizationId: tenant.organizationId, ticketId: ticket.id } });
@@ -95,7 +172,14 @@ export async function claimCommerceExecutionAttempt(prisma: PrismaClient, tenant
       }
       if (ticket.status !== "QUEUED" || dispatch.status !== "QUEUED") throw new ExecutionRuntimeConflictError("EXECUTION_TICKET_NOT_QUEUED", "Only a QUEUED Execution Ticket can be claimed.");
       if (ticket.rowVersion !== input.expectedVersion) throw new OptimisticConcurrencyError();
-      const profile = await activeProfile(tx, tenant.organizationId, dispatch); const attemptId = randomUUID(); const token = randomUUID(); const until = new Date(now.getTime() + duration);
+      let profile: CommerceExecutionProfile;
+      if (lineage.kind === "SUCCESSOR") {
+        const source = await successorRetrySource(tx, tenant.organizationId, ticket, lineage, dispatch, true);
+        profile = await successorActiveProfile(tx, tenant.organizationId, dispatch, source.predecessorAttempt);
+      } else {
+        profile = await activeProfile(tx, tenant.organizationId, dispatch);
+      }
+      const attemptId = randomUUID(); const token = randomUUID(); const until = new Date(now.getTime() + duration);
       const draft = { id: attemptId, organizationId: tenant.organizationId, ticketId: ticket.id, dispatchId: dispatch.id, executionProfileId: profile.id, executionProfileVersion: profile.rowVersion, executionProfileContentHash: profile.contentHash, status: "CLAIMED" as const, rowVersion: 1, leaseOwner: owner, leaseToken: token, leaseUntil: until, requestBuilderKey: profile.requestBuilderKey, responseParserKey: profile.responseParserKey, requestBodyHash: null, requestBytes: null, resolvedAddress: null, resolvedAddressFamily: null, networkStartedAt: null, responseStatusCode: null, responseBodyHash: null, responseBytes: null, externalReference: null, resultCode: null, claimedAt: now, completedAt: null, contentHash: "", createdAt: now, updatedAt: now } as CommerceExecutionAttempt; draft.contentHash = canonicalJsonHash(attemptContent(draft));
       changedAttempt = await tx.commerceExecutionAttempt.create({ data: { id: draft.id, organizationId: draft.organizationId, ticketId: draft.ticketId, dispatchId: draft.dispatchId, executionProfileId: draft.executionProfileId, executionProfileVersion: draft.executionProfileVersion, executionProfileContentHash: draft.executionProfileContentHash, leaseOwner: draft.leaseOwner, leaseToken: draft.leaseToken, leaseUntil: draft.leaseUntil, requestBuilderKey: draft.requestBuilderKey, responseParserKey: draft.responseParserKey, claimedAt: draft.claimedAt, contentHash: draft.contentHash } });
       const nextTicket = { ...ticket, status: "RUNNING" as const, rowVersion: ticket.rowVersion + 1 } as CommerceExecutionTicket; const ticketHash = canonicalJsonHash(ticketContent(nextTicket)); changedTicket = await tx.commerceExecutionTicket.update({ where: { id: ticket.id }, data: { status: "RUNNING", ticketHash, rowVersion: { increment: 1 } } });
@@ -145,4 +229,44 @@ export async function getCommerceExecutionAttempt(prisma: PrismaClient, tenant: 
 export async function getCommerceExecutionAttemptForTicket(prisma: PrismaClient, tenant: TenantContext, ticketId: string): Promise<CommerceExecutionAttempt> { assertUuid(ticketId, "ticketId"); return withTenantTransaction(prisma, tenant, async (tx) => { const ticket = await tx.commerceExecutionTicket.findFirst({ where: { organizationId: tenant.organizationId, id: ticketId }, select: { id: true } }); if (ticket === null) throw new ExecutionRuntimeNotFoundError("Commerce Execution Ticket"); const attempt = await tx.commerceExecutionAttempt.findFirst({ where: { organizationId: tenant.organizationId, ticketId } }); if (attempt === null) throw new ExecutionRuntimeNotFoundError("Commerce Execution Attempt"); return attempt; }); }
 export async function loadCommerceExecutionContext(prisma: PrismaClient, tenant: TenantContext, attemptId: string): Promise<ExecutionContext> { assertUuid(attemptId, "attemptId"); return withTenantTransaction(prisma, tenant, async (tx) => { const attempt = await tx.commerceExecutionAttempt.findFirst({ where: { organizationId: tenant.organizationId, id: attemptId } }); if (attempt === null) throw new ExecutionRuntimeNotFoundError("Commerce Execution Attempt"); const ticket = await tx.commerceExecutionTicket.findFirst({ where: { organizationId: tenant.organizationId, id: attempt.ticketId } }); const dispatch = await tx.commerceAdapterDispatch.findFirst({ where: { organizationId: tenant.organizationId, id: attempt.dispatchId } }); const profile = await tx.commerceExecutionProfile.findFirst({ where: { organizationId: tenant.organizationId, id: attempt.executionProfileId } }); if (ticket === null || dispatch === null || profile === null) throw new ExecutionRuntimeConflictError("EXECUTION_CONTEXT_INVALID", "Frozen execution context is incomplete."); const lines = await tx.commerceAdapterDispatchLine.findMany({ where: { organizationId: tenant.organizationId, dispatchId: dispatch.id, status: "ACTIVE" }, orderBy: [{ lineNo: "asc" }, { id: "asc" }] }); return { attempt, ticket, dispatch, lines, profile }; }); }
 
-export function mapExecutionRuntimeDatabaseError(error: unknown): unknown { const message = error instanceof Error ? error.message : String(error); if (message.includes("VERSION_CONFLICT")) return new OptimisticConcurrencyError(); if (message.includes("PROFILE_NOT_ACTIVE")) return new ExecutionRuntimeConflictError("EXECUTION_PROFILE_NOT_ACTIVE", "Exactly one ACTIVE Execution Profile is required."); if (message.includes("STATE_CONFLICT") || message.includes("SYNC") || message.includes("ATTEMPT_REQUIRED") || message.includes("SOURCE_INVALID") || message.includes("IMMUTABLE")) return new ExecutionRuntimeConflictError("EXECUTION_STATE_CONFLICT", "The governed Execution Attempt state is inconsistent."); if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return new ExecutionRuntimeConflictError("EXECUTION_ATTEMPT_EXISTS", "This Execution Ticket already owns its permanent Attempt."); return error; }
+export async function loadCommerceExecutionRetryPreclaimContext(prisma: PrismaClient, tenant: TenantContext, ticketId: string): Promise<SuccessorRetryExecutionContext | null> {
+  assertUuid(ticketId, "ticketId");
+  return withTenantTransaction(prisma, tenant, async (tx) => {
+    const ticket = await tx.commerceExecutionTicket.findFirst({ where: { organizationId: tenant.organizationId, id: ticketId } });
+    if (ticket === null) throw new ExecutionRuntimeNotFoundError("Commerce Execution Ticket");
+    const existing = await tx.commerceExecutionAttempt.findFirst({ where: { organizationId: tenant.organizationId, ticketId } });
+    if (existing !== null) return null;
+    const lineage = await tx.commerceExecutionTicketLineage.findFirst({ where: { organizationId: tenant.organizationId, ticketId } });
+    if (lineage === null || lineage.kind !== "SUCCESSOR" || lineage.releaseState !== "RELEASED") return null;
+    const dispatch = await tx.commerceAdapterDispatch.findFirst({ where: { organizationId: tenant.organizationId, id: ticket.dispatchId } });
+    if (dispatch === null) throw new ExecutionRuntimeConflictError("RETRY_EXECUTION_SOURCE_INVALID", "The Successor's frozen Dispatch is unavailable.");
+    const source = await successorRetrySource(tx, tenant.organizationId, ticket, lineage, dispatch, true);
+    await successorActiveProfile(tx, tenant.organizationId, dispatch, source.predecessorAttempt);
+    return source;
+  });
+}
+
+export async function loadCommerceExecutionRetryPostclaimContext(prisma: PrismaClient, tenant: TenantContext, attemptId: string): Promise<SuccessorRetryExecutionContext | null> {
+  assertUuid(attemptId, "attemptId");
+  return withTenantTransaction(prisma, tenant, async (tx) => {
+    const attempt = await tx.commerceExecutionAttempt.findFirst({ where: { organizationId: tenant.organizationId, id: attemptId } });
+    if (attempt === null) throw new ExecutionRuntimeNotFoundError("Commerce Execution Attempt");
+    const successorTicket = await tx.commerceExecutionTicket.findFirst({ where: { organizationId: tenant.organizationId, id: attempt.ticketId } });
+    const lineage = successorTicket === null ? null : await tx.commerceExecutionTicketLineage.findFirst({ where: { organizationId: tenant.organizationId, ticketId: successorTicket.id } });
+    if (successorTicket === null || lineage === null) throw new ExecutionRuntimeConflictError("EXECUTION_CONTEXT_INVALID", "Frozen execution context is incomplete.");
+    if (lineage.kind !== "SUCCESSOR") return null;
+    const dispatch = await tx.commerceAdapterDispatch.findFirst({ where: { organizationId: tenant.organizationId, id: attempt.dispatchId } });
+    if (dispatch === null || attempt.ticketId !== successorTicket.id || attempt.dispatchId !== successorTicket.dispatchId) throw new ExecutionRuntimeConflictError("RETRY_EXECUTION_SOURCE_INVALID", "The Successor Attempt binding is inconsistent.");
+    const source = await successorRetrySource(tx, tenant.organizationId, successorTicket, lineage, dispatch, false);
+    if (attempt.executionProfileId !== source.predecessorAttempt.executionProfileId
+      || attempt.executionProfileVersion !== source.predecessorAttempt.executionProfileVersion
+      || attempt.executionProfileContentHash !== source.predecessorAttempt.executionProfileContentHash
+      || attempt.requestBuilderKey !== source.predecessorAttempt.requestBuilderKey
+      || attempt.responseParserKey !== source.predecessorAttempt.responseParserKey) {
+      throw new ExecutionRuntimeConflictError("RETRY_EXECUTION_PROFILE_CHANGED", "The Successor Attempt does not match the predecessor's frozen Profile identity.");
+    }
+    return source;
+  });
+}
+
+export function mapExecutionRuntimeDatabaseError(error: unknown): unknown { const message = error instanceof Error ? error.message : String(error); if (error instanceof ExecutionRuntimeValidationError || error instanceof ExecutionRuntimeNotFoundError || error instanceof ExecutionRuntimeConflictError || error instanceof OptimisticConcurrencyError) return error; if (message.includes("CW004FD3B2C_RETRY_PROFILE_CHANGED")) return new ExecutionRuntimeConflictError("RETRY_EXECUTION_PROFILE_CHANGED", "The ACTIVE Execution Profile does not match the predecessor Attempt's frozen identity."); if (message.includes("CW004FD3B2C_PREDECESSOR_EXECUTION_INCOMPLETE")) return new ExecutionRuntimeConflictError("RETRY_PREDECESSOR_EXECUTION_INCOMPLETE", "The predecessor Attempt never established a complete network-ambiguous request baseline."); if (message.includes("CW004FD3B2C_RETRY_SOURCE_INVALID")) return new ExecutionRuntimeConflictError("RETRY_EXECUTION_SOURCE_INVALID", "The governed Successor retry source graph is inconsistent."); if (message.includes("VERSION_CONFLICT")) return new OptimisticConcurrencyError(); if (message.includes("PROFILE_NOT_ACTIVE")) return new ExecutionRuntimeConflictError("EXECUTION_PROFILE_NOT_ACTIVE", "Exactly one ACTIVE Execution Profile is required."); if (message.includes("STATE_CONFLICT") || message.includes("SYNC") || message.includes("ATTEMPT_REQUIRED") || message.includes("SOURCE_INVALID") || message.includes("IMMUTABLE")) return new ExecutionRuntimeConflictError("EXECUTION_STATE_CONFLICT", "The governed Execution Attempt state is inconsistent."); if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return new ExecutionRuntimeConflictError("EXECUTION_ATTEMPT_EXISTS", "This Execution Ticket already owns its permanent Attempt."); return error; }

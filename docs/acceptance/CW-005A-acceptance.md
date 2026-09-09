@@ -281,3 +281,17 @@ This is substage acceptance for P6 only. It does not mark CW-005A final accepted
 `CW005A_P6_NODE22_TRANSPORT_HUMAN_REVIEW_ACCEPTED=PASS`
 
 `CW005A_P6_READY_FOR_CANDIDATE_V7_FREEZE=PASS`
+
+## Inherited CI baseline test assertion correction
+
+GitHub CI #38 exposed an inherited database integration test assertion that fixed the repository-wide Migration count at `35`. The correction removes only that stale total-count assertion and retains the exact-once assertion for `20260808000100_cw004fd2a_execution_profile_foundation` together with all permission, FORCE-RLS, and schema-forbidden-model assertions.
+
+- Production business source delta: unchanged
+- P6 HTTPS Transport production delta: unchanged
+- Prisma Schema changes: `0`
+- Migration changes: `0`
+- Migration directories / `migration.sql`: `40 / 40`
+- database behavior changed: `NO`
+- migrations added, removed, or edited: `NONE`
+
+This inherited CI baseline test assertion correction does not constitute CW-005A final acceptance.

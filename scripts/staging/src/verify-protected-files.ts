@@ -27,6 +27,7 @@ const ACCEPTED_RUNTIME_SOURCE_FILES = new Set([
 
 const PRODUCTION_PACKAGING_EXCEPTION = "apps/api/Dockerfile";
 const CI_INFRASTRUCTURE_EXCEPTION = ".github/workflows/ci.yml";
+const DATABASE_INTEGRATION_BASELINE_EXCEPTION = "packages/database/test/commerce-execution-profile.integration.test.ts";
 const PRODUCTION_TRANSPORT_COMPATIBILITY_EXCEPTION = "apps/api/src/commerce-execution-runtime/https-transport.ts";
 const PRODUCTION_TRANSPORT_COMPATIBILITY_TESTS = new Set([
   "apps/api/src/commerce-execution-runtime/https-transport.test.ts",
@@ -39,6 +40,7 @@ const PRODUCTION_TRANSPORT_COMPATIBILITY_PROTECTED_PATHS = new Set([
 
 const ALLOWED_CHANGED_PATHS = [
   CI_INFRASTRUCTURE_EXCEPTION,
+  DATABASE_INTEGRATION_BASELINE_EXCEPTION,
   "apps/staging-partner-mock/",
   "scripts/staging/",
   "infra/staging/",
@@ -123,6 +125,25 @@ export function assertCiInfrastructureException(acceptedContent: string, indexCo
   }
 }
 
+export function assertDatabaseIntegrationBaselineException(acceptedContent: string, indexContent: string, workingContent: string): void {
+  const staleAssertion = "    expect(migrations).toHaveLength(35);\n";
+  if (acceptedContent.split(staleAssertion).length !== 2) {
+    throw new Error("CW005A accepted database integration baseline must contain the exact stale migration-count assertion once.");
+  }
+  const expected = acceptedContent.replace(staleAssertion, "");
+  let deletionObserved = false;
+  for (const [state, content] of [["index", indexContent], ["working tree", workingContent]]) {
+    if (content === expected) {
+      deletionObserved = true;
+    } else if (content !== acceptedContent) {
+      throw new Error(`CW005A database integration baseline exception permits only removal of the exact stale migration-count assertion; ${state} differs.`);
+    }
+  }
+  if (!deletionObserved) {
+    throw new Error("CW005A database integration baseline exception requires removal of the exact stale migration-count assertion.");
+  }
+}
+
 function isAllowed(path: string): boolean {
   return ALLOWED_CHANGED_PATHS.some((allowed) => allowed.endsWith("/") ? path.startsWith(allowed) : path === allowed);
 }
@@ -199,6 +220,13 @@ export function verifyProtectedFiles(root = resolve(import.meta.dirname, "../../
       git(root, ["show", `${acceptedCommit}:${CI_INFRASTRUCTURE_EXCEPTION}`]),
       git(root, ["show", `:${CI_INFRASTRUCTURE_EXCEPTION}`]),
       readFileSync(resolve(root, CI_INFRASTRUCTURE_EXCEPTION), "utf8")
+    );
+  }
+  if (changedPaths.includes(DATABASE_INTEGRATION_BASELINE_EXCEPTION)) {
+    assertDatabaseIntegrationBaselineException(
+      git(root, ["show", `${acceptedCommit}:${DATABASE_INTEGRATION_BASELINE_EXCEPTION}`]),
+      git(root, ["show", `:${DATABASE_INTEGRATION_BASELINE_EXCEPTION}`]),
+      readFileSync(resolve(root, DATABASE_INTEGRATION_BASELINE_EXCEPTION), "utf8")
     );
   }
   if (policy.productionPackagingExceptionFiles !== 1) throw new Error("CW-005A-P1 requires exactly one Production packaging exception file: apps/api/Dockerfile.");

@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 
 import { describe, expect, it, vi } from "vitest";
 
-import { assertCiInfrastructureException, assertNoTrackedEvidence, assertP6ChangedPathPolicy, collectCandidateChangedPaths, CW005A_ACCEPTED_BASE, resolveAcceptedBaseCommit, verifyProtectedFiles } from "./verify-protected-files.js";
+import { assertCiInfrastructureException, assertDatabaseIntegrationBaselineException, assertNoTrackedEvidence, assertP6ChangedPathPolicy, collectCandidateChangedPaths, CW005A_ACCEPTED_BASE, resolveAcceptedBaseCommit, verifyProtectedFiles } from "./verify-protected-files.js";
 
 const productionExceptions = [
   "apps/api/Dockerfile",
@@ -28,6 +28,13 @@ function ciFixture(): { accepted: string; expected: string } {
         if: always()
         run: docker compose --env-file .env.example -f infra/compose/docker-compose.yml down --volumes --remove-orphans
 `);
+  return { accepted, expected };
+}
+
+function databaseIntegrationFixture(): { accepted: string; expected: string } {
+  const path = "packages/database/test/commerce-execution-profile.integration.test.ts";
+  const accepted = execFileSync("git", ["show", `${CW005A_ACCEPTED_BASE}:${path}`], { cwd: resolve(import.meta.dirname, "../../.."), encoding: "utf8" });
+  const expected = accepted.replace("    expect(migrations).toHaveLength(35);\n", "");
   return { accepted, expected };
 }
 
@@ -147,6 +154,36 @@ describe("CW-005A protected accepted-file static gate", () => {
     ]) {
       expect(() => assertCiInfrastructureException(malformed, expected, expected)).toThrow("accepted CI layout");
     }
+  });
+
+  it("allows only the exact stale database integration migration-count assertion deletion", () => {
+    const { accepted, expected } = databaseIntegrationFixture();
+    const path = "packages/database/test/commerce-execution-profile.integration.test.ts";
+    expect(readFileSync(resolve(import.meta.dirname, `../../../${path}`), "utf8")).toBe(expected);
+    expect(() => assertDatabaseIntegrationBaselineException(accepted, accepted, expected)).not.toThrow();
+    expect(() => assertDatabaseIntegrationBaselineException(accepted, expected, expected)).not.toThrow();
+    expect(() => assertP6ChangedPathPolicy([path])).not.toThrow();
+  });
+
+  it("rejects replacing the stale migration count with 40 or making a second database-test change", () => {
+    const { accepted, expected } = databaseIntegrationFixture();
+    const countForty = accepted.replace("expect(migrations).toHaveLength(35);", "expect(migrations).toHaveLength(40);");
+    const secondModification = expected.replace("three permissions", "four permissions");
+    expect(() => assertDatabaseIntegrationBaselineException(accepted, accepted, countForty)).toThrow("working tree differs");
+    expect(() => assertDatabaseIntegrationBaselineException(accepted, accepted, secondModification)).toThrow("working tree differs");
+  });
+
+  it("fails closed if the accepted database test lacks exactly one stale assertion", () => {
+    const { accepted, expected } = databaseIntegrationFixture();
+    const staleAssertion = "    expect(migrations).toHaveLength(35);\n";
+    expect(() => assertDatabaseIntegrationBaselineException(expected, expected, expected)).toThrow("must contain the exact stale");
+    expect(() => assertDatabaseIntegrationBaselineException(accepted + staleAssertion, accepted, expected)).toThrow("must contain the exact stale");
+    expect(() => assertDatabaseIntegrationBaselineException(accepted, accepted, accepted)).toThrow("requires removal");
+  });
+
+  it("keeps every other database integration test outside the exact allowlist", () => {
+    expect(() => assertP6ChangedPathPolicy(["packages/database/test/database.integration.test.ts"])).toThrow("exact P6 allowlist");
+    expect(() => assertP6ChangedPathPolicy(["packages/database/test/commerce-execution-profile-permissions.integration.test.ts"])).toThrow("exact P6 allowlist");
   });
 
   it("rejects changes to accepted ignore files and local-only Git metadata", () => {

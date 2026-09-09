@@ -72,7 +72,16 @@ jobs:
           PGHOST: localhost
       - run: pnpm db:migrate
       - run: pnpm db:rls:check
+      - name: Start MinIO integration fixture
+        run: |
+          docker compose --env-file .env.example -f infra/compose/docker-compose.yml up -d --wait minio
+          docker compose --env-file .env.example -f infra/compose/docker-compose.yml run --rm minio-init
+
       - run: pnpm test:integration
+
+      - name: Stop MinIO integration fixture
+        if: always()
+        run: docker compose --env-file .env.example -f infra/compose/docker-compose.yml down --volumes --remove-orphans
       - run: pnpm build
       - run: pnpm db:migrate:check
       - run: pnpm secrets:scan

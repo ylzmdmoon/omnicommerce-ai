@@ -1,9 +1,10 @@
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { describe, expect, it, vi } from "vitest";
 
-import { assertCiCheckoutException, assertNoTrackedEvidence, assertP6ChangedPathPolicy, collectCandidateChangedPaths, CW005A_ACCEPTED_BASE, resolveAcceptedBaseCommit, verifyProtectedFiles } from "./verify-protected-files.js";
+import { assertCiInfrastructureException, assertNoTrackedEvidence, assertP6ChangedPathPolicy, collectCandidateChangedPaths, CW005A_ACCEPTED_BASE, resolveAcceptedBaseCommit, verifyProtectedFiles } from "./verify-protected-files.js";
 
 const productionExceptions = [
   "apps/api/Dockerfile",
@@ -11,6 +12,24 @@ const productionExceptions = [
   "apps/api/src/commerce-execution-runtime/https-transport.test.ts",
   "apps/api/src/commerce-execution-runtime/network-static-gate.test.ts"
 ];
+
+function ciFixture(): { accepted: string; expected: string } {
+  const accepted = execFileSync("git", ["show", `${CW005A_ACCEPTED_BASE}:.github/workflows/ci.yml`], { cwd: resolve(import.meta.dirname, "../../.."), encoding: "utf8" });
+  const expected = accepted
+    .replace("      - uses: actions/checkout@v4\n", "      - uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n")
+    .replace("      - run: pnpm test:integration\n", `      - name: Start MinIO integration fixture
+        run: |
+          docker compose --env-file .env.example -f infra/compose/docker-compose.yml up -d --wait minio
+          docker compose --env-file .env.example -f infra/compose/docker-compose.yml run --rm minio-init
+
+      - run: pnpm test:integration
+
+      - name: Stop MinIO integration fixture
+        if: always()
+        run: docker compose --env-file .env.example -f infra/compose/docker-compose.yml down --volumes --remove-orphans
+`);
+  return { accepted, expected };
+}
 
 function collectFixture(layers: string[][]): string[] {
   const commands = [
@@ -30,8 +49,10 @@ function collectFixture(layers: string[][]): string[] {
 }
 
 describe("CW-005A protected accepted-file static gate", () => {
-  it("counts committed P1/P6 exceptions even with a clean index and working tree", () => {
-    const paths = collectFixture([productionExceptions, [], [], []]);
+  it("accepts committed CI infrastructure and P1/P6 exceptions with a clean index and working tree", () => {
+    const { accepted, expected } = ciFixture();
+    const paths = collectFixture([[...productionExceptions, ".github/workflows/ci.yml"], [], [], []]);
+    expect(() => assertCiInfrastructureException(accepted, expected, expected)).not.toThrow();
     expect(assertP6ChangedPathPolicy(paths)).toMatchObject({
       productionPackagingExceptionFiles: 1,
       productionTransportCompatibilityExceptionFiles: 1,
@@ -67,28 +88,65 @@ describe("CW-005A protected accepted-file static gate", () => {
     }
   });
 
-  it("allows only the exact Node checkout change in both index and working tree", () => {
-    const accepted = execFileSync("git", ["show", `${CW005A_ACCEPTED_BASE}:.github/workflows/ci.yml`], { cwd: resolve(import.meta.dirname, "../../.."), encoding: "utf8" });
-    const checkout = "      - uses: actions/checkout@v4\n";
-    const expected = accepted.replace(checkout, `${checkout}        with:\n          fetch-depth: 0\n`);
-    expect(() => assertCiCheckoutException(accepted, expected, expected)).not.toThrow();
+  it("allows the exact MinIO fixture CI delta without changing Python or counting CI as P1/P6", () => {
+    const { accepted, expected } = ciFixture();
+    expect(() => assertCiInfrastructureException(accepted, expected, expected)).not.toThrow();
+    expect(readFileSync(resolve(import.meta.dirname, "../../../.github/workflows/ci.yml"), "utf8")).toBe(expected);
+    expect(expected.split("\n  python:\n")[1]).toBe(accepted.split("\n  python:\n")[1]);
     expect(assertP6ChangedPathPolicy([".github/workflows/ci.yml"])).toMatchObject({
       productionPackagingExceptionFiles: 0,
       productionTransportCompatibilityExceptionFiles: 0,
       productionTransportCompatibilityTestFiles: 0
     });
-    for (const bad of [
-      accepted, expected + "# extra change\n", expected.replace("fetch-depth: 0", "fetch-depth: 1"),
-      expected.replace("      - uses: astral-sh/setup-uv@v6", "        with:\n          fetch-depth: 0\n      - uses: astral-sh/setup-uv@v6"),
-      expected + `# ${CW005A_ACCEPTED_BASE}\n`
-    ]) {
-      expect(() => assertCiCheckoutException(accepted, bad, expected)).toThrow("only the exact Node checkout");
-      expect(() => assertCiCheckoutException(accepted, expected, bad)).toThrow("only the exact Node checkout");
-    }
-    for (const malformed of [accepted.replace(checkout, ""), accepted + checkout, accepted.replace("  node:", "  other:")]) {
-      expect(() => assertCiCheckoutException(malformed, expected, expected)).toThrow("accepted CI checkout layout");
-    }
     expect(() => assertP6ChangedPathPolicy([".github/workflows/other.yml"])).toThrow("exact P6 allowlist");
+  });
+
+  it.each([
+    ["missing start/init step", (ci: string): string => ci.replace(/ {6}- name: Start MinIO integration fixture\n[\s\S]*?\n\n/u, "")],
+    ["missing start command", (ci: string): string => ci.replace("          docker compose --env-file .env.example -f infra/compose/docker-compose.yml up -d --wait minio\n", "")],
+    ["missing init command", (ci: string): string => ci.replace("          docker compose --env-file .env.example -f infra/compose/docker-compose.yml run --rm minio-init\n", "")],
+    ["different image", (ci: string): string => ci.replace("docker compose --env-file .env.example -f infra/compose/docker-compose.yml up -d --wait minio", "docker run -d minio/minio:latest server /data")],
+    ["different compose path", (ci: string): string => ci.replace("-f infra/compose/docker-compose.yml", "-f infra/staging/docker-compose.yml")],
+    ["different env file", (ci: string): string => ci.replace("--env-file .env.example", "--env-file .env")],
+    ["missing always cleanup", (ci: string): string => ci.replace("        if: always()\n", "")],
+    ["missing cleanup step", (ci: string): string => ci.replace(/ {6}- name: Stop MinIO integration fixture\n[\s\S]*?--remove-orphans\n/u, "")],
+    ["changed integration command", (ci: string): string => ci.replace("pnpm test:integration", "pnpm --filter @omnicommerce/assets test:integration")],
+    ["additional workflow content", (ci: string): string => ci + "# extra change\n"],
+    ["shallow Node checkout", (ci: string): string => ci.replace("fetch-depth: 0", "fetch-depth: 1")],
+    ["changed Python checkout", (ci: string): string => ci.replace("      - uses: astral-sh/setup-uv@v6", "        with:\n          fetch-depth: 0\n      - uses: astral-sh/setup-uv@v6")],
+    ["hardcoded accepted tag", (ci: string): string => ci + `# ${CW005A_ACCEPTED_BASE}\n`],
+    ["hardcoded accepted SHA", (ci: string): string => ci + `# ${resolveAcceptedBaseCommit(resolve(import.meta.dirname, "../../.."))}\n`],
+    ["new credentials", (ci: string): string => ci.replace("        run: |\n", "        env:\n          MINIO_ROOT_PASSWORD: new-password\n        run: |\n")]
+  ])("rejects %s in either index or working tree", (_name, mutate) => {
+    const { accepted, expected } = ciFixture();
+    const bad = mutate(expected);
+    expect(bad).not.toBe(expected);
+    expect(() => assertCiInfrastructureException(accepted, bad, expected)).toThrow("index differs");
+    expect(() => assertCiInfrastructureException(accepted, expected, bad)).toThrow("working tree differs");
+  });
+
+  it("rejects baseline or checkout-only CI content in either index or working tree", () => {
+    const { accepted, expected } = ciFixture();
+    const checkout = "      - uses: actions/checkout@v4\n";
+    const checkoutOnly = accepted.replace(checkout, `${checkout}        with:\n          fetch-depth: 0\n`);
+    for (const bad of [accepted, checkoutOnly]) {
+      expect(() => assertCiInfrastructureException(accepted, bad, expected)).toThrow("index differs");
+      expect(() => assertCiInfrastructureException(accepted, expected, bad)).toThrow("working tree differs");
+    }
+  });
+
+  it("fails closed if the accepted CI checkout or integration layout is unexpected", () => {
+    const { accepted, expected } = ciFixture();
+    const checkout = "      - uses: actions/checkout@v4\n";
+    const integration = "      - run: pnpm test:integration\n";
+    for (const malformed of [
+      accepted.replace(checkout, ""), accepted + checkout, accepted.replace("  node:", "  other:"),
+      accepted.replace(integration, ""), accepted + integration,
+      accepted.replace(integration, "").replace("  python:\n", `  python:\n${integration}`),
+      accepted.replace("pnpm db:rls:check", "pnpm other:check"), accepted.replace("pnpm build", "pnpm other:build")
+    ]) {
+      expect(() => assertCiInfrastructureException(malformed, expected, expected)).toThrow("accepted CI layout");
+    }
   });
 
   it("rejects changes to accepted ignore files and local-only Git metadata", () => {

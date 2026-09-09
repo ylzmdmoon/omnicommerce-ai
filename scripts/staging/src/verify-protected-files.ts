@@ -84,20 +84,42 @@ export function collectCandidateChangedPaths(root: string, acceptedCommit: strin
   return [...new Set(commands.flatMap((command) => readGit(root, command).split("\0").filter(Boolean)))].sort();
 }
 
-export function assertCiCheckoutException(acceptedContent: string, indexContent: string, workingContent: string): void {
+export function assertCiInfrastructureException(acceptedContent: string, indexContent: string, workingContent: string): void {
   const checkout = "      - uses: actions/checkout@v4\n";
+  const integration = "      - run: pnpm test:integration\n";
   const first = acceptedContent.indexOf(checkout);
   const second = acceptedContent.indexOf(checkout, first + checkout.length);
   const nodeJob = acceptedContent.indexOf("\n  node:\n");
   const pythonJob = acceptedContent.indexOf("\n  python:\n");
+  const integrationStep = acceptedContent.indexOf(integration);
   if (acceptedContent.split(checkout).length !== 3 || nodeJob < 0 ||
       !(nodeJob < first && first < pythonJob && pythonJob < second) ||
-      !acceptedContent.slice(first + checkout.length).startsWith("      - uses: pnpm/action-setup@v4\n")) {
-    throw new Error("CW005A accepted CI checkout layout does not match the exact infrastructure exception.");
+      !acceptedContent.slice(first + checkout.length).startsWith("      - uses: pnpm/action-setup@v4\n") ||
+      acceptedContent.split(integration).length !== 2 || !(first < integrationStep && integrationStep < pythonJob) ||
+      !acceptedContent.slice(0, integrationStep).endsWith("      - run: pnpm db:rls:check\n") ||
+      !acceptedContent.slice(integrationStep + integration.length).startsWith("      - run: pnpm build\n")) {
+    throw new Error("CW005A accepted CI layout does not match the exact infrastructure exception.");
   }
-  const expected = acceptedContent.replace(checkout, `${checkout}        with:\n          fetch-depth: 0\n`);
-  if (indexContent !== expected || workingContent !== expected) {
-    throw new Error("CW005A CI permits only the exact Node checkout fetch-depth: 0 addition to the accepted baseline, in index and working tree.");
+  const minioFixture = [
+    "      - name: Start MinIO integration fixture",
+    "        run: |",
+    "          docker compose --env-file .env.example -f infra/compose/docker-compose.yml up -d --wait minio",
+    "          docker compose --env-file .env.example -f infra/compose/docker-compose.yml run --rm minio-init",
+    "",
+    integration.trimEnd(),
+    "",
+    "      - name: Stop MinIO integration fixture",
+    "        if: always()",
+    "        run: docker compose --env-file .env.example -f infra/compose/docker-compose.yml down --volumes --remove-orphans",
+    ""
+  ].join("\n");
+  const expected = acceptedContent
+    .replace(checkout, `${checkout}        with:\n          fetch-depth: 0\n`)
+    .replace(integration, minioFixture);
+  for (const [state, content] of [["index", indexContent], ["working tree", workingContent]]) {
+    if (content !== expected) {
+      throw new Error(`CW005A CI permits only the exact Node checkout and MinIO fixture additions to the accepted baseline; ${state} differs.`);
+    }
   }
 }
 
@@ -173,7 +195,7 @@ export function verifyProtectedFiles(root = resolve(import.meta.dirname, "../../
   const changedPaths = collectCandidateChangedPaths(root, acceptedCommit);
   const policy = assertP6ChangedPathPolicy(changedPaths);
   if (changedPaths.includes(CI_INFRASTRUCTURE_EXCEPTION)) {
-    assertCiCheckoutException(
+    assertCiInfrastructureException(
       git(root, ["show", `${acceptedCommit}:${CI_INFRASTRUCTURE_EXCEPTION}`]),
       git(root, ["show", `:${CI_INFRASTRUCTURE_EXCEPTION}`]),
       readFileSync(resolve(root, CI_INFRASTRUCTURE_EXCEPTION), "utf8")

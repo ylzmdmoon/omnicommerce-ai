@@ -1,0 +1,153 @@
+name: CW-005A GHCR Test Release
+
+on:
+  push:
+    branches:
+      - codex/cw-005a-ghcr-test-release
+
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+  attestations: write
+
+env:
+  CW005A_GREEN_SOURCE_SHA: 74e138812d95139c0690a20f37e2edd4c6931472
+  API_IMAGE: ghcr.io/ylzmdmoon/omnicommerce-api
+  PARTNER_IMAGE: ghcr.io/ylzmdmoon/omnicommerce-staging-partner-mock
+  RELEASE_TAG: sha-${{ github.sha }}-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout frozen release candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify green source release boundary
+        shell: bash
+        run: |
+          set -euo pipefail
+          resolved_source_sha="$(git rev-parse --verify "${CW005A_GREEN_SOURCE_SHA}^{commit}")"
+          test "${resolved_source_sha}" = "${CW005A_GREEN_SOURCE_SHA}"
+          test "$(git rev-parse HEAD)" = "${GITHUB_SHA}"
+          git merge-base --is-ancestor "${CW005A_GREEN_SOURCE_SHA}" HEAD
+          mapfile -d '' actual_paths < <(git diff --name-only -z --no-renames "${CW005A_GREEN_SOURCE_SHA}" HEAD -- | LC_ALL=C sort -z)
+          expected_paths=(
+            ".github/workflows/cw005a-ghcr-test-release.yml"
+            "docs/acceptance/CW-005A-acceptance.md"
+            "scripts/staging/src/verify-protected-files.test.ts"
+            "scripts/staging/src/verify-protected-files.ts"
+          )
+          if [[ "${#actual_paths[@]}" -ne "${#expected_paths[@]}" ]]; then
+            echo "::error::CW-005A release delta must contain exactly four approved infrastructure files."
+            exit 1
+          fi
+          for index in "${!expected_paths[@]}"; do
+            if [[ "${actual_paths[index]}" != "${expected_paths[index]}" ]]; then
+              echo "::error::CW-005A release delta differs from the exact approved infrastructure paths."
+              exit 1
+            fi
+          done
+          if [[ -n "$(git status --porcelain=v1 --untracked-files=all)" ]]; then
+            echo "::error::CW-005A release checkout must be clean."
+            exit 1
+          fi
+
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version-file: .node-version
+
+      - name: Enable pinned pnpm
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.13.1 --activate
+          test "$(pnpm --version)" = "10.13.1"
+
+      - name: Install frozen dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run release preflight
+        run: |
+          pnpm staging:cw005a:verify
+          pnpm --filter @omnicommerce/staging-toolkit test
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c
+
+      - name: Log in to GHCR
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push API image
+        id: build-api
+        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ env.API_IMAGE }}:${{ env.RELEASE_TAG }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/ylzmdmoon/omnicommerce-ai
+            org.opencontainers.image.revision=${{ github.sha }}
+
+      - name: Attest API image
+        uses: actions/attest@508db95dd578ae2727ebd6217d5ba78e4fbda05d
+        with:
+          subject-name: ghcr.io/ylzmdmoon/omnicommerce-api
+          subject-digest: ${{ steps.build-api.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false
+
+      - name: Build and push Partner image
+        id: build-partner
+        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a
+        with:
+          context: .
+          file: apps/staging-partner-mock/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ env.PARTNER_IMAGE }}:${{ env.RELEASE_TAG }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/ylzmdmoon/omnicommerce-ai
+            org.opencontainers.image.revision=${{ github.sha }}
+
+      - name: Attest Partner image
+        uses: actions/attest@508db95dd578ae2727ebd6217d5ba78e4fbda05d
+        with:
+          subject-name: ghcr.io/ylzmdmoon/omnicommerce-staging-partner-mock
+          subject-digest: ${{ steps.build-partner.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false
+
+      - name: Record release evidence
+        shell: bash
+        env:
+          API_DIGEST: ${{ steps.build-api.outputs.digest }}
+          PARTNER_DIGEST: ${{ steps.build-partner.outputs.digest }}
+        run: |
+          set -euo pipefail
+          [[ "${API_DIGEST}" =~ ^sha256:[0-9a-f]{64}$ ]]
+          [[ "${PARTNER_DIGEST}" =~ ^sha256:[0-9a-f]{64}$ ]]
+          {
+            echo "## CW-005A GHCR Test Release"
+            echo
+            echo "- Git commit SHA: \`${GITHUB_SHA}\`"
+            echo "- Green source baseline SHA: \`${CW005A_GREEN_SOURCE_SHA}\`"
+            echo "- Platform: \`linux/amd64\`"
+            echo "- API image: \`${API_IMAGE}@${API_DIGEST}\`"
+            echo "- Partner image: \`${PARTNER_IMAGE}@${PARTNER_DIGEST}\`"
+            echo "- API run-unique tag: \`${API_IMAGE}:${RELEASE_TAG}\`"
+            echo "- Partner run-unique tag: \`${PARTNER_IMAGE}:${RELEASE_TAG}\`"
+            echo "- Database migration executed: \`NO\`"
+            echo "- Staging deployment executed: \`NO\`"
+          } >> "${GITHUB_STEP_SUMMARY}"

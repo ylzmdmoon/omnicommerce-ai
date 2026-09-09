@@ -1,8 +1,11 @@
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 
 export const CW005A_ACCEPTED_BASE = "cw-004f-final-human-reviewed-accepted-20260812";
+export const CW005A_GREEN_SOURCE_SHA = "74e138812d95139c0690a20f37e2edd4c6931472";
+export const CW005A_GHCR_TEST_RELEASE_WORKFLOW = ".github/workflows/cw005a-ghcr-test-release.yml";
 
 const PROTECTED_PATHS = [
   "apps/api/src",
@@ -28,6 +31,13 @@ const ACCEPTED_RUNTIME_SOURCE_FILES = new Set([
 const PRODUCTION_PACKAGING_EXCEPTION = "apps/api/Dockerfile";
 const CI_INFRASTRUCTURE_EXCEPTION = ".github/workflows/ci.yml";
 const DATABASE_INTEGRATION_BASELINE_EXCEPTION = "packages/database/test/commerce-execution-profile.integration.test.ts";
+const GHCR_TEST_RELEASE_WORKFLOW_SHA256 = "ff75a7f9e299b55a86049afe3b864ca1e987fdc44f0fef4b410588ed00545307";
+const GHCR_RELEASE_INFRASTRUCTURE_PATHS = [
+  CW005A_GHCR_TEST_RELEASE_WORKFLOW,
+  "docs/acceptance/CW-005A-acceptance.md",
+  "scripts/staging/src/verify-protected-files.test.ts",
+  "scripts/staging/src/verify-protected-files.ts"
+] as const;
 const PRODUCTION_TRANSPORT_COMPATIBILITY_EXCEPTION = "apps/api/src/commerce-execution-runtime/https-transport.ts";
 const PRODUCTION_TRANSPORT_COMPATIBILITY_TESTS = new Set([
   "apps/api/src/commerce-execution-runtime/https-transport.test.ts",
@@ -40,6 +50,7 @@ const PRODUCTION_TRANSPORT_COMPATIBILITY_PROTECTED_PATHS = new Set([
 
 const ALLOWED_CHANGED_PATHS = [
   CI_INFRASTRUCTURE_EXCEPTION,
+  CW005A_GHCR_TEST_RELEASE_WORKFLOW,
   DATABASE_INTEGRATION_BASELINE_EXCEPTION,
   "apps/staging-partner-mock/",
   "scripts/staging/",
@@ -76,6 +87,17 @@ export function resolveAcceptedBaseCommit(root: string, readGit = git): string {
   }
 }
 
+export function resolveGreenSourceCommit(root: string, readGit = git): string {
+  try {
+    const commit = readGit(root, ["rev-parse", "--verify", `${CW005A_GREEN_SOURCE_SHA}^{commit}`]).trim();
+    if (commit !== CW005A_GREEN_SOURCE_SHA) throw new Error("Green source identity mismatch");
+    readGit(root, ["merge-base", "--is-ancestor", commit, "HEAD"]);
+    return commit;
+  } catch {
+    throw new Error("CW005A green source SHA must exist exactly and be an ancestor of HEAD.");
+  }
+}
+
 export function collectCandidateChangedPaths(root: string, acceptedCommit: string, readGit = git): string[] {
   const commands = [
     ["diff", "--name-only", "-z", "--no-renames", acceptedCommit, "HEAD", "--"],
@@ -84,6 +106,36 @@ export function collectCandidateChangedPaths(root: string, acceptedCommit: strin
     ["ls-files", "--others", "--exclude-standard", "-z"]
   ];
   return [...new Set(commands.flatMap((command) => readGit(root, command).split("\0").filter(Boolean)))].sort();
+}
+
+export function assertGhcrReleaseInfrastructureDelta(paths: readonly string[]): void {
+  const actual = [...paths].sort();
+  if (actual.length !== GHCR_RELEASE_INFRASTRUCTURE_PATHS.length ||
+      actual.some((path, index) => path !== GHCR_RELEASE_INFRASTRUCTURE_PATHS[index])) {
+    throw new Error(`CW005A GHCR release delta must contain exactly four approved infrastructure files:\n${actual.join("\n")}`);
+  }
+}
+
+export function assertGhcrTestReleaseWorkflow(indexContent: string | undefined, workingContent: string): void {
+  for (const [state, content] of [["index", indexContent], ["working tree", workingContent]] as const) {
+    if (content === undefined) continue;
+    if (content.split("          create-storage-record: false\n").length !== 3) {
+      throw new Error(`CW005A GHCR test release workflow requires exactly two disabled Artifact Metadata Storage Records in ${state}.`);
+    }
+    const digest = createHash("sha256").update(content).digest("hex");
+    if (digest !== GHCR_TEST_RELEASE_WORKFLOW_SHA256) {
+      throw new Error(`CW005A GHCR test release workflow differs from the exact canonical content in ${state}.`);
+    }
+  }
+}
+
+function readIndexFileIfPresent(root: string, path: string): string | undefined {
+  const indexedPaths = git(root, ["ls-files", "--cached", "-z", "--", path]).split("\0").filter(Boolean);
+  if (indexedPaths.length === 0) return undefined;
+  if (indexedPaths.length !== 1 || indexedPaths[0] !== path) {
+    throw new Error(`CW005A exact index lookup failed for ${path}.`);
+  }
+  return git(root, ["show", `:${path}`]);
 }
 
 export function assertCiInfrastructureException(acceptedContent: string, indexContent: string, workingContent: string): void {
@@ -227,6 +279,14 @@ export function verifyProtectedFiles(root = resolve(import.meta.dirname, "../../
       git(root, ["show", `${acceptedCommit}:${DATABASE_INTEGRATION_BASELINE_EXCEPTION}`]),
       git(root, ["show", `:${DATABASE_INTEGRATION_BASELINE_EXCEPTION}`]),
       readFileSync(resolve(root, DATABASE_INTEGRATION_BASELINE_EXCEPTION), "utf8")
+    );
+  }
+  if (changedPaths.includes(CW005A_GHCR_TEST_RELEASE_WORKFLOW)) {
+    const greenSourceCommit = resolveGreenSourceCommit(root);
+    assertGhcrReleaseInfrastructureDelta(collectCandidateChangedPaths(root, greenSourceCommit));
+    assertGhcrTestReleaseWorkflow(
+      readIndexFileIfPresent(root, CW005A_GHCR_TEST_RELEASE_WORKFLOW),
+      readFileSync(resolve(root, CW005A_GHCR_TEST_RELEASE_WORKFLOW), "utf8")
     );
   }
   if (policy.productionPackagingExceptionFiles !== 1) throw new Error("CW-005A-P1 requires exactly one Production packaging exception file: apps/api/Dockerfile.");

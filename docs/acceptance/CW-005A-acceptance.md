@@ -295,3 +295,21 @@ GitHub CI #38 exposed an inherited database integration test assertion that fixe
 - migrations added, removed, or edited: `NONE`
 
 This inherited CI baseline test assertion correction does not constitute CW-005A final acceptance.
+
+## CW-005A GHCR Test Release Infrastructure
+
+This release-only infrastructure is bounded to the fully green GitHub CI #39 source baseline `74e138812d95139c0690a20f37e2edd4c6931472` and the `linux/amd64` platform. It prepares two test-release images:
+
+- `ghcr.io/ylzmdmoon/omnicommerce-api`
+- `ghcr.io/ylzmdmoon/omnicommerce-staging-partner-mock`
+
+The registry digest is the authoritative image identity. Each release identity combines the exact Git commit SHA with its registry digest. GitHub provenance attestation remains enabled, and OCI registry attestation push remains enabled for each image. Artifact Metadata Storage Record creation is explicitly disabled with `create-storage-record: false`, and the workflow grants no `artifact-metadata` permission. Run-unique tags contain the Git SHA, workflow run ID, and run attempt; no `latest` tag is created.
+
+- database migration executed by the release workflow: `NO`
+- staging deployment executed by the release workflow: `NO`
+- Production source changes: `0`
+- Dockerfile changes: `0`
+- Prisma Schema / Migration changes: `0 / 0`
+- package visibility changed by this workflow: `NO`
+
+GHCR publication is not yet claimed. This release-infrastructure definition does not claim CW-005A final acceptance.

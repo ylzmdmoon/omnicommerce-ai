@@ -4,7 +4,9 @@ import { resolve } from "node:path";
 
 import { describe, expect, it, vi } from "vitest";
 
-import { assertCiInfrastructureException, assertDatabaseIntegrationBaselineException, assertNoTrackedEvidence, assertP6ChangedPathPolicy, collectCandidateChangedPaths, CW005A_ACCEPTED_BASE, resolveAcceptedBaseCommit, verifyProtectedFiles } from "./verify-protected-files.js";
+import { assertCiInfrastructureException, assertDatabaseIntegrationBaselineException, assertGhcrReleaseInfrastructureDelta, assertGhcrTestReleaseWorkflow, assertNoTrackedEvidence, assertP6ChangedPathPolicy, collectCandidateChangedPaths, CW005A_ACCEPTED_BASE, CW005A_GHCR_TEST_RELEASE_WORKFLOW, CW005A_GREEN_SOURCE_SHA, resolveAcceptedBaseCommit, resolveGreenSourceCommit, verifyProtectedFiles } from "./verify-protected-files.js";
+
+const repositoryRoot = resolve(import.meta.dirname, "../../..");
 
 const productionExceptions = [
   "apps/api/Dockerfile",
@@ -13,8 +15,19 @@ const productionExceptions = [
   "apps/api/src/commerce-execution-runtime/network-static-gate.test.ts"
 ];
 
+const ghcrReleaseInfrastructurePaths = [
+  CW005A_GHCR_TEST_RELEASE_WORKFLOW,
+  "docs/acceptance/CW-005A-acceptance.md",
+  "scripts/staging/src/verify-protected-files.test.ts",
+  "scripts/staging/src/verify-protected-files.ts"
+];
+
+function ghcrReleaseWorkflowFixture(): string {
+  return readFileSync(resolve(repositoryRoot, CW005A_GHCR_TEST_RELEASE_WORKFLOW), "utf8");
+}
+
 function ciFixture(): { accepted: string; expected: string } {
-  const accepted = execFileSync("git", ["show", `${CW005A_ACCEPTED_BASE}:.github/workflows/ci.yml`], { cwd: resolve(import.meta.dirname, "../../.."), encoding: "utf8" });
+  const accepted = execFileSync("git", ["show", `${CW005A_ACCEPTED_BASE}:.github/workflows/ci.yml`], { cwd: repositoryRoot, encoding: "utf8" });
   const expected = accepted
     .replace("      - uses: actions/checkout@v4\n", "      - uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n")
     .replace("      - run: pnpm test:integration\n", `      - name: Start MinIO integration fixture
@@ -33,7 +46,7 @@ function ciFixture(): { accepted: string; expected: string } {
 
 function databaseIntegrationFixture(): { accepted: string; expected: string } {
   const path = "packages/database/test/commerce-execution-profile.integration.test.ts";
-  const accepted = execFileSync("git", ["show", `${CW005A_ACCEPTED_BASE}:${path}`], { cwd: resolve(import.meta.dirname, "../../.."), encoding: "utf8" });
+  const accepted = execFileSync("git", ["show", `${CW005A_ACCEPTED_BASE}:${path}`], { cwd: repositoryRoot, encoding: "utf8" });
   const expected = accepted.replace("    expect(migrations).toHaveLength(35);\n", "");
   return { accepted, expected };
 }
@@ -93,6 +106,85 @@ describe("CW-005A protected accepted-file static gate", () => {
         return "accepted-commit\n";
       })).toThrow("must exist and be an ancestor");
     }
+  });
+
+  it("requires the exact green source commit to be an ancestor of HEAD", () => {
+    const readGit = vi.fn((_root: string, args: string[]) => {
+      if (args[0] === "rev-parse") return `${CW005A_GREEN_SOURCE_SHA}\n`;
+      expect(args).toEqual(["merge-base", "--is-ancestor", CW005A_GREEN_SOURCE_SHA, "HEAD"]);
+      return "";
+    });
+    expect(resolveGreenSourceCommit("fixture", readGit)).toBe(CW005A_GREEN_SOURCE_SHA);
+    expect(readGit).toHaveBeenNthCalledWith(1, "fixture", ["rev-parse", "--verify", `${CW005A_GREEN_SOURCE_SHA}^{commit}`]);
+    expect(() => resolveGreenSourceCommit("fixture", (_root, args) => args[0] === "rev-parse" ? "different-commit\n" : "")).toThrow("must exist exactly and be an ancestor");
+    expect(() => resolveGreenSourceCommit("fixture", (_root, args) => {
+      if (args[0] === "merge-base") throw new Error("Unrelated history");
+      return `${CW005A_GREEN_SOURCE_SHA}\n`;
+    })).toThrow("must exist exactly and be an ancestor");
+  });
+
+  it.each([
+    ["committed clean", [ghcrReleaseInfrastructurePaths, [], [], []], true],
+    ["staged", [ghcrReleaseInfrastructurePaths.slice(1), [CW005A_GHCR_TEST_RELEASE_WORKFLOW], [], []], true],
+    ["untracked", [[], [], ghcrReleaseInfrastructurePaths.slice(1), [CW005A_GHCR_TEST_RELEASE_WORKFLOW]], false]
+  ] as const)("accepts the exact GHCR release workflow in the %s candidate state", (_state, layers, indexed) => {
+    const workflow = ghcrReleaseWorkflowFixture();
+    expect(workflow.split("          create-storage-record: false\n").length - 1).toBe(2);
+    expect(collectFixture(layers.map((layer) => [...layer]))).toEqual([...ghcrReleaseInfrastructurePaths].sort());
+    expect(() => assertGhcrReleaseInfrastructureDelta(collectFixture(layers.map((layer) => [...layer])))).not.toThrow();
+    expect(() => assertGhcrTestReleaseWorkflow(indexed ? workflow : undefined, workflow)).not.toThrow();
+    expect(() => assertP6ChangedPathPolicy([CW005A_GHCR_TEST_RELEASE_WORKFLOW])).not.toThrow();
+  });
+
+  it.each([
+    ["missing API storage-record input", (workflow: string): string => workflow.replace("          subject-digest: ${{ steps.build-api.outputs.digest }}\n          push-to-registry: true\n          create-storage-record: false\n", "          subject-digest: ${{ steps.build-api.outputs.digest }}\n          push-to-registry: true\n")],
+    ["missing Partner storage-record input", (workflow: string): string => workflow.replace("          subject-digest: ${{ steps.build-partner.outputs.digest }}\n          push-to-registry: true\n          create-storage-record: false\n", "          subject-digest: ${{ steps.build-partner.outputs.digest }}\n          push-to-registry: true\n")],
+    ["enabled storage-record input", (workflow: string): string => workflow.replace("create-storage-record: false", "create-storage-record: true")],
+    ["artifact-metadata write permission", (workflow: string): string => workflow.replace("  attestations: write\n", "  attestations: write\n  artifact-metadata: write\n")]
+  ])("rejects GHCR workflow content with %s", (_name, mutate) => {
+    const workflow = ghcrReleaseWorkflowFixture();
+    const bad = mutate(workflow);
+    expect(bad).not.toBe(workflow);
+    expect(() => assertGhcrTestReleaseWorkflow(undefined, bad)).toThrow();
+  });
+
+  it.each([
+    ["workflow_dispatch", (workflow: string): string => workflow.replace("on:\n  push:", "on:\n  workflow_dispatch:\n  push:")],
+    ["an additional trigger", (workflow: string): string => workflow.replace("on:\n  push:", "on:\n  pull_request:\n  push:")],
+    ["a latest tag", (workflow: string): string => workflow.replace("tags: ${{ env.API_IMAGE }}:${{ env.RELEASE_TAG }}", "tags: ${{ env.API_IMAGE }}:latest")],
+    ["the wrong image name", (workflow: string): string => workflow.replace("ghcr.io/ylzmdmoon/omnicommerce-api", "ghcr.io/ylzmdmoon/other-api")],
+    ["the wrong platform", (workflow: string): string => workflow.replace("platforms: linux/amd64", "platforms: linux/arm64")],
+    ["a floating action tag", (workflow: string): string => workflow.replace("actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1", "actions/checkout@v7")],
+    ["a changed action SHA", (workflow: string): string => workflow.replace("actions/setup-node@820762786026740c76f36085b0efc47a31fe5020", "actions/setup-node@920762786026740c76f36085b0efc47a31fe5020")],
+    ["missing attestations permission", (workflow: string): string => workflow.replace("  attestations: write\n", "")],
+    ["missing id-token permission", (workflow: string): string => workflow.replace("  id-token: write\n", "")],
+    ["contents write permission", (workflow: string): string => workflow.replace("  contents: read", "  contents: write")],
+    ["packages read permission", (workflow: string): string => workflow.replace("  packages: write", "  packages: read")],
+    ["a deployment command", (workflow: string): string => workflow.replace("          pnpm --filter @omnicommerce/staging-toolkit test\n", "          pnpm --filter @omnicommerce/staging-toolkit test\n          kubectl apply -f infra/staging\n")],
+    ["a migration command", (workflow: string): string => workflow.replace("          pnpm --filter @omnicommerce/staging-toolkit test\n", "          pnpm --filter @omnicommerce/staging-toolkit test\n          pnpm db:migrate\n")],
+    ["an SSH command", (workflow: string): string => workflow.replace("          pnpm --filter @omnicommerce/staging-toolkit test\n", "          pnpm --filter @omnicommerce/staging-toolkit test\n          ssh staging.example.invalid true\n")]
+  ])("rejects GHCR workflow content with %s", (_name, mutate) => {
+    const workflow = ghcrReleaseWorkflowFixture();
+    const bad = mutate(workflow);
+    expect(bad).not.toBe(workflow);
+    expect(() => assertGhcrTestReleaseWorkflow(bad, workflow)).toThrow("canonical content in index");
+    expect(() => assertGhcrTestReleaseWorkflow(workflow, bad)).toThrow("canonical content in working tree");
+  });
+
+  it("rejects any fifth GHCR release-delta file and any second workflow", () => {
+    for (const path of [
+      ".github/workflows/other.yml",
+      "README.md",
+      "apps/api/Dockerfile",
+      "package.json",
+      "apps/api/src/main.ts",
+      "prisma/schema.prisma",
+      "prisma/migrations/20260909000100_forbidden/migration.sql"
+    ]) {
+      expect(() => assertGhcrReleaseInfrastructureDelta([...ghcrReleaseInfrastructurePaths, path])).toThrow("exactly four approved infrastructure files");
+    }
+    expect(() => assertGhcrReleaseInfrastructureDelta(ghcrReleaseInfrastructurePaths.slice(0, -1))).toThrow("exactly four approved infrastructure files");
+    expect(() => assertP6ChangedPathPolicy([".github/workflows/other.yml"])).toThrow("exact P6 allowlist");
   });
 
   it("allows the exact MinIO fixture CI delta without changing Python or counting CI as P1/P6", () => {

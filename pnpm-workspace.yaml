@@ -1,9 +1,11 @@
 packages:
   - "apps/api"
+  - "apps/staging-partner-mock"
   - "apps/web"
   - "apps/worker-node"
   - "packages/*"
   - "adapters/*"
+  - "scripts/staging"
 
 onlyBuiltDependencies:
   - "@prisma/client"

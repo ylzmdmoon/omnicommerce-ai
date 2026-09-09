@@ -1,0 +1,6 @@
+services:
+  api:
+    environment:
+      # credentialRef -> environment-variable name. This JSON contains no credential value.
+      COMMERCE_EXECUTION_CREDENTIAL_BINDINGS_JSON: ${COMMERCE_EXECUTION_CREDENTIAL_BINDINGS_JSON:?required}
+      CW005A_PARTNER_EXECUTION_BEARER: ${CW005A_PARTNER_EXECUTION_BEARER:?required}

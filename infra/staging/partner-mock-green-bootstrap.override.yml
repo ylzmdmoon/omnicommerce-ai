@@ -1,0 +1,7 @@
+services:
+  partner-mock-green:
+    environment:
+      CW005A_PARTNER_BOOTSTRAP_PATH: /run/cw005a-partner-bootstrap/canonical.json
+      CW005A_PARTNER_BOOTSTRAP_SHA256: 3bd3f3afaa1e8151a13042c3715f3f9c0840a09852a49f8fcae6a13463319a17
+    volumes:
+      - ./partner-canonical-bootstrap.json:/run/cw005a-partner-bootstrap/canonical.json:ro

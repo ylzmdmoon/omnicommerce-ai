@@ -1,4 +1,6 @@
+import type { LookupAddress, LookupOptions } from "node:dns";
 import { request } from "node:https";
+import type { RequestOptions } from "node:https";
 
 import type { ExecutionTransportResponse } from "./response-parser.js";
 
@@ -20,6 +22,8 @@ export class ExecutionTransportError extends Error { constructor(readonly code: 
 const USER_AGENT = "OmniCommerce-Execution-Runtime/1.0";
 function comparableAddress(value: string): string { return value.startsWith("::ffff:") ? value.slice(7) : value; }
 function firstHeader(value: string | string[] | undefined): string | null { return typeof value === "string" ? value : value?.[0] ?? null; }
+type PinnedLookupCallback = (error: NodeJS.ErrnoException | null, address: string | LookupAddress[], family?: number) => void;
+type Node22PinnedRequestOptions = RequestOptions & { autoSelectFamily: false };
 
 export class NodeHttpsExecutionTransport implements ExecutionHttpsTransport {
   send(input: ExecutionHttpsRequest): Promise<ExecutionTransportResponse> {
@@ -35,11 +39,19 @@ export class NodeHttpsExecutionTransport implements ExecutionHttpsTransport {
         "Content-Length": input.body.byteLength
       };
       if (input.bearerToken !== null) headers.Authorization = `Bearer ${input.bearerToken}`;
-      const client = request({
+      const requestOptions: Node22PinnedRequestOptions = {
         protocol: "https:", hostname: input.host, port: 443, path: input.path, method: "POST", headers,
+        agent: false, autoSelectFamily: false, family: input.pinnedAddressFamily,
         rejectUnauthorized: true, minVersion: "TLSv1.2", servername: input.host,
-        lookup: (_hostname, _options, callback) => { callback(null, input.pinnedAddress, input.pinnedAddressFamily); }
-      }, (response) => {
+        lookup: (_hostname: string, options: LookupOptions, callback: PinnedLookupCallback) => {
+          if (options.all === true) {
+            callback(null, [{ address: input.pinnedAddress, family: input.pinnedAddressFamily }]);
+            return;
+          }
+          callback(null, input.pinnedAddress, input.pinnedAddressFamily);
+        }
+      };
+      const client = request(requestOptions, (response) => {
         const encoding = firstHeader(response.headers["content-encoding"]);
         if (encoding !== null && encoding.toLowerCase() !== "identity") { response.destroy(); finish(new ExecutionTransportError("UNSUPPORTED_RESPONSE_ENCODING")); return; }
         const chunks: Buffer[] = []; let bytes = 0;
@@ -48,7 +60,7 @@ export class NodeHttpsExecutionTransport implements ExecutionHttpsTransport {
         response.on("end", () => { if (settled) return; settled = true; resolve({ statusCode: response.statusCode ?? 0, contentType: firstHeader(response.headers["content-type"]), contentEncoding: encoding, body: Buffer.concat(chunks, bytes), complete: response.complete }); });
       });
       client.setTimeout(input.timeoutMs, () => finish(new ExecutionTransportError("TRANSPORT_TIMEOUT")));
-      client.on("socket", (socket) => { socket.once("secureConnect", () => { if (settled) return; const remoteAddress = socket.remoteAddress; if (remoteAddress === undefined || comparableAddress(remoteAddress) !== comparableAddress(input.pinnedAddress)) { finish(new ExecutionTransportError("REMOTE_ADDRESS_MISMATCH")); return; } bodyWritten = true; client.end(input.body); }); });
+      client.on("socket", (socket) => { socket.once("secureConnect", () => { if (settled || bodyWritten) return; const remoteAddress = socket.remoteAddress; if (remoteAddress === undefined || comparableAddress(remoteAddress) !== comparableAddress(input.pinnedAddress)) { finish(new ExecutionTransportError("REMOTE_ADDRESS_MISMATCH")); return; } bodyWritten = true; client.end(input.body); }); });
       client.on("error", () => { if (!settled) finish(new ExecutionTransportError("TRANSPORT_ERROR")); });
       client.on("close", () => { if (!settled && bodyWritten) finish(new ExecutionTransportError("TRANSPORT_ERROR")); });
     });

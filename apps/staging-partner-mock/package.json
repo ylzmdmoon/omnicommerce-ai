@@ -1,0 +1,22 @@
+{
+  "name": "@omnicommerce/staging-partner-mock",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Staging-only deterministic HTTPS Partner harness backend",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "start": "node dist/main.js",
+    "lint": "eslint src --max-warnings=0",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --no-file-parallelism --maxWorkers=1",
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "devDependencies": {
+    "@types/node": "22.16.5",
+    "eslint": "9.31.0",
+    "tsx": "4.20.3",
+    "typescript": "5.8.3",
+    "vitest": "3.2.4"
+  }
+}

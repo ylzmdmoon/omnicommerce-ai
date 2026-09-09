@@ -1,0 +1,32 @@
+{
+  "name": "@omnicommerce/staging-toolkit",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "CW-005A staging-only bootstrap and API-first E2E toolkit",
+  "scripts": {
+    "bootstrap": "tsx src/bootstrap-identity.ts",
+    "reference": "tsx src/bootstrap-reference-data.ts",
+    "seed": "tsx src/seed-commerce-source.ts",
+    "e2e": "tsx src/run-cw005a-e2e.ts",
+    "verify": "tsx src/verify-protected-files.ts",
+    "lint": "eslint src --max-warnings=0",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --exclude '**/*.integration.test.ts' --no-file-parallelism --maxWorkers=1",
+    "test:integration": "vitest run src/bootstrap-identity.integration.test.ts --no-file-parallelism --maxWorkers=1"
+  },
+  "dependencies": {
+    "@omnicommerce/contracts": "workspace:*",
+    "@omnicommerce/database": "workspace:*",
+    "@prisma/client": "6.12.0",
+    "argon2": "0.45.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.16.5",
+    "eslint": "9.31.0",
+    "prisma": "6.12.0",
+    "tsx": "4.20.3",
+    "typescript": "5.8.3",
+    "vitest": "3.2.4"
+  }
+}

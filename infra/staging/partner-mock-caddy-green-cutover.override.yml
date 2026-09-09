@@ -1,0 +1,7 @@
+services:
+  caddy:
+    depends_on: !reset {}
+    volumes: !override
+      - ./Caddyfile.green:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config

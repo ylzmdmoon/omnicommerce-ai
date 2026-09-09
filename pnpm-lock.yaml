@@ -136,6 +136,24 @@ importers:
         specifier: 3.2.4
         version: 3.2.4(@types/node@22.16.5)(jiti@2.4.2)(tsx@4.20.3)
 
+  apps/staging-partner-mock:
+    devDependencies:
+      '@types/node':
+        specifier: 22.16.5
+        version: 22.16.5
+      eslint:
+        specifier: 9.31.0
+        version: 9.31.0(jiti@2.4.2)
+      tsx:
+        specifier: 4.20.3
+        version: 4.20.3
+      typescript:
+        specifier: 5.8.3
+        version: 5.8.3
+      vitest:
+        specifier: 3.2.4
+        version: 3.2.4(@types/node@22.16.5)(jiti@2.4.2)(tsx@4.20.3)
+
   apps/web:
     dependencies:
       next:
@@ -336,6 +354,40 @@ importers:
       eslint:
         specifier: 9.31.0
         version: 9.31.0(jiti@2.4.2)
+      typescript:
+        specifier: 5.8.3
+        version: 5.8.3
+      vitest:
+        specifier: 3.2.4
+        version: 3.2.4(@types/node@22.16.5)(jiti@2.4.2)(tsx@4.20.3)
+
+  scripts/staging:
+    dependencies:
+      '@omnicommerce/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@omnicommerce/database':
+        specifier: workspace:*
+        version: link:../../packages/database
+      '@prisma/client':
+        specifier: 6.12.0
+        version: 6.12.0(prisma@6.12.0(typescript@5.8.3))(typescript@5.8.3)
+      argon2:
+        specifier: 0.45.1
+        version: 0.45.1
+    devDependencies:
+      '@types/node':
+        specifier: 22.16.5
+        version: 22.16.5
+      eslint:
+        specifier: 9.31.0
+        version: 9.31.0(jiti@2.4.2)
+      prisma:
+        specifier: 6.12.0
+        version: 6.12.0(typescript@5.8.3)
+      tsx:
+        specifier: 4.20.3
+        version: 4.20.3
       typescript:
         specifier: 5.8.3
         version: 5.8.3

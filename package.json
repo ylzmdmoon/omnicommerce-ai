@@ -23,6 +23,12 @@
     "compose:up": "docker compose --env-file .env -f infra/compose/docker-compose.yml up -d --build --wait",
     "compose:down": "docker compose --env-file .env -f infra/compose/docker-compose.yml down",
     "compose:reset": "docker compose --env-file .env -f infra/compose/docker-compose.yml down -v",
+    "staging:cw005a:bootstrap": "pnpm --filter @omnicommerce/staging-toolkit bootstrap",
+    "staging:cw005a:reference": "pnpm --filter @omnicommerce/staging-toolkit reference",
+    "staging:cw005a:seed": "pnpm --filter @omnicommerce/staging-toolkit seed",
+    "staging:cw005a:partner": "pnpm --filter @omnicommerce/staging-partner-mock dev",
+    "staging:cw005a:e2e": "pnpm --filter @omnicommerce/staging-toolkit e2e",
+    "staging:cw005a:verify": "pnpm --filter @omnicommerce/staging-toolkit verify",
     "ci:check": "pnpm lint && pnpm typecheck && pnpm test && pnpm test:integration && pnpm db:rls:check && pnpm build && pnpm secrets:scan"
   },
   "devDependencies": {

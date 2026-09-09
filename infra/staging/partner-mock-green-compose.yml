@@ -1,0 +1,37 @@
+name: omnicommerce-cw005a-partner-mock-green
+
+services:
+  partner-mock-green:
+    image: ${CW005A_PARTNER_GREEN_IMAGE:?required immutable Green image tag}
+    user: node
+    environment:
+      CW005A_PARTNER_BIND_HOST: 0.0.0.0
+      CW005A_PARTNER_PORT: 4300
+      CW005A_PARTNER_EXECUTION_BEARER: ${CW005A_PARTNER_EXECUTION_BEARER:?required}
+      CW005A_PARTNER_ADMIN_BEARER: ${CW005A_PARTNER_ADMIN_BEARER:?required}
+      CW005A_PARTNER_AMBIGUOUS_TIMEOUT_MS: ${CW005A_PARTNER_AMBIGUOUS_TIMEOUT_MS:-20000}
+      CW005A_PARTNER_MAX_REQUEST_BYTES: ${CW005A_PARTNER_MAX_REQUEST_BYTES:-1048576}
+      CW005A_PARTNER_STATE_PATH: /var/lib/cw005a-partner/state/state.json
+    ports:
+      - "127.0.0.1:4301:4300"
+    volumes:
+      - partner-green-state:/var/lib/cw005a-partner/state
+    networks:
+      partner-blue-network:
+        aliases:
+          - partner-mock-green
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1:4300/readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  partner-green-state:
+    name: omnicommerce-cw005a-partner-green-state
+
+networks:
+  partner-blue-network:
+    external: true
+    name: omnicommerce-cw005a-partner-mock_default

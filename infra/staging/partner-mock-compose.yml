@@ -1,0 +1,43 @@
+name: omnicommerce-cw005a-partner-mock
+
+services:
+  partner-mock:
+    build:
+      context: ../..
+      dockerfile: apps/staging-partner-mock/Dockerfile
+      network: host
+    environment:
+      CW005A_PARTNER_BIND_HOST: 0.0.0.0
+      CW005A_PARTNER_PORT: 4300
+      CW005A_PARTNER_EXECUTION_BEARER: ${CW005A_PARTNER_EXECUTION_BEARER:?required}
+      CW005A_PARTNER_ADMIN_BEARER: ${CW005A_PARTNER_ADMIN_BEARER:?required}
+      CW005A_PARTNER_AMBIGUOUS_TIMEOUT_MS: ${CW005A_PARTNER_AMBIGUOUS_TIMEOUT_MS:-20000}
+      CW005A_PARTNER_MAX_REQUEST_BYTES: ${CW005A_PARTNER_MAX_REQUEST_BYTES:-1048576}
+    expose:
+      - "4300"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1:4300/readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2.10.2-alpine
+    environment:
+      CW005A_PARTNER_PUBLIC_HOST: ${CW005A_PARTNER_PUBLIC_HOST:?required}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      partner-mock:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  caddy-data:
+  caddy-config:

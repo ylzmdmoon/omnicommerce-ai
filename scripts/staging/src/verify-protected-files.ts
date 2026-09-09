@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readdirSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 
 export const CW005A_ACCEPTED_BASE = "cw-004f-final-human-reviewed-accepted-20260812";
@@ -26,6 +26,7 @@ const ACCEPTED_RUNTIME_SOURCE_FILES = new Set([
 ]);
 
 const PRODUCTION_PACKAGING_EXCEPTION = "apps/api/Dockerfile";
+const CI_INFRASTRUCTURE_EXCEPTION = ".github/workflows/ci.yml";
 const PRODUCTION_TRANSPORT_COMPATIBILITY_EXCEPTION = "apps/api/src/commerce-execution-runtime/https-transport.ts";
 const PRODUCTION_TRANSPORT_COMPATIBILITY_TESTS = new Set([
   "apps/api/src/commerce-execution-runtime/https-transport.test.ts",
@@ -37,6 +38,7 @@ const PRODUCTION_TRANSPORT_COMPATIBILITY_PROTECTED_PATHS = new Set([
 ]);
 
 const ALLOWED_CHANGED_PATHS = [
+  CI_INFRASTRUCTURE_EXCEPTION,
   "apps/staging-partner-mock/",
   "scripts/staging/",
   "infra/staging/",
@@ -60,6 +62,43 @@ export function assertNoTrackedEvidence(paths: readonly string[]): void {
 
 function git(root: string, arguments_: string[]): string {
   return execFileSync("git", arguments_, { cwd: root, encoding: "utf8" });
+}
+
+export function resolveAcceptedBaseCommit(root: string, readGit = git): string {
+  try {
+    const commit = readGit(root, ["rev-parse", "--verify", `${CW005A_ACCEPTED_BASE}^{commit}`]).trim();
+    readGit(root, ["merge-base", "--is-ancestor", commit, "HEAD"]);
+    return commit;
+  } catch {
+    throw new Error("CW005A accepted base must exist and be an ancestor of HEAD.");
+  }
+}
+
+export function collectCandidateChangedPaths(root: string, acceptedCommit: string, readGit = git): string[] {
+  const commands = [
+    ["diff", "--name-only", "-z", "--no-renames", acceptedCommit, "HEAD", "--"],
+    ["diff", "--cached", "--name-only", "-z", "--no-renames", "HEAD", "--"],
+    ["diff", "--name-only", "-z", "--no-renames", "--"],
+    ["ls-files", "--others", "--exclude-standard", "-z"]
+  ];
+  return [...new Set(commands.flatMap((command) => readGit(root, command).split("\0").filter(Boolean)))].sort();
+}
+
+export function assertCiCheckoutException(acceptedContent: string, indexContent: string, workingContent: string): void {
+  const checkout = "      - uses: actions/checkout@v4\n";
+  const first = acceptedContent.indexOf(checkout);
+  const second = acceptedContent.indexOf(checkout, first + checkout.length);
+  const nodeJob = acceptedContent.indexOf("\n  node:\n");
+  const pythonJob = acceptedContent.indexOf("\n  python:\n");
+  if (acceptedContent.split(checkout).length !== 3 || nodeJob < 0 ||
+      !(nodeJob < first && first < pythonJob && pythonJob < second) ||
+      !acceptedContent.slice(first + checkout.length).startsWith("      - uses: pnpm/action-setup@v4\n")) {
+    throw new Error("CW005A accepted CI checkout layout does not match the exact infrastructure exception.");
+  }
+  const expected = acceptedContent.replace(checkout, `${checkout}        with:\n          fetch-depth: 0\n`);
+  if (indexContent !== expected || workingContent !== expected) {
+    throw new Error("CW005A CI permits only the exact Node checkout fetch-depth: 0 addition to the accepted baseline, in index and working tree.");
+  }
 }
 
 function isAllowed(path: string): boolean {
@@ -123,17 +162,23 @@ export interface ProtectedFileGateResult {
 }
 
 export function verifyProtectedFiles(root = resolve(import.meta.dirname, "../../..")): ProtectedFileGateResult {
-  git(root, ["rev-parse", "--verify", `${CW005A_ACCEPTED_BASE}^{commit}`]);
+  const acceptedCommit = resolveAcceptedBaseCommit(root);
   assertNoTrackedEvidence(git(root, ["ls-files", "--cached", "-z"]).split("\0").filter(Boolean));
   const protectedChanges = [
-    git(root, ["diff", "--name-only", CW005A_ACCEPTED_BASE, "--", ...PROTECTED_PATHS]),
-    git(root, ["diff", "--cached", "--name-only", CW005A_ACCEPTED_BASE, "--", ...PROTECTED_PATHS])
-  ].join("\n");
-  const unapprovedProtectedChanges = protectedChanges.split("\n").filter(Boolean).filter((path) => !PRODUCTION_TRANSPORT_COMPATIBILITY_PROTECTED_PATHS.has(path));
+    git(root, ["diff", "--name-only", "-z", "--no-renames", acceptedCommit, "--", ...PROTECTED_PATHS]),
+    git(root, ["diff", "--cached", "--name-only", "-z", "--no-renames", acceptedCommit, "--", ...PROTECTED_PATHS])
+  ].join("");
+  const unapprovedProtectedChanges = protectedChanges.split("\0").filter(Boolean).filter((path) => !PRODUCTION_TRANSPORT_COMPATIBILITY_PROTECTED_PATHS.has(path));
   if (unapprovedProtectedChanges.length > 0) throw new Error(`Accepted protected files changed outside the exact P6 exception:\n${unapprovedProtectedChanges.join("\n")}`);
-  const status = git(root, ["status", "--porcelain", "--untracked-files=all"]);
-  const changedPaths = status.split("\n").filter(Boolean).map((line) => line.slice(3));
+  const changedPaths = collectCandidateChangedPaths(root, acceptedCommit);
   const policy = assertP6ChangedPathPolicy(changedPaths);
+  if (changedPaths.includes(CI_INFRASTRUCTURE_EXCEPTION)) {
+    assertCiCheckoutException(
+      git(root, ["show", `${acceptedCommit}:${CI_INFRASTRUCTURE_EXCEPTION}`]),
+      git(root, ["show", `:${CI_INFRASTRUCTURE_EXCEPTION}`]),
+      readFileSync(resolve(root, CI_INFRASTRUCTURE_EXCEPTION), "utf8")
+    );
+  }
   if (policy.productionPackagingExceptionFiles !== 1) throw new Error("CW-005A-P1 requires exactly one Production packaging exception file: apps/api/Dockerfile.");
   if (policy.productionTransportCompatibilityExceptionFiles !== 1) throw new Error("CW-005A-P6 requires exactly one Production Transport compatibility exception file.");
   if (policy.productionTransportCompatibilityTestFiles !== 2) throw new Error("CW-005A-P6 requires exactly two explicit Production Transport compatibility test files.");
